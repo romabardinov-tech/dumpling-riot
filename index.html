@@ -6651,7 +6651,7 @@ function updateCorridorOmen(dt){
  if(!horrorFx||!soloRun||coop||onlineMode||dimension||state!=='game'||waveState!=='fighting'||!spec||p.dead){q.active=null;return}
  const behavior=horrorDirector?.behavior;
  const blocked=!!boss||!!nightmare?.hunter||!!nightmare?.anomaly||!!nightmare?.echo||!!nightmare?.inside||cursedRoom?.stage==='active'||enemies.some(e=>!e.dead&&e.pursuer)||behavior?.mode==='protected'||behavior?.mode==='recovery'||player.hp/player.maxhp<.30||hazards.some(h=>h.damage>0&&h.remaining>0);
- const result=corridorOmenClock(q,dt,blocked);
+ const result=corridorOmenClock(q,dt,blocked||!!nightmareWeather?.active);
  if(result!=='ready')return;
  if(hazards.some(h=>h.damage>0&&h.remaining>0)||horrorTime-warningAt<.7||!mazeActive()){q.wait=1.2;return}
  const seed=terrainHash(Math.round(p.x),Math.round(p.y),wave+873),sites=corridorOmenSites(p,seed*TAU,(x,y)=>mazePoint(x,y,16)&&mazeCanHit(p.x,p.y,x,y)&&Math.abs(x-camera.x)<W/2-30&&Math.abs(y-camera.y)<H/2-36&&!enemies.some(e=>!e.dead&&Math.hypot(e.x-x,e.y-y)<32));
@@ -6782,7 +6782,7 @@ function paintTrialDirection(g,q,view){
  const dx=x-view.w/2,dy=y-view.h/2,k=Math.min((view.w/2-25)/Math.max(1,Math.abs(dx)),(view.h/2-36)/Math.max(1,Math.abs(dy)));
  g.save();g.translate(Math.round(view.w/2+dx*k),Math.round(view.h/2+dy*k));g.rotate(Math.atan2(dy,dx));g.strokeStyle=trialThemes[q.map].color;g.lineWidth=1;g.strokeRect(-4,-4,8,8);g.beginPath();g.moveTo(5,-4);g.lineTo(10,0);g.lineTo(5,4);g.stroke();g.restore();
 }
-function clearCombatPresentation(){resetHeroBarks();resetDimensions();clearPersonalStory();impactMarks=[];dashGhosts=[];deathSprites=[];breakableProps=[];propImpactLedger=new WeakMap();dynamicHorror=null;horrorDirector=null;fieldRecord=null;arenaTrial=null;shake=0}
+function clearCombatPresentation(){resetNightmareWeather();resetHeroBarks();resetDimensions();clearPersonalStory();impactMarks=[];dashGhosts=[];deathSprites=[];breakableProps=[];propImpactLedger=new WeakMap();dynamicHorror=null;horrorDirector=null;fieldRecord=null;arenaTrial=null;shake=0}
 function addImpact(e,d,owner){if(!horrorFx||reduceMotion)return;const q=impactProfile(d,e.type==='boss'),source=owner==='p1'?player:owner==='p2'?player2:null;pushFx(impactMarks,{x:e.x,y:e.y-8,...q,material:enemyImpactMaterial(e),heavy:e.type==='boss'||d>=60,angle:source?Math.atan2(e.y-source.y,e.x-source.x):0,scar:source?.charId==='scar',vesa:source?.charId==='vesa',nyx:source?.charId==='nyx',mage:source?.charId==='pelmage',shiv:source?.charId==='assassin',golem:source?.charId==='golem',warden:source?.charId==='warden',voidArt:source?.charId==='revenant',max:q.life},COMBAT_FX.marks)}
 // V71.2 — Individual death choreography, visual only.
 const enemyDeathArt={
@@ -8229,7 +8229,7 @@ function updateDrops(dt){
  retainInPlace(drops,d=>d.life>0);
 }
 
-function updateFx(dt){tickHorrorDirector(dt);tickDynamicHorror(dt);tickBreakables(dt);impactMarks=fxTick(impactMarks,dt);dashGhosts=fxTick(dashGhosts,dt);deathSprites=fxTick(deathSprites,dt);for(const p of coopPlayers()){p.recoilT=Math.max(0,(p.recoilT||0)-dt);stepHeroMotion(p,dt)}for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.92;p.vy*=.92;p.life-=dt}retainInPlace(particles,p=>p.life>0);for(const t of texts){t.y-=18*dt;t.life-=dt}retainInPlace(texts,t=>t.life>0);if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)document.getElementById('toast').classList.remove('show')}}
+function updateFx(dt){tickHorrorDirector(dt);tickNightmareWeather(dt);tickDynamicHorror(dt);tickBreakables(dt);impactMarks=fxTick(impactMarks,dt);dashGhosts=fxTick(dashGhosts,dt);deathSprites=fxTick(deathSprites,dt);for(const p of coopPlayers()){p.recoilT=Math.max(0,(p.recoilT||0)-dt);stepHeroMotion(p,dt)}for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.92;p.vy*=.92;p.life-=dt}retainInPlace(particles,p=>p.life>0);for(const t of texts){t.y-=18*dt;t.life-=dt}retainInPlace(texts,t=>t.life>0);if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)document.getElementById('toast').classList.remove('show')}}
 
 let shake=0;
 const touchInput={moveX:0,moveY:0,aimX:0,aimY:0,aimActive:false,attack:false,p2MoveX:0,p2MoveY:0};let touchAimMode=false;
@@ -10738,6 +10738,73 @@ function paintArenaLighting(g,map,view,dynamic=true){
  }
  g.restore();
 }
+// V75.61 — Nightmare Weather: bounded floor-only atmospheric events.
+const nightmareWeatherProfiles={"kitchen":{"kind":"ash","en":"Ash storm","ru":"Пепельная буря","colors":["#b68d72","#ead2a0","#6a4844"],"hz":52},"basement":{"kind":"static","en":"Static storm","ru":"Электрическая буря","colors":["#628f9e","#a9dbe5","#314e61"],"hz":72},"foodcourt":{"kind":"acid","en":"Corrosive mist","ru":"Кислотный туман","colors":["#819d72","#c3d898","#504e65"],"hz":83},"slaughter":{"kind":"rust","en":"Rust squall","ru":"Железный шквал","colors":["#b27b61","#efc29d","#633f43"],"hz":43},"cemetery":{"kind":"rain","en":"Ghost rain","ru":"Призрачный дождь","colors":["#91adb9","#d1d9e1","#536279"],"hz":91},"forest":{"kind":"spores","en":"Spore cloud","ru":"Облако спор","colors":["#869c60","#cedd9b","#465f46"],"hz":56}};
+function weatherStrength(w){return Math.max(0,Math.min(1,.28+(w-4)*.017))}
+function newNightmareWeather(map,w,seed){return {map,w,age:0,wait:9+seed*7,duration:10+seed*5,used:false,active:false,alpha:0,seed}}
+function stepNightmareWeather(q,dt,blocked,canStart){
+ if(!q||!Number.isFinite(dt)||dt<=0)return 'idle';
+ const t=Math.min(.1,dt);
+ if(q.active){
+  q.age+=t;const fade=Math.max(0,Math.min(1,q.age/1.4,(q.duration-q.age)/1.8)),target=blocked?0:fade;
+  q.alpha=Math.max(0,Math.min(1,q.alpha+(target-q.alpha)*Math.min(1,t*(blocked?4:2.5))));
+  if(q.age>=q.duration||(blocked&&q.alpha<.025)){q.active=false;q.alpha=0;return 'end'}
+  return 'active';
+ }
+ if(q.used||q.w<4)return 'idle';
+ if(blocked||!canStart)return 'wait';
+ q.wait-=t;if(q.wait>0)return 'wait';
+ q.used=true;q.active=true;q.age=0;q.alpha=0;return 'start';
+}
+function weatherTilePose(cx,cy,time,seed,less,kind){
+ const n=((seed*997+cx*13+cy*17)%1+1)%1,t=less?0:time;
+ const v=((t*(kind==='rain'?1.05:kind==='rust'?.8:.35)+n)%1+1)%1;
+ return {x:Math.round((n*23+v*7)%24)+4,y:Math.round(v*23)+4,drift:less?0:Math.round(Math.sin(t*.8+n*6)*3),fade:Math.max(.12,Math.sin(v*Math.PI)),n};
+}
+function renderWeatherTile(g,spec,p,amount){
+ const [mid,hi,dark]=spec.colors,x=p.x,y=p.y,d=p.drift;
+ const R=(c,xx,yy,w,h)=>{g.fillStyle=c;g.fillRect(Math.round(xx),Math.round(yy),Math.max(1,Math.round(w)),Math.max(1,Math.round(h)))};
+ const L=(c,pts)=>{g.strokeStyle=c;g.lineWidth=1;g.beginPath();g.moveTo(pts[0],pts[1]);for(let i=2;i<pts.length;i+=2)g.lineTo(pts[i],pts[i+1]);g.stroke()};
+ g.globalAlpha=amount*p.fade;
+ switch(spec.kind){
+ case 'ash':R(mid,x-5,y,5,2);R(hi,x+2,y-5,2,2);R(dark,x-9+d,y+5,7,1);break;
+ case 'static':L(mid,[x-6,y+3,x-2,y-3,x+2,y+2,x+6,y-5]);R(hi,x+5,y-5,1,2);break;
+ case 'acid':g.globalAlpha*=.50;R(mid,x-12+d,y-3,22,4);R(hi,x-8+d,y-5,16,2);R(dark,x-7,y+3,12,3);break;
+ case 'rust':L(mid,[x-7,y-3,x+3,y+2]);R(hi,x+4,y+2,2,1);R(dark,x-4,y+5,4,1);break;
+ case 'rain':L(mid,[x-2,y-7,x+1,y+3]);L(hi,[x+4,y-5,x+5,y]);R(mid,x-4,y+5,8,1);break;
+ case 'spores':R(mid,x+d,y,3,3);R(hi,x+d+1,y,1,1);R(mid,x-6-d,y-8,2,2);R(hi,x+8,y+4,1,2);break;
+ }
+}
+let nightmareWeather=null;
+function resetNightmareWeather(){nightmareWeather=null}
+function tickNightmareWeather(dt){
+ if(!horrorFx||!soloRun||coop||onlineMode||dimension||state!=='game'||waveState!=='fighting'||player.dead||!nightmareWeatherProfiles[selectedMap]){resetNightmareWeather();return}
+ if(!nightmareWeather||nightmareWeather.map!==selectedMap||nightmareWeather.w!==wave)nightmareWeather=newNightmareWeather(selectedMap,wave,terrainHash(wave,Math.round(player.x),961));
+ const q=nightmareWeather,b=horrorDirector?.behavior;
+ const blocked=!!boss||!!nightmare?.inside||!!nightmare?.hunter||!!nightmare?.anomaly||!!nightmare?.echo||!!corridorOmen.active||!!bossCinema||cursedRoom?.stage==='active'||b?.mode==='protected'||b?.mode==='recovery'||b?.mode==='fighting'||player.hp/player.maxhp<.30||hazards.some(h=>h.damage>0&&h.remaining>0)||enemies.some(e=>!e.dead&&e.pursuer);
+ const result=stepNightmareWeather(q,dt,blocked,horrorDirector?.phase==='build'&&mazeActive());
+ if(result==='start'&&horrorTime-warningAt>.7){const p=nightmareWeatherProfiles[q.map];spatialTone(player.x,player.y,p.hz,.55,.025,'sine');if(toastTimer<.3){toast(L(p.en,p.ru));toastTimer=2}}
+}
+function paintNightmareWeather(g,id,view,focus){
+ const q=nightmareWeather,p=nightmareWeatherProfiles[id];if(!q?.active||!p||q.map!==id||!horrorFx||dimension||state!=='game'||waveState!=='fighting'||!mazeActive())return;
+ const intensity=q.alpha*weatherStrength(q.w);if(intensity<=.01)return;
+ const candidates=[];
+ for(let cy=Math.max(0,Math.floor(view.y/32));cy<Math.min(mazeRows,Math.ceil((view.y+view.h)/32));cy++)for(let cx=Math.max(0,Math.floor(view.x/32));cx<Math.min(mazeCols,Math.ceil((view.x+view.w)/32));cx++){
+  if(!mazeCell(cx,cy))continue;const h=terrainHash(cx,cy,971);if(h<.26)continue;
+  const x=cx*32,y=cy*32;if(Math.hypot(x+16-focus.x,y+16-focus.y)<48)continue;
+  candidates.push({cx,cy,x,y,h});
+ }
+ candidates.sort((a,b)=>b.h-a.h);
+ g.save();
+ // No persistent particles, no full-screen opacity, strict mobile-friendly draw budget.
+ for(const c of candidates.slice(0,24)){
+  g.save();g.beginPath();g.rect(c.x,c.y,32,32);g.clip();g.translate(c.x,c.y);
+  const pose=weatherTilePose(c.cx,c.cy,q.age,c.h,reduceMotion,p.kind);
+  renderWeatherTile(g,p,pose,intensity*.42);g.restore();
+ }
+ g.restore();
+}
+
 function paintFloorVignette(g,id,view,focus,enabled){
  if(!enabled)return;
  const q=lightingProfile(id),cv=lightSprite(id+':shade',q.shade,true),r=focus?250:290;
@@ -10826,7 +10893,7 @@ function draw(){
  if(!dimension){paintLivingLabyrinth(ctx,m.id,view,player,wave,horrorTime,reduceMotion);paintShortcuts(ctx,m.id,view);paintBossDominion(ctx,m.id,view,horrorTime,boss,reduceMotion);}
  // Local light falloff is behind actors and warning rings, never over threat indicators.
  paintFloorVignette(ctx,m.id,view,soloRun&&state!=='death'?player:null,horrorFx);
- if(!dimension){paintCorridorOmen(ctx,m.id,view,player);paintBossCinemaWorld(ctx,view);}
+ if(!dimension){paintNightmareWeather(ctx,m.id,view,player);paintCorridorOmen(ctx,m.id,view,player);paintBossCinemaWorld(ctx,view);}
  paintCombatGlows(ctx,rings,projectiles,view,horrorFx&&!reduceMotion&&state==='game'&&waveState==='fighting');
  const local=onlineMode&&isOnlineGuest?player2:coop&&player.dead&&!player2.dead?player2:player;
  if(nightmare)paintNightmareFloor(ctx,nightmare,nightmareThemes[m.id]);
