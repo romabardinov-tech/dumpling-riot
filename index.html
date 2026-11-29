@@ -6783,7 +6783,7 @@ function paintEnemyDeath(g,q,t){
  const mat=enemyImpactMaterial(q),palette=impactPalette[mat],pose=deathPose(q.type,u),base=g.globalAlpha;
  const R=(c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w,h)};
  g.save();g.translate(pose[0],pose[1]);g.rotate(pose[4]);g.scale(pose[2],pose[3]);g.globalAlpha=base*.85*pose[5];
- drawEvolvingEnemy(g,q,Number.isFinite(q.phase)?q.phase:0,q.artWave??1,reduceMotion);g.restore();
+ if(q.pursuer)paintNightmarePursuer(g,q,Number.isFinite(q.phase)?q.phase:0);else drawEvolvingEnemy(g,q,Number.isFinite(q.phase)?q.phase:0,q.artWave??1,reduceMotion);g.restore();paintAnatomyDeath(g,q,u);
  // Deterministic debris; no additional particle objects or random draws.
  g.save();g.globalAlpha=base*.8*fade;
  for(let i=0;i<count;i++){
@@ -6871,7 +6871,7 @@ function paintBossDeath(g,q,t){
  if(mode==='void'){g.globalAlpha=base*.7*fade;for(let i=0;i<6;i++){const a=i*Math.PI/3+seed,r=38*(1-u);const x=Math.cos(a)*r,y=Math.sin(a)*r-8;R(primary,x-2,y-2,4,4);R(accent,x-1,y-1,2,2)}}
  g.restore();
 }
-function addDeathSprite(e){if(!horrorFx||reduceMotion)return;const life=e.type==='boss'?bossDeathFor(e.bossId)[1]:deathArtFor(e.type)[1];pushFx(deathSprites,{x:e.x,y:e.y,type:e.type,bossId:e.bossId,kind:e.kind,stage:e.stage,phase:e.phase,artWave:e.artWave,artSeed:e.artSeed,life,max:life},COMBAT_FX.death)}
+function addDeathSprite(e){if(!horrorFx||reduceMotion)return;const life=e.type==='boss'?bossDeathFor(e.bossId)[1]:deathArtFor(e.type)[1];pushFx(deathSprites,{x:e.x,y:e.y,type:e.type,bossId:e.bossId,kind:e.kind,stage:e.stage,phase:e.phase,artWave:e.artWave,artSeed:e.artSeed,hp:e.hp,maxhp:e.maxhp,anatomyStage:anatomyDamageStage(e),pursuer:e.pursuer,pursuit:null,life,max:life},COMBAT_FX.death)}
 function addDashGhosts(p,ox,oy){if(!horrorFx||reduceMotion)return;for(let i=0;i<3;i++){const t=i/3,life=.12+i*.035;pushFx(dashGhosts,{x:ox+(p.x-ox)*t,y:oy+(p.y-oy)*t,id:p.charId,aim:p.aim,dashAngle:Math.atan2(p.y-oy,p.x-ox),life,max:life},COMBAT_FX.ghosts)}}
 function paintCombatPresentation(g,view,layer){
  if(!horrorFx||reduceMotion)return;
@@ -10015,9 +10015,47 @@ function paintEnemyMaterialDetail(g,e,phase,less){
  g.restore();
 }
 function roundNumber(n){return Number.isFinite(n)?n:1}
+// V75.57 — Advanced Monster Anatomy: visual damage, persistent shell fractures and material debris.
+const anatomyParts={"fork":["metal",8,-8,5],"pepper":["organic",9,0,5],"boiler":["metal",13,-5,8],"butcher":["organic",12,-2,8],"crawler":["chitin",10,3,6],"cableMite":["electric",9,-9,6],"eye":["spectral",13,-4,6],"wretch":["organic",11,-7,8],"plate":["ceramic",12,-4,7],"neonGhost":["spectral",10,-7,7],"vendingDrone":["electric",12,-5,8],"siren":["metal",9,-5,7],"knife":["metal",9,-6,5],"chainHound":["metal",12,1,7],"slicer":["metal",12,-4,7],"maw":["metal",15,-3,9],"boneWalker":["bone",9,-8,8],"hands":["organic",10,3,5],"stalker":["spectral",10,-5,8],"feaster":["bone",13,-2,8],"sporeBeetle":["chitin",11,3,6],"rootHorror":["wood",12,-4,8],"spitter":["fungal",10,-5,6],"parasite":["fungal",9,6,5]};
+const anatomyPalettes={"metal":["#211b27","#77747a","#d8cec1"],"organic":["#251722","#70404b","#bd938b"],"chitin":["#21232b","#59645a","#c1d3a5"],"electric":["#172333","#496776","#a9e4f4"],"spectral":["#1e152c","#65547e","#d8bfe7"],"ceramic":["#30242c","#867b79","#e9d8c6"],"bone":["#251f28","#817467","#e3d7b7"],"wood":["#222822","#64674b","#b6bb8a"],"fungal":["#202b21","#58734c","#cae7a2"]};
+function anatomyDamageStage(e){if(!e||e.type==='boss'||e.pursuer||e.dimensionMob||!Number.isFinite(e.hp)||!(e.maxhp>0))return 0;const t=e.hp/e.maxhp;return t<=.25?3:t<=.5?2:t<=.75?1:0}
+function anatomyPose(e,stage,phase,less){const side=(e.artSeed||0)%2?1:-1;const hit=less?0:Math.max(0,Math.min(1,(e.hitT||0)/.22));const t=less?0:Math.sin(phase*1.5+(e.artSeed||0));return {side,lean:less?0:side*stage*.025+side*hit*.065,drag:less?0:Math.round(stage*t*.7),spread:stage+Math.round(hit*2)}}
+function paintAnatomyPlate(g,part,palette,stage,pose){
+ const [kind,x,y,r]=part,[dark,mid,hi]=palette,s=pose.side,ax=s*x,ay=y+pose.drag;
+ const R=(c,xx,yy,w,h)=>{g.fillStyle=c;g.fillRect(Math.round(xx),Math.round(yy),Math.max(1,Math.round(w)),Math.max(1,Math.round(h)))};
+ const L=(c,pts,w=1)=>{g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.moveTo(pts[0],pts[1]);for(let i=2;i<pts.length;i+=2)g.lineTo(pts[i],pts[i+1]);g.stroke()};
+ if(!stage)return;
+ if(kind==='metal'||kind==='ceramic'||kind==='chitin'||kind==='bone'){
+  R(dark,ax-3,ay-r/2,6,r+2);R(mid,ax-2,ay-r/2+1,4,r);
+  L(dark,[ax-2,ay-r/2,ax+1,ay-1,ax-1,ay+2,ax+2,ay+r/2],1);
+  if(stage>=2){R(dark,ax-2,ay-2,5,4);R(hi,ax-1,ay-2,2,1);R(hi,ax+1,ay+1,1,2)}
+  if(stage>=3){L(dark,[ax,ay+1,ax+s*(r+2),ay+pose.spread+4,ax+s*(r-1),ay+pose.spread+8],3);L(mid,[ax,ay+1,ax+s*(r+2),ay+pose.spread+4,ax+s*(r-1),ay+pose.spread+8]);R(hi,ax+s*(r+2),ay+pose.spread+4,2,2)}
+ }else if(kind==='electric'||kind==='spectral'){
+  R(dark,ax-3,ay-3,6,7);R(mid,ax-2,ay-2,4,5);R(hi,ax-1,ay-1,2,3);
+  if(stage>=2)L(mid,[ax,ay,ax+s*4,ay-4,ax+s*5,ay+5,ax+s*8,ay+1],2);
+  if(stage>=3){L(hi,[ax,ay,ax+s*5,ay-6,ax+s*8,ay+2,ax+s*10,ay+pose.spread]);R(hi,ax+s*10,ay+pose.spread,2,2)}
+ }else{
+  R(dark,ax-3,ay-3,6,7);R(mid,ax-2,ay-2,4,5);
+  L(hi,[ax-2,ay-1,ax+1,ay-2,ax+2,ay+2]);
+  if(stage>=2){R(dark,ax-1,ay+3,3,4);R(mid,ax+s*3,ay+4,2,4)}
+  if(stage>=3){L(dark,[ax,ay+1,ax+s*5,ay+5,ax+s*(r+3),ay+pose.spread+8],3);L(mid,[ax,ay+1,ax+s*5,ay+5,ax+s*(r+3),ay+pose.spread+8]);R(hi,ax+s*(r+3),ay+pose.spread+8,2,2)}
+ }
+}
+function anatomyDebris(part,t,seed){const [kind,x,y,r]=part,u=Math.max(0,Math.min(1,t)),sign=seed%2?1:-1;return Array.from({length:3},(_,i)=>({x:sign*(x+(4+i*4)*u),y:y-(i+1)*5*u+14*u*u,angle:sign*(i+1)*u,fade:(1-u)*.72,size:Math.max(1,Math.round(r/3-i*.3))}))}
+function paintAnatomyDamage(g,e,phase,less){
+ const p=anatomyParts[e.type],stage=anatomyDamageStage(e);
+ if(!p||!stage||!horrorFx)return;
+ g.save();paintAnatomyPlate(g,p,anatomyPalettes[p[0]],stage,anatomyPose(e,stage,phase,less));g.restore();
+}
+function paintAnatomyDeath(g,q,t){
+ const p=anatomyParts[q.type];if(!p||!q.anatomyStage||q.pursuer||!horrorFx||reduceMotion)return;
+ const pal=anatomyPalettes[p[0]];
+ for(const d of anatomyDebris(p,t,q.artSeed||0)){g.save();g.translate(Math.round(d.x),Math.round(d.y));g.rotate(d.angle);g.globalAlpha*=d.fade;g.fillStyle=pal[1];g.fillRect(-d.size,-1,d.size*2,3);g.fillStyle=pal[2];g.fillRect(-d.size,-2,d.size,1);g.restore()}
+}
+
 function drawEvolvingEnemy(g,e,phase,round,less=false){
  nightmareMobBack(g,e,phase,less);pixelEnemy(g,e.type,phase,e.lunge||0,e.attack??1);
- paintWaveHorror(g,e.type,e.artWave??round,e.artSeed??0,phase,less);paintEnemyMaterialDetail(g,e,phase,less);nightmareMobFace(g,e,phase,less)
+ paintWaveHorror(g,e.type,e.artWave??round,e.artSeed??0,phase,less);paintEnemyMaterialDetail(g,e,phase,less);nightmareMobFace(g,e,phase,less);paintAnatomyDamage(g,e,phase,less)
 }
 
 // V75.19 — health-driven boss anatomy, distinct material and anchors for each identity.
@@ -10293,7 +10331,7 @@ function drawEnemy(e){
  const motion=enemyMotionPose(e,reduceMotion||!horrorFx),phase=motion.phase,boss=e.type==='boss';
  ctx.save();ctx.translate(Math.round(e.x),Math.round(e.y));const shadow=boss?31:Math.max(9,e.r||9);paintActorContact(ctx,selectedMap,shadow,Math.round(shadow*.65));nightmareAura(ctx,e,phase,reduceMotion||!horrorFx);
  const fury=boss?bossFuryLevel(e):0,furyT=reduceMotion||!horrorFx?0:fury*Math.sin(phase*2.6);const feeding=state==='death'?feedingPose(e):null,chew=feeding&&!reduceMotion?feeding.open:0,corruption=boss||reduceMotion||!horrorFx?0:waveHorrorLevel(e.artWave??wave),strain=corruption*Math.sin(phase*2.1+(e.artSeed||0));
- ctx.save();ctx.translate(0,motion.bob+Math.round(chew*3));ctx.rotate(motion.lean+chew*.06+strain*.045+furyT*.035);ctx.scale(motion.sx*(1+furyT*.025),motion.sy*(1+chew*.045+strain*.025-furyT*.018));
+ ctx.save();ctx.translate(0,motion.bob+Math.round(chew*3));ctx.rotate(motion.lean+chew*.06+strain*.045+furyT*.035+(horrorFx?anatomyPose(e,anatomyDamageStage(e),phase,reduceMotion).lean:0));ctx.scale(motion.sx*(1+furyT*.025),motion.sy*(1+chew*.045+strain*.025-furyT*.018));
  if(boss){nightmareBossBack(ctx,e,phase,reduceMotion||!horrorFx);paintBossAscension(ctx,e,phase,reduceMotion||!horrorFx);ctx.scale(fury===2?1.18:fury===1?1.08:1,fury===2?1.20:fury===1?1.09:1);if(e.bossId>=13)paintHiddenBoss(ctx,bossProfile(e),e.stage||1,phase,!!e.charge);else if(e.bossId===12)paintFinalBoss(ctx,e.stage||1,phase,!!e.charge);else paintRosterBoss(ctx,e,phase,!!e.charge);paintBossFury(ctx,e,phase,reduceMotion||!horrorFx);nightmareBossFace(ctx,e,phase,reduceMotion||!horrorFx)}else if(e.pursuer){paintNightmarePursuer(ctx,e,phase)}else if(e.elite){const q=eliteProfiles[e.elite];ctx.save();ctx.scale(1.35,1.35);drawEvolvingEnemy(ctx,e,phase,wave,reduceMotion||!horrorFx);if(feeding)paintFeedingJaw(ctx,e);ctx.restore();ctx.fillStyle=q.color;ctx.fillRect(-10,-43,20,2);ctx.fillRect(-8,-47,4,4);ctx.fillRect(4,-47,4,4);ctx.fillRect(-2,-50,4,7);drawPixelText(metaLabel(q),0,-57,7,q.color,'center');}else if(e.champion){ctx.save();ctx.scale(1.24,1.24);drawEvolvingEnemy(ctx,e,phase,wave,reduceMotion||!horrorFx);if(feeding)paintFeedingJaw(ctx,e);paintChampion(ctx,e);ctx.restore()}else if(e.dimensionMob)paintDimensionCreature(ctx,e,phase);else drawEvolvingEnemy(ctx,e,phase,wave,reduceMotion||!horrorFx);
  if(e.rareStrain)paintRareStrain(ctx,e);
  if(feeding&&(boss||!e.elite&&!e.champion))paintFeedingJaw(ctx,e);
