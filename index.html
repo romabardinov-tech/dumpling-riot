@@ -4075,6 +4075,103 @@ function mazeSpawn(focus,players,random){
  return best||mazeNear(focus.x,focus.y,34);
 }
 function mazeCanHit(ax,ay,bx,by){return !mazeActive()||mazeLine(ax,ay,bx,by,0)}
+
+// V75.48 — optional, permanent-for-this-run shortcuts. Solo only; base masks stay cached for art.
+const shortcutSites={
+ basement:[[55,13,6],[26,24,7],[48,28,3]],kitchen:[[49,12,6],[25,25,7],[51,29,4]],
+ foodcourt:[[27,28,5],[52,28,6],[27,13,4]],slaughter:[[53,11,5],[27,28,6],[24,12,8]],
+ cemetery:[[57,24,6],[49,11,4],[24,27,7]],forest:[[61,18,7],[26,11,3],[46,9,6]]
+};
+const shortcutThemes={
+ basement:['#243943','#7798a2','#a1d5ed'],kitchen:['#463a35','#a18a71','#f2b67c'],
+ foodcourt:['#43354c','#9b789c','#e0a9d5'],slaughter:['#493335','#9c7661','#f0a578'],
+ cemetery:['#354639','#87957b','#c8d7a3'],forest:['#354631','#71875a','#bde48e']
+};
+let shortcutRun=new Map(),shortcutHits=new WeakMap();
+function shortcutList(id){
+ if(!shortcutSites[id])return [];
+ if(!shortcutRun.has(id))shortcutRun.set(id,shortcutSites[id].map(([x,y,gap],i)=>({id:i,x,y,gap,kind:i===1?'door':'barricade',hp: i===1?1:100,maxhp:i===1?1:100,hold:0,open:false,age:0})));
+ return shortcutRun.get(id);
+}
+function shortcutEnabled(){return !dimension&&!coop&&!onlineMode&&!!soloRun&&!!shortcutSites[selectedMap]}
+function shortcutEnds(q){return [{x:(q.x+.5)*32,y:(q.y+.5)*32},{x:(q.x+.5)*32,y:(q.y+q.gap+.5)*32}]}
+function shortcutRebuild(){
+ mazeNav.fill(0);mazeNodes.length=0;mazeFields.clear();
+ for(let i=0;i<mazeFloor.length;i++)if(mazeFloor[i]){const p=mazeCenter(i);if(mazePoint(p.x,p.y,34)){mazeNav[i]=1;mazeNodes.push(i)}}
+}
+function shortcutOpenGeometry(id,q){
+ if(q.open)return false;useMaze(id);
+ for(let y=q.y-1;y<=q.y+q.gap+1;y++)for(let x=q.x-2;x<=q.x+2;x++)mazeFloor[y*mazeCols+x]=1;
+ q.open=true;q.hp=0;q.hold=0;q.age=0;shortcutRebuild();return true;
+}
+function resetShortcuts(){
+ for(const [id,list] of shortcutRun)if(list.some(q=>q.open)){mazeGeometries.delete(id);if(mazeGeometryId===id)mazeGeometryId=null}
+ shortcutRun=new Map();shortcutHits=new WeakMap();
+}
+function openShortcut(q,origin){
+ if(!shortcutEnabled()||q.open)return false;
+ // Build unmodified scenery first; a separate overlay paints only the newly opened strip.
+ getTerrain(selectedMap);
+ if(!shortcutOpenGeometry(selectedMap,q))return false;
+ const c=shortcutThemes[selectedMap][2];
+ if(horrorFx)spawnParticles(origin.x,origin.y,22,c,1.1);
+ ring(origin.x,origin.y,8,c,.45,55);sfx('pickup');toast(L('SHORTCUT OPENED','КОРОТКИЙ ПУТЬ ОТКРЫТ'));toastTimer=2.5;return true;
+}
+function shortcutVisibleEnd(q,x,y,r=27){
+ for(const p of shortcutEnds(q))if(Math.hypot(p.x-x,p.y-y)<=r&&mazeCanHit(x,y,p.x,p.y))return p;
+ return null;
+}
+function updateShortcuts(dt){
+ if(!shortcutEnabled()||state!=='game')return;
+ for(const q of shortcutList(selectedMap)){
+  if(q.open){q.age=Math.min(1,q.age+dt);continue}
+  if(q.kind!=='door'||player.dead)continue;
+  const p=shortcutVisibleEnd(q,player.x,player.y,25);
+  q.hold=p?Math.min(.65,q.hold+dt):0;if(q.hold>=.65)openShortcut(q,p);
+ }
+}
+function shortcutAttack(attack,ax,ay,bx,by,isRing=false){
+ if(!shortcutEnabled()||!attack||attack.enemy||!(attack.damage>0))return false;
+ let seen=shortcutHits.get(attack);if(!seen){seen=new Set();shortcutHits.set(attack,seen)}
+ let stopped=false;
+ for(const q of shortcutList(selectedMap)){
+  if(q.open||q.kind!=='barricade'||seen.has(q.id))continue;
+  for(const p of shortcutEnds(q)){
+   const hit=isRing?Math.hypot(p.x-attack.x,p.y-attack.y)<=attack.r+14&&mazeCanHit(attack.x,attack.y,p.x,p.y):segmentDistance2(p.x,p.y,ax,ay,bx,by)<=18**2&&mazeCanHit(ax,ay,p.x,p.y);
+   if(!hit)continue;
+   seen.add(q.id);q.hp=Math.max(0,q.hp-Math.max(12,attack.damage));if(horrorFx)spawnParticles(p.x,p.y,5,shortcutThemes[selectedMap][2],.55);
+   if(q.hp<=0)openShortcut(q,p);else if(!isRing)stopped=true;
+   break;
+  }
+ }
+ return stopped;
+}
+function paintShortcuts(g,id,view){
+ if(!shortcutEnabled()||id!==selectedMap)return;
+ const [floor,edge,glow]=shortcutThemes[id],R=(c,x,y,w,h)=>districtRect(g,c,x,y,w,h);
+ g.save();
+ for(const q of shortcutList(id)){
+  const x=(q.x+.5)*32,y=(q.y+.5)*32,h=q.gap*32;
+  if(x+90<view.x||x-90>view.x+view.w||y+h+64<view.y||y-64>view.y+view.h)continue;
+  if(q.open){
+   for(let cy=q.y-1;cy<=q.y+q.gap+1;cy++)for(let cx=q.x-2;cx<=q.x+2;cx++){
+    const xx=cx*32,yy=cy*32;R(floor,xx,yy,32,32);R('#231f27',xx,yy+31,32,1);R('#231f27',xx+31,yy,1,32);
+    if(cx===q.x-2||cx===q.x+2)R(edge,xx+(cx===q.x-2?1:29),yy,2,32);
+   }
+   for(const p of shortcutEnds(q)){R(edge,p.x-22,p.y-2,44,2);R(glow,p.x-3,p.y-3,6,3)}
+   continue;
+  }
+  for(const p of shortcutEnds(q)){
+   R('#19151e',p.x-24,p.y-10,48,20);R(edge,p.x-22,p.y-8,44,16);
+   if(q.kind==='door'){R(floor,p.x-19,p.y-6,38,12);R(glow,p.x-3,p.y-3,6,6)}
+   else{for(let k=-18;k<18;k+=9){R(floor,p.x+k,p.y-7,6,14);R(glow,p.x+k,p.y-7,6,1)}R('#211922',p.x-20,p.y+10,40,3);R(glow,p.x-20,p.y+10,40*q.hp/q.maxhp,2)}
+   if(q.hold>0){R('#231d25',p.x-20,p.y+10,40,3);R(glow,p.x-20,p.y+10,40*q.hold/.65,2)}
+   g.fillStyle=glow;g.font='bold 7px monospace';g.textAlign='center';g.fillText(q.kind==='door'?L('HOLD NEAR','ПОДОЙДИ'):L('BREAK','РАЗБЕЙ'),p.x,p.y-15);
+  }
+ }
+ g.restore();
+}
+
 function paintBasementMaze(g,left,top,width,height){
  useMaze('basement');
  const R=(c,x,y,w,h)=>districtRect(g,c,x,y,w,h);g.save();R('#090d14',left,top,width,height);
@@ -5385,7 +5482,7 @@ function wireStateNet(c){
 function startOnlineHost(){if(!ONLINE_COOP_ENABLED)return false;if(!netConn?.open){setOnlineStatus(L('Create or join a room first.','Сначала создай комнату и дождись игрока.'));return false}netRun++;netSeq=0;netUpgrade=0;remoteSeenAt=remoteInputAt=Date.now();sendNet({t:'start',map:selectedMap});return true}
 function startGame(fromNetwork=false,checkpoint=null,date=null,rank=null){
  if(!ONLINE_COOP_ENABLED&&(onlineMode||fromNetwork))return;
- touchAimMode=false;hudElapsed=1;if(savedCheckpoint&&!coop&&!onlineMode&&!checkpoint)return;resetDimensions();saveAtBoundary=false;encounter=null;
+ touchAimMode=false;hudElapsed=1;if(savedCheckpoint&&!coop&&!onlineMode&&!checkpoint)return;resetShortcuts();resetDimensions();saveAtBoundary=false;encounter=null;
  if(onlineMode&&!fromNetwork&&(!isOnlineHost||!startOnlineHost()))return;
  const dailyRun=!coop&&!onlineMode?dailyPreset(checkpoint?.run.daily??date??(state!=='menu'?soloRun?.daily:null)):null;
  const abyssRun=!coop&&!onlineMode&&!dailyRun?abyssRank(checkpoint?.run.abyss??rank??(state!=='menu'?soloRun?.abyss:null)):null;
@@ -5401,7 +5498,7 @@ function startGame(fromNetwork=false,checkpoint=null,date=null,rank=null){
  player.weapon=0;player2.weapon=coop?1:0;
  weapon=0;weaponLevels[0]=weaponLevels[1]=weaponLevels[2]=weaponLevels[3]=1;player.weaponLevels=[1,1,1,1];player2.weaponLevels=[1,1,1,1];wave=1;score=0;combo=1;boss=null;enemies=[];projectiles=[];particles=[];rings=[];texts=[];drops=[];blood=[];hazards=[];deathTimer=0;deathPhase=0;relicOwned=false;horrorTime=0;arenaEventTimer=8;arenaEventIndex=0;camera.x=(player.x+player2.x)/2;camera.y=(player.y+player2.y)/2;waveState='fighting';waveTime=0;spawned=0;state='game';document.getElementById('menu').style.display='none';document.getElementById('gameover').style.display='none';document.getElementById('levelup').style.display='none';document.getElementById('pauseOverlay').style.display='none';tutorial=makeTutorial(tutorialEnabled,!!soloRun);tutorialSignature='';if(checkpoint){soloRun=checkpoint.run;if(soloRun.quest===undefined)soloRun.quest=newHeroQuest(soloRun.hero);soloRun.curse=soloRun.curse??null;soloRun.curseClears=soloRun.curseClears??0;selectedMap=checkpoint.map;selectedChar=soloRun.hero;Object.assign(player,cpPick(checkpoint.player,checkpointPlayerFields));player.legendarySlot=player.legendarySlot??null;player.mastery=player.mastery??null;player.legendaryReadyAt=0;player.charId=selectedChar;player.weapon=weapon=checkpoint.weapon;player.dead=false;player.vx=player.vy=0;player.serverX=player.x;player.serverY=player.y;wave=checkpoint.wave;score=checkpoint.score;combo=checkpoint.combo;nightmare=newNightmare();nightmare.fear=checkpoint.fear;relicOwned=checkpoint.relic;drops=checkpoint.drops;camera.x=clamp(player.x,W/2,world.w-W/2);camera.y=clamp(player.y,H/2,world.h-H/2)}setHud(true);beginWave();updateFearHud(nightmare);updateHud();if(!checkpoint){const q=modifierFor(soloRun?.modifier);toast(q.id==='classic'?(coop?T('twoPlayers')+' · ':'')+T('wave')+' 1':metaLabel(q)+' · '+metaDesc(q));if(q.id!=='classic')toastTimer=5;}else{toast(L('RUN RESUMED','ЗАБЕГ ВОССТАНОВЛЕН')+' · '+T('wave')+' '+wave);toastTimer=3;}if(location.protocol!=='file:')requestMobileFullscreen();
 }
-function goMenu(){if(onlineMode&&(netConn||peer)&&!netClosing){disconnectOnline(L('Left the room','Выход из комнаты'));return}saveAtBoundary=false;tutorial=null;renderTutorial();clearCombatPresentation();livingStations=[];encounter=null;if(soloRun?.campaign)selectedMap=soloRun.campaign.start;secretEncounter=null;nightmare=null;merchant=null;document.getElementById('merchantOverlay').hidden=true;closeSoloRun();if(soloRun?.daily||soloRun?.abyss)restoreSpecialMenu();soloRun=null;document.getElementById('ritualOverlay').hidden=true;clearNpc();clearLocalInput();upgradeQueue.length=0;levelupBusy=false;pendingUpgradePlayer=null;pendingUpgradeOptions=[];state='menu';startMenuMusic();document.getElementById('menu').style.display='grid';document.getElementById('gameover').style.display='none';document.getElementById('levelup').style.display='none';document.getElementById('pauseOverlay').style.display='none';touchInput.moveX=touchInput.moveY=touchInput.aimX=touchInput.aimY=touchInput.p2MoveX=touchInput.p2MoveY=0;touchInput.aimActive=false;touchInput.attack=false;fireBtnHeld=false;setHud(false);makeMenu();setMenuTab('home');drawRemoteArrow()}
+function goMenu(){resetShortcuts();if(onlineMode&&(netConn||peer)&&!netClosing){disconnectOnline(L('Left the room','Выход из комнаты'));return}saveAtBoundary=false;tutorial=null;renderTutorial();clearCombatPresentation();livingStations=[];encounter=null;if(soloRun?.campaign)selectedMap=soloRun.campaign.start;secretEncounter=null;nightmare=null;merchant=null;document.getElementById('merchantOverlay').hidden=true;closeSoloRun();if(soloRun?.daily||soloRun?.abyss)restoreSpecialMenu();soloRun=null;document.getElementById('ritualOverlay').hidden=true;clearNpc();clearLocalInput();upgradeQueue.length=0;levelupBusy=false;pendingUpgradePlayer=null;pendingUpgradeOptions=[];state='menu';startMenuMusic();document.getElementById('menu').style.display='grid';document.getElementById('gameover').style.display='none';document.getElementById('levelup').style.display='none';document.getElementById('pauseOverlay').style.display='none';touchInput.moveX=touchInput.moveY=touchInput.aimX=touchInput.aimY=touchInput.p2MoveX=touchInput.p2MoveY=0;touchInput.aimActive=false;touchInput.attack=false;fireBtnHeld=false;setHud(false);makeMenu();setMenuTab('home');drawRemoteArrow()}
 function waveSpawnBudget(round,twoPlayers,total){return Math.min(total,(twoPlayers?9:6)+Math.floor(round*.8))}
 
 /* V75.25 — optional side spaces; main wave is settled exactly once. */
@@ -7533,6 +7630,7 @@ function updateProjectiles(dt){
  for(const p of projectiles){
   const oldX=p.x,oldY=p.y;p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;
   if(p.life<=0)continue;
+  if(!p.enemy&&shortcutAttack(p,oldX,oldY,p.x,p.y)){p.life=0;continue;}
   if(mazeActive()&&!mazeLine(oldX,oldY,p.x,p.y,Math.min(3,p.r||0))){p.life=0;if(horrorFx)spawnParticles(oldX,oldY,4,'#98bbcf',.35);continue;}
   if(!onlineMode&&!p.enemy)hitBreakables(breakableProps,propImpactLedger,p,oldX,oldY,p.x,p.y);
   if(p.enemy){
@@ -7569,7 +7667,7 @@ function updateRings(dt){
   if(r.life<=0)continue;
   r.r=lerp(r.r,r.max,.3);
   if(r.damage){
-   if(!onlineMode)hitBreakables(breakableProps,propImpactLedger,r,0,0,0,0,true);
+   shortcutAttack(r,0,0,0,0,true);if(!onlineMode)hitBreakables(breakableProps,propImpactLedger,r,0,0,0,0,true);
    if(!r.hit)r.hit=new Set();
    for(const e of enemies){
     if(e.dead||r.hit.has(e))continue;
@@ -7752,7 +7850,7 @@ function update(dt){
  camera.x=clamp(camera.x,W/2,world.w-W/2);camera.y=clamp(camera.y,H/2,world.h-H/2);
  horrorTime+=dt;for(const p of coopPlayers())advancePlayerTimers(p,dt)
  if(!player.dead&&(mouse.down||touchInput.attack))attack();
- if(state==='game'){if(!dimension){updateNightmare(dt);updateSecret(dt)}updateSpatialAudio(dt)}updateEnemies(dt);if(state==='game'&&!dimension)updateLivingStations(dt);if(state==='game'&&!dimension)updateArenaEvent(dt);if(state==='game')updateHazards(dt);if(state==='game')updateProjectiles(dt);if(state==='game')updateRings(dt);if(state==='game')updateDrops(dt);if(state==='game'){updateArenaTrial(dt);updateFieldRecord(dt);updatePersonalStory(dt)}updateFx(dt);
+ if(state==='game'){if(!dimension){updateNightmare(dt);updateSecret(dt)}updateSpatialAudio(dt)}updateEnemies(dt);if(state==='game'&&!dimension){updateLivingStations(dt);updateShortcuts(dt);}if(state==='game'&&!dimension)updateArenaEvent(dt);if(state==='game')updateHazards(dt);if(state==='game')updateProjectiles(dt);if(state==='game')updateRings(dt);if(state==='game')updateDrops(dt);if(state==='game'){updateArenaTrial(dt);updateFieldRecord(dt);updatePersonalStory(dt)}updateFx(dt);
  retainInPlace(enemies,e=>!e.dead);
  if(state==='game'&&updateDimensionFlow(dt))return;
  if(waveState==='fighting'&&state==='game'&&spawned<targetCount){waveTime+=dt;const delay=Math.max(.30,(coop?.68:.78)-wave*.022);if((waveTime>=delay||enemies.length===0)&&allowWaveSpawn(!coop,wave,enemies.length)){waveTime=0;spawnWaveEnemy();spawned++}}
@@ -10019,6 +10117,7 @@ function draw(){
  ctx.translate(Math.round(W/2-camera.x),Math.round(H/2-camera.y));
  // Cached world scenery; actors and attack warnings are still rendered above it.
  const view={x:camera.x-W/2,y:camera.y-H/2,w:W,h:H};if(dimension){paintDimensionFloor(ctx,dimension,view);if(heartPortal(dimension))paintHeartFX(ctx,dimension,view,horrorTime,reduceMotion,horrorFx);else if(mirrorPortal(dimension))paintMirrorFX(ctx,dimension,view,horrorTime,reduceMotion,horrorFx);else if(circuitPortal(dimension))paintCircuitFX(ctx,dimension,view,horrorTime,reduceMotion,horrorFx);else if(ashPortal(dimension))paintAshFX(ctx,dimension,view,horrorTime,reduceMotion,horrorFx);else if(horrorFx)paintNightmareDimension(ctx,dimension,view,horrorTime,reduceMotion)}else if(m.id==='forest'){ctx.drawImage(getTerrain(m.id),0,0);paintForestMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='cemetery'){ctx.drawImage(getTerrain(m.id),0,0);paintCemeteryMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='slaughter'){ctx.drawImage(getTerrain(m.id),0,0);paintFactoryMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='foodcourt'){ctx.drawImage(getTerrain(m.id),0,0);paintFoodcourtMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='kitchen'){ctx.drawImage(getTerrain(m.id),0,0);paintKitchenMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='basement'){ctx.drawImage(getTerrain(m.id),0,0);paintBasementMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else{ctx.drawImage(getTerrain(m.id),0,0);paintArenaLighting(ctx,m,view);paintArchitectureLights(ctx,m.id,view,horrorTime,true);paintArenaAtmosphere(ctx,m.id,view,horrorTime);paintArenaSignature(ctx,m.id,view,horrorTime);paintDynamicHorror(ctx,m.id,view);if(horrorFx)paintArenaDreadTension(ctx,m.id,view,horrorTime,boss,reduceMotion);if(horrorFx){paintDistrictAtmosphere(ctx,m.id,view,horrorTime,wave,reduceMotion);paintArchitectureDread(ctx,m.id,view,horrorTime,wave,boss,reduceMotion)}paintBreakables(ctx,view)}
+ if(!dimension)paintShortcuts(ctx,m.id,view);
  // Local light falloff is behind actors and warning rings, never over threat indicators.
  paintFloorVignette(ctx,m.id,view,soloRun&&state!=='death'?player:null,horrorFx);
  paintCombatGlows(ctx,rings,projectiles,view,horrorFx&&!reduceMotion&&state==='game'&&waveState==='fighting');
