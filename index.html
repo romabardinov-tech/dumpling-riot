@@ -6782,7 +6782,7 @@ function paintTrialDirection(g,q,view){
  const dx=x-view.w/2,dy=y-view.h/2,k=Math.min((view.w/2-25)/Math.max(1,Math.abs(dx)),(view.h/2-36)/Math.max(1,Math.abs(dy)));
  g.save();g.translate(Math.round(view.w/2+dx*k),Math.round(view.h/2+dy*k));g.rotate(Math.atan2(dy,dx));g.strokeStyle=trialThemes[q.map].color;g.lineWidth=1;g.strokeRect(-4,-4,8,8);g.beginPath();g.moveTo(5,-4);g.lineTo(10,0);g.lineTo(5,4);g.stroke();g.restore();
 }
-function clearCombatPresentation(){resetNightmareWeather();resetHeroBarks();resetDimensions();clearPersonalStory();impactMarks=[];dashGhosts=[];deathSprites=[];breakableProps=[];propImpactLedger=new WeakMap();dynamicHorror=null;horrorDirector=null;fieldRecord=null;arenaTrial=null;shake=0}
+function clearCombatPresentation(){resetMonsterEcosystem();resetNightmareWeather();resetHeroBarks();resetDimensions();clearPersonalStory();impactMarks=[];dashGhosts=[];deathSprites=[];breakableProps=[];propImpactLedger=new WeakMap();dynamicHorror=null;horrorDirector=null;fieldRecord=null;arenaTrial=null;shake=0}
 function addImpact(e,d,owner){if(!horrorFx||reduceMotion)return;const q=impactProfile(d,e.type==='boss'),source=owner==='p1'?player:owner==='p2'?player2:null;pushFx(impactMarks,{x:e.x,y:e.y-8,...q,material:enemyImpactMaterial(e),heavy:e.type==='boss'||d>=60,angle:source?Math.atan2(e.y-source.y,e.x-source.x):0,scar:source?.charId==='scar',vesa:source?.charId==='vesa',nyx:source?.charId==='nyx',mage:source?.charId==='pelmage',shiv:source?.charId==='assassin',golem:source?.charId==='golem',warden:source?.charId==='warden',voidArt:source?.charId==='revenant',max:q.life},COMBAT_FX.marks)}
 // V71.2 — Individual death choreography, visual only.
 const enemyDeathArt={
@@ -7989,10 +7989,34 @@ function rewardPursuer(e){
  toast(L('PURSUER DEFEATED · +15 COINS','ОХОТНИК ПОВЕРЖЕН · +15 МОНЕТ'));toastTimer=3;
 }
 
+// V75.62 — Monster Ecosystem: visible, interruptible rescues.
+const ecosystemProfiles={"kitchen":{"guard":"butcher","ward":"boiler","heal":0.07,"cover":0.42,"color":"#f2a06c"},"basement":{"guard":"crawler","ward":"eye","heal":0.04,"cover":0.62,"color":"#83d5e5"},"foodcourt":{"guard":"plate","ward":"vendingDrone","heal":0.06,"cover":0.5,"color":"#df9cde"},"slaughter":{"guard":"maw","ward":"slicer","heal":0.05,"cover":0.55,"color":"#f28b86"},"cemetery":{"guard":"feaster","ward":"boneWalker","heal":0.08,"cover":0.38,"color":"#dfd0ac"},"forest":{"guard":"rootHorror","ward":"spitter","heal":0.09,"cover":0.46,"color":"#b6d682"}};
+function ecosystemEligible(e){return !!e&&!e.dead&&e.hp>0&&e.maxhp>0&&!e.elite&&!e.mutation&&!e.rareStrain&&!e.champion&&!e.pursuer&&!e.dimensionMob&&!e.cursedGuard&&!e.secretGuard&&!(e.lunge>0)&&!(e.hitT>0)&&!(e.ecoRescued)}
+function ecosystemPair(list,p,spec,canSee){if(!p||p.dead||!spec)return null;const guards=[],wards=[];for(const e of list){if(!ecosystemEligible(e)||Math.hypot(e.x-p.x,e.y-p.y)>240)continue;if(e.type===spec.guard&&e.hp/e.maxhp>.55&&guards.length<24)guards.push(e);else if(e.type===spec.ward&&e.hp/e.maxhp<=.55&&wards.length<24)wards.push(e)}let best=null,score=Infinity;for(const ward of wards)for(const guard of guards){const d=Math.hypot(ward.x-guard.x,ward.y-guard.y);if(d>92||d<8||!canSee(ward.x,ward.y,guard.x,guard.y))continue;const cost=d+60*ward.hp/ward.maxhp;if(cost<score){score=cost;best={guard,ward,spec,age:0}}}return best}
+function ecosystemStep(pair,p,dt,canSee){if(!pair||!p||p.dead||!ecosystemEligible(pair.guard)||!ecosystemEligible(pair.ward)||Math.hypot(pair.guard.x-pair.ward.x,pair.guard.y-pair.ward.y)>110||Math.hypot(pair.ward.x-p.x,pair.ward.y-p.y)>260||!canSee(pair.guard.x,pair.guard.y,pair.ward.x,pair.ward.y))return "cancel";if(!Number.isFinite(dt)||dt<=0)return "active";pair.age+=Math.min(.1,dt);if(pair.age<1.05)return "active";const e=pair.ward;e.hp=Math.min(e.maxhp,e.hp+e.maxhp*pair.spec.heal);e.ecoRescued=true;return "done"}
+function ecosystemSteer(e,p,ox,oy,sx,sy,pair,walkable){if(!pair||!p||!ecosystemEligible(e)||!ecosystemEligible(pair.guard)||!ecosystemEligible(pair.ward)||!(e===pair.guard||e===pair.ward))return [sx,sy];const w=pair.ward,dx=w.x-p.x,dy=w.y-p.y,d=Math.hypot(dx,dy),len=Math.hypot(sx,sy);if(d<24||!Number.isFinite(len)||len<.001)return [sx,sy];const sign=e===w?1:-1,offset=e===w?42:25,tx=w.x+sign*dx/d*offset,ty=w.y+sign*dy/d*offset;const vx=tx-ox,vy=ty-oy,dist=Math.hypot(vx,vy);if(dist<1||!walkable(ox,oy,tx,ty,e))return [sx,sy];const k=e===w?.75:pair.spec.cover;return [sx*(1-k)+vx/dist*len*k,sy*(1-k)+vy/dist*len*k]}
+let monsterEcosystem=null;
+function resetMonsterEcosystem(){if(monsterEcosystem?.pair){delete monsterEcosystem.pair.guard.ecoCue;delete monsterEcosystem.pair.ward.ecoCue}monsterEcosystem=null}
+function tickMonsterEcosystem(dt,p){
+ if(!soloRun||coop||onlineMode||dimension||state!=='game'||waveState!=='fighting'||!p||p.dead||boss||wave<7||!ecosystemProfiles[selectedMap]){resetMonsterEcosystem();return null}
+ if(!monsterEcosystem||monsterEcosystem.w!==wave||monsterEcosystem.map!==selectedMap){resetMonsterEcosystem();monsterEcosystem={w:wave,map:selectedMap,wait:3,attempts:0,pair:null}}
+ const q=monsterEcosystem;
+ if(q.pair){const pair=q.pair,result=ecosystemStep(pair,p,dt,mazeCanHit);if(result==='active')return pair;
+  delete pair.guard.ecoCue;delete pair.ward.ecoCue;q.pair=null;q.wait=7;
+  if(result==='done'){ring(pair.ward.x,pair.ward.y,3,pair.spec.color,.40,24);floatText(pair.ward.x,pair.ward.y-20,L('Rescued','Спасён'),pair.spec.color)}return null}
+ if(q.attempts>=2)return null;
+ q.wait-=Math.min(.1,Math.max(0,dt));if(q.wait>0)return null;
+ q.wait=.65;
+ const pair=ecosystemPair(enemies,p,ecosystemProfiles[selectedMap],mazeCanHit);if(!pair)return null;
+ q.attempts++;q.pair=pair;pair.guard.ecoCue={color:pair.spec.color,guard:true};pair.ward.ecoCue={color:pair.spec.color,guard:false};return pair;
+}
+function paintEcosystemCue(g,e){const q=e.ecoCue;if(!q||e.dead)return;g.save();g.fillStyle='#211823';g.fillRect(-10,11,20,5);g.fillStyle=q.color;if(q.guard){g.fillRect(-9,12,7,3);g.fillRect(2,12,7,3)}else{g.fillRect(-1,11,3,5);g.fillRect(-4,12,9,2)}g.restore()}
+
 function updateEnemies(dt){
  const targets=alivePlayers();
  paceSquadAttacks(enemies,targets[0],wave,dt,squadAttackPacing,!!soloRun&&!coop&&!onlineMode);
  const squadPlans=buildEnemySquadPlans(enemies,targets,wave,arena);
+ const ecosystem=tickMonsterEcosystem(dt,targets[0]);
  updateCorridorAmbushes(dt,targets);
  for(const e of enemies){
   if(e.dead)continue;
@@ -8093,7 +8117,7 @@ function updateEnemies(dt){
   }
   if(e.champion)championTick(e,tp,dt);if(e.rareStrain)tickRareStrain(e,tp,dt);
   for(let k=firstShot;k<projectiles.length;k++)if(projectiles[k].enemy)projectiles[k].damage*=e.damageScale||1;
-  if(e.type!=='boss'){const [sx,sy]=enemyTacticVector(e,tp,prevX,prevY,dt,wave,wasLunging),[gx,gy]=squadSteering(e,tp,prevX,prevY,sx,sy,wave,squadPlans.get(e),arena);const burst=mutantSpeed(e);e.x=prevX+gx*burst;e.y=prevY+gy*burst}
+  if(e.type!=='boss'){const [sx,sy]=enemyTacticVector(e,tp,prevX,prevY,dt,wave,wasLunging),[gx,gy]=squadSteering(e,tp,prevX,prevY,sx,sy,wave,squadPlans.get(e),arena);const [ex,ey]=ecosystemSteer(e,tp,prevX,prevY,gx,gy,ecosystem,(ax,ay,bx,by,m)=>mazeCanHit(ax,ay,bx,by)&&(!mazeActive()||mazePoint(bx,by,Math.min(32,Math.max(8,m.r||10)))));const burst=mutantSpeed(e);e.x=prevX+ex*burst;e.y=prevY+ey*burst}
   if(frost<1){e.x=prevX+(e.x-prevX)*frost;e.y=prevY+(e.y-prevY)*frost}
   e.x=clamp(e.x,arena.l+4,arena.r-4);e.y=clamp(e.y,arena.t+4,arena.b-4);const radius=Math.min(32,Math.max(8,e.r||10));if(!corridorAmbushMove(e,prevX,prevY,tp,dt,radius,frost))mazePursue(e,prevX,prevY,tp,dt,radius);e.animCue=enemyAnimationCue(e,Math.hypot(tp.x-e.x,tp.y-e.y));
  }
@@ -10516,7 +10540,7 @@ function drawEnemy(e){
  if(boss){if(fury&&horrorFx)paintBossEvolution(ctx,e,phase,reduceMotion);else nightmareBossBack(ctx,e,phase,reduceMotion||!horrorFx);ctx.scale(fury===2?1.18:fury===1?1.08:1,fury===2?1.20:fury===1?1.09:1);if(e.bossId>=13)paintHiddenBoss(ctx,bossProfile(e),e.stage||1,phase,!!e.charge);else if(e.bossId===12)paintFinalBoss(ctx,e.stage||1,phase,!!e.charge);else paintRosterBoss(ctx,e,phase,!!e.charge);paintBossFury(ctx,e,phase,reduceMotion||!horrorFx);nightmareBossFace(ctx,e,phase,reduceMotion||!horrorFx);paintBossEvolution(ctx,e,phase,reduceMotion,true)}else if(e.pursuer){paintNightmarePursuer(ctx,e,phase)}else if(e.elite){const q=eliteProfiles[e.elite];ctx.save();ctx.scale(1.35,1.35);drawEvolvingEnemy(ctx,e,phase,wave,reduceMotion||!horrorFx);if(feeding)paintFeedingJaw(ctx,e);ctx.restore();ctx.fillStyle=q.color;ctx.fillRect(-10,-43,20,2);ctx.fillRect(-8,-47,4,4);ctx.fillRect(4,-47,4,4);ctx.fillRect(-2,-50,4,7);drawPixelText(metaLabel(q),0,-57,7,q.color,'center');}else if(e.champion){ctx.save();ctx.scale(1.24,1.24);drawEvolvingEnemy(ctx,e,phase,wave,reduceMotion||!horrorFx);if(feeding)paintFeedingJaw(ctx,e);paintChampion(ctx,e);ctx.restore()}else if(e.dimensionMob)paintDimensionCreature(ctx,e,phase);else drawEvolvingEnemy(ctx,e,phase,wave,reduceMotion||!horrorFx);
  if(e.rareStrain)paintRareStrain(ctx,e);
  if(feeding&&(boss||!e.elite&&!e.champion))paintFeedingJaw(ctx,e);
- ctx.restore();if(state==='game'&&waveState==='fighting'){paintEnemyCue(ctx,e,motion.cue);if(!boss&&!motion.cue&&(e.ambushCueUntil||0)>horrorTime){ctx.fillStyle='#160e18';ctx.fillRect(-6,-49,12,8);drawPixelText('!',0,-45,8,'#fbd2a0','center')}}
+ ctx.restore();if(state==='game'&&waveState==='fighting'){paintEcosystemCue(ctx,e);paintEnemyCue(ctx,e,motion.cue);if(!boss&&!motion.cue&&(e.ambushCueUntil||0)>horrorTime){ctx.fillStyle='#160e18';ctx.fillRect(-6,-49,12,8);drawPixelText('!',0,-45,8,'#fbd2a0','center')}}
  if(boss){
   const encounter=bossEncounterState(e,!!soloRun&&!coop&&!onlineMode);
   if(encounter==='phase'||encounter==='exposed'){
