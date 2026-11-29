@@ -3818,6 +3818,124 @@ function paintNightmareDimension(g,d,view,time,less){
  g.restore();
 }
 
+
+// V75.36 — composed, non-repeating world architecture, entirely cached.
+// Interior boundaries are worn floor markings, not collision walls.
+const worldArchitecture={
+ kitchen:{rooms:[[300,250,420,250,0],[960,540,850,480,1],[1560,260,340,260,2],[2110,440,460,620,3],[410,1130,610,300,2],[1260,1170,730,300,0],[2110,1130,480,320,1]],routes:[[300,250,300,540,960,540,1560,540,1560,260],[960,540,960,920,1260,920,1260,1170],[1560,540,2110,540,2110,1130],[410,1130,410,920,960,920]],lights:[[300,240],[960,370],[760,630],[1160,630],[1560,260],[2110,440],[2110,1130],[410,1130],[1260,1170]]},
+ basement:{rooms:[[350,300,390,340,0],[960,540,500,400,1],[1510,280,350,340,2],[2130,380,530,520,0],[430,1120,650,320,3],[1270,1160,580,360,2],[2140,1100,500,350,1]],routes:[[350,300,350,540,960,540,1510,540,1510,280],[1510,540,2130,540,2130,1100],[350,540,350,900,430,900,430,1120],[430,900,1270,900,1270,1160],[1270,900,2130,900]],lights:[[350,300],[700,540],[960,540],[1510,280],[1850,540],[2130,380],[430,1120],[1270,1160],[2140,1100]]},
+ foodcourt:{rooms:[[310,290,420,360,0],[960,540,740,520,1],[1550,290,420,360,2],[2130,420,480,610,3],[430,1130,650,320,2],[1290,1150,650,360,0],[2140,1130,480,350,1]],routes:[[310,290,310,540,960,540,1550,540,1550,290],[1550,540,2130,540,2130,1130],[960,540,960,925,1290,925,1290,1150],[430,1130,430,925,960,925]],lights:[[310,290],[960,390],[790,650],[1130,650],[1550,290],[2130,420],[430,1130],[1290,1150],[2140,1130]]},
+ slaughter:{rooms:[[310,270,390,320,0],[960,540,1050,370,1],[1620,280,350,320,2],[2150,440,480,600,3],[430,1130,600,340,2],[1250,1160,690,350,1],[2140,1120,500,350,0]],routes:[[310,270,310,540,960,540,1620,540,1620,280],[1620,540,2150,540,2150,1120],[960,540,960,920,1250,920,1250,1160],[430,1130,430,920,960,920]],lights:[[310,270],[660,540],[960,410],[1280,540],[1620,280],[2150,440],[430,1130],[1250,1160],[2140,1120]]},
+ cemetery:{rooms:[[310,290,410,340,0],[960,540,680,510,1],[1540,310,430,400,2],[2150,460,500,600,3],[430,1130,640,340,2],[1260,1150,690,350,0],[2140,1130,460,350,1]],routes:[[310,290,420,540,960,540,1490,540,1540,310],[1490,540,2150,650,2140,1130],[960,540,960,930,1260,1150],[430,1130,620,930,960,930]],lights:[[310,290],[960,380],[960,700],[1540,310],[2150,460],[430,1130],[1260,1150],[2140,1130]]},
+ forest:{rooms:[[310,300,420,360,0],[960,540,790,560,1],[1550,320,480,410,2],[2140,430,540,620,3],[430,1130,680,360,2],[1260,1150,720,360,0],[2140,1130,500,350,1]],routes:[[310,300,470,470,690,485,960,540,1220,495,1550,320],[1220,495,1600,580,1820,480,2140,430,2100,800,2140,1130],[960,540,850,760,1020,980,1260,1150],[430,1130,580,950,850,760]],lights:[[310,300],[690,485],[960,540],[1220,495],[1550,320],[2140,430],[430,1130],[1260,1150],[2140,1130]]}
+};
+function paintWorldArchitecture(g,id,left,top,width,height){
+ const plan=worldArchitecture[id],theme=terrainThemes[id];if(!plan||!theme)return;
+ const natural=id==='forest'||id==='cemetery',ink=theme.edge,base=theme.base,mid=theme.tile,hi=theme.light,trim=theme.trim,hot=theme.glow;
+ const R=(c,x,y,w,h)=>districtRect(g,c,x,y,w,h),P=(c,p)=>districtPoly(g,c,p),L=(c,p,w)=>districtLine(g,c,p,w),E=(c,x,y,rx,ry)=>districtEllipse(g,c,x,y,rx,ry);
+ const visible=(x,y,w,h)=>x+w>=left&&x-w<=left+width&&y+h>=top&&y-h<=top+height;
+ const hash=(x,y,k)=>terrainHash(x,y,k);
+ const line=(c,p,w)=>{g.lineJoin='bevel';g.lineCap='butt';L(c,p,w)};
+ g.save();
+ // Layer one: architecture routes link the original central arena to all wings.
+ for(const p of plan.routes){
+  const w=natural?78:106;
+  line(ink,p,w+12);line(mid,p,w);line(hi,p,w-16);
+  if(!natural){line(base,p,7);line(trim,p,1)}
+ }
+ for(let i=0;i<plan.rooms.length;i++){
+  const [x,y,w,h,kind]=plan.rooms[i],hw=w/2,hh=h/2;
+  if(!visible(x,y,hw+40,hh+40))continue;
+  g.save();g.translate(x,y);
+  const a=-hw,b=-hh;
+  if(natural){P(ink,[a,b+35,a+50,b,hw-45,b+12,hw,b+60,hw-18,hh-20,hw-65,hh,a+32,hh-12,a,hh-58]);P(mid,[a+10,b+40,a+55,b+12,hw-52,b+23,hw-12,b+65,hw-28,hh-28,hw-70,hh-12,a+38,hh-24,a+11,hh-62]);}
+  else{R(ink,a,b,w,h);R(mid,a+6,b+6,w-12,h-12);R(hi,a+12,b+12,w-24,h-24);R(mid,a+18,b+18,w-36,h-36);
+   // Floor-level inlaid room edges with clear entry openings.
+   for(const yy of [b+7,hh-8]){R(trim,a+9,yy,hw-62,2);R(trim,62,yy,hw-70,2)}
+   for(const xx of [a+7,hw-8]){R(trim,xx,b+9,2,hh-55);R(trim,xx,55,2,hh-64)}
+  }
+  const cell=natural?21:id==='foodcourt'?22:id==='basement'?40:28;
+  // Fine worn material; static once per map, not a per-frame cost.
+  for(let yy=b+24;yy<hh-20;yy+=cell)for(let xx=a+24;xx<hw-20;xx+=cell){
+   const z=hash(x+xx,y+yy,i+91);
+   if(natural){if(z>.55)R(z>.85?hi:base,xx,yy,6+z*10,3+z*6)}
+   else{R(z>.74?hi:mid,xx,yy,cell-1,cell-1);R(base,xx,yy+cell-2,cell-1,1);if(z>.48)R(hi,xx+2,yy+2,cell-5,1)}
+   if(z>.92){L(ink,[xx,yy,xx+6,yy+4,xx+4,yy+9,xx+12,yy+12],1)}
+  }
+  // Flat floor props and richly layered structural fragments.
+  const prop=(xx,yy,ww,hh2,k)=>{
+   if(id==='kitchen'){
+    R(ink,xx-2,yy-2,ww+4,hh2+5);R('#514649',xx,yy,ww,hh2);R('#75645a',xx+2,yy+2,ww-4,2);R('#29272a',xx+3,yy+6,ww-6,hh2-9);
+    for(let j=0;j<3;j++){const px=xx+8+j*(ww-16)/3;E('#1e181e',px,yy+hh2*.55,5,5);E('#75645c',px-1,yy+hh2*.55-1,3,3)}
+    if(k%2===0){R('#512d32',xx+ww-12,yy+3,7,hh2-5);R('#9b6555',xx+ww-11,yy+5,4,2)}
+   }else if(id==='basement'){
+    R(ink,xx-2,yy-2,ww+4,hh2+4);R('#3b505b',xx,yy,ww,hh2);R('#162832',xx+4,yy+3,ww-8,hh2-6);for(let j=5;j<ww-4;j+=7)R('#59727a',xx+j,yy+4,2,hh2-8);R('#86a4ac',xx+4,yy+4,ww-8,1);
+   }else if(id==='foodcourt'){
+    R(ink,xx-3,yy-3,ww+6,hh2+6);R('#5c424f',xx,yy,ww,hh2);R('#88717c',xx+2,yy+2,ww-4,2);R('#382b42',xx+4,yy+5,ww-8,hh2-8);
+    for(let j=0;j<3;j++){R(j%2?'#725c70':'#435d60',xx+6+j*(ww-12)/3,yy+8,5,5);R('#8b7d74',xx+7+j*(ww-12)/3,yy+9,3,1)}
+   }else if(id==='slaughter'){
+    R(ink,xx-2,yy-2,ww+4,hh2+4);R('#5b4240',xx,yy,ww,hh2);R('#262327',xx+3,yy+3,ww-6,hh2-6);for(let j=4;j<ww-4;j+=8){R('#69564f',xx+j,yy+4,5,hh2-8);R('#927368',xx+j,yy+4,5,1)}R('#713b38',xx+2,yy+hh2-4,ww-4,2);
+   }else if(id==='cemetery'){
+    P(ink,[xx-3,yy+5,xx+4,yy-3,xx+ww-4,yy-3,xx+ww+3,yy+5,xx+ww,yy+hh2,xx,yy+hh2]);R('#536052',xx+3,yy+3,ww-6,hh2-6);R('#84917a',xx+4,yy+4,ww-8,1);L('#303c33',[xx+8,yy+5,xx+ww*.45,yy+12,xx+ww*.62,yy+8,xx+ww-7,yy+hh2-6],1);R('#344238',xx+5,yy+hh2-6,ww-10,3);
+   }else{
+    E('#14241a',xx+ww*.5,yy+hh2*.5,ww*.55,hh2*.6);E('#3b4a32',xx+ww*.5,yy+hh2*.5,ww*.37,hh2*.4);E('#1e2b20',xx+ww*.5,yy+hh2*.5,ww*.21,hh2*.24);for(let j=0;j<5;j++){const a=j*1.26;L('#263d29',[xx+ww*.5,yy+hh2*.5,xx+ww*.5+Math.cos(a)*ww*.5,yy+hh2*.5+Math.sin(a)*hh2*.65],3)}
+   }
+  };
+  if(kind===1){
+   // Distinct main landmarks with wide open central combat space.
+   if(id==='foodcourt'||id==='cemetery'){for(let j=3;j>=0;j--){const rx=80+j*29,ry=48+j*18;g.strokeStyle=j%2?trim:base;g.lineWidth=j%2?2:5;g.beginPath();g.ellipse(0,0,rx,ry,0,0,Math.PI*2);g.stroke()}}
+   else if(id==='forest'){for(let j=0;j<10;j++){const angle=j*2.399,xx=Math.cos(angle)*(hw-46),yy=Math.sin(angle)*(hh-40);L(ink,[xx,yy,xx*.81,yy*.8,xx*.64,yy*.65],6);L(trim,[xx,yy,xx*.81,yy*.8,xx*.64,yy*.65],1);prop(xx-15,yy-12,30,24,j)}}
+   else{const ww=id==='slaughter'?w-84:w*.7;for(const yy of [-hh*.52,hh*.52]){R(ink,-ww/2,yy-8,ww,16);R(hi,-ww/2+2,yy-6,ww-4,12);for(let j=0;j<ww-6;j+=11)R(base,-ww/2+4+j,yy-5,4,10)}}
+   for(const side of [-1,1])for(let j=0;j<3;j++){const xx=side*(hw-77)-23,yy=-hh+53+j*(h-125)/2;prop(xx,yy,46,28,j)}
+  }else{
+   // Side wings vary by use: storage, utilities, service area and deep wing.
+   const count=kind===3?7:5;
+   for(let j=0;j<count;j++){const side=j%2?1:-1,xx=side*(hw-62)-24,yy=b+42+Math.floor(j/2)*(h-95)/Math.max(1,Math.floor((count-1)/2));prop(xx,yy,48+(kind%2)*10,29+(kind%3)*6,j+kind)}
+   if(kind===2||kind===3){const ww=Math.min(w*.35,160);for(let j=0;j<3;j++){const xx=-ww/2+j*ww/3;prop(xx,b+48,ww/3-7,34,j)}}
+  }
+  // Local wear: cracked corners, damp patches and faint drag traces.
+  for(let j=0;j<30;j++){
+   const xx=a+30+hash(x,y,j+30)*(w-60),yy=b+30+hash(y,x,j+60)*(h-60),k=hash(j,x,y);
+   if(k>.67){E(base,xx,yy,5+k*12,2+k*4);R(hi,xx-3,yy-1,4,1)}
+   else if(k>.44){L(ink,[xx,yy,xx+7,yy+3,xx+10,yy-3,xx+17,yy+4],1)}
+  }
+  g.restore();
+ }
+ // Perimeter structure stays beyond the traversable bounds.
+ for(let x=arena.l+20;x<arena.r;x+=64){if(!visible(x,arena.t,45,60)&&!visible(x,arena.b,45,60))continue;
+  for(const y of [arena.t-20,arena.b+20]){
+   if(!visible(x,y,45,45))continue;
+   if(natural){P('#102219',[x-27,y+18,x-19,y-5,x-8,y-3,x,y-27,x+11,y-11,x+22,y-9,x+29,y+16]);L('#4b5940',[x,y+17,x,y-12,x-8,y-18],2)}
+   else{R(ink,x-31,y-13,62,26);R(mid,x-28,y-10,56,20);R(hi,x-26,y-9,52,3);R(base,x-24,y+1,48,8);R(trim,x+18,y-5,4,3)}
+  }
+ }
+ g.restore();
+}
+function paintArchitectureLights(g,id,view,time,dynamic){
+ const p=worldArchitecture[id];if(!p)return;const q=lightingProfile(id),radius=105;
+ g.save();
+ for(let i=0;i<p.lights.length;i++){
+  const [x,y]=p.lights[i];if(!fixtureVisible(x,y,radius,view))continue;
+  const color=i%2?q.cool:q.warm,alpha=dynamic&&horrorFx&&!reduceMotion?.86+.14*Math.sin(time*.9+i*3):1;
+  g.globalAlpha=.40*alpha;g.drawImage(lightSprite(id+':'+i%2,color),x-radius,y-radius,radius*2,radius*2);
+  g.globalAlpha=.45*alpha;districtRect(g,color,x-2,y-1,4,2);g.globalAlpha=.14*alpha;paintLightReflection(g,q,x,y,color);
+ }
+ g.restore();
+}
+function paintArchitectureDread(g,id,view,time,round,boss,less){
+ const p=worldArchitecture[id],q=terrainThemes[id];if(!p||!q)return;
+ const intensity=Math.min(1,Math.max(0,(round-1)/35)),f=bossFuryLevel(boss),t=less?0:time;
+ g.save();
+ for(let i=0;i<p.rooms.length;i++){
+  const [x,y,w,h]=p.rooms[i];if(!fixtureVisible(x,y,Math.max(w,h)*.5+20,view))continue;
+  // Edge shadow and condensation in world space, beneath enemies / hazards.
+  g.globalAlpha=.10+intensity*.08+f*.025;g.fillStyle=q.edge;
+  g.fillRect(x-w/2,y-h/2,w,12);g.fillRect(x-w/2,y+h/2-12,w,12);
+  if(!less){const age=((t+i*4.1)%23+23)%23;if(age<4){const fade=Math.sin(age/4*Math.PI)**2,xx=x+w*.33,yy=y-h*.33;g.globalAlpha=fade*.28;districtPoly(g,q.edge,[xx-12,yy+20,xx-6,yy-9,xx,yy-17,xx+7,yy-9,xx+11,yy+20]);g.globalAlpha=fade*.45;districtRect(g,q.glow,xx-4,yy-7,2,1);districtRect(g,q.glow,xx+3,yy-7,2,1)}}
+ }
+ g.restore();
+}
+
 function paintTerrain(g,id,left,top,width,height){
  const t=terrainThemes[id]||terrainThemes.kitchen,right=left+width,bottom=top+height,natural=id==='cemetery'||id==='forest';
  const R=(color,x,y,w,h)=>{if(w<=0||h<=0||x+w<left||x>right||y+h<top||y>bottom)return;g.fillStyle=color;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
@@ -3899,7 +4017,7 @@ function paintTerrain(g,id,left,top,width,height){
   else{plate(x,y+7,65,34,t.tile,t.edge,t.trim);if(id==='kitchen'){R('#171d20',x+7,y+13,51,13);for(let j=0;j<4;j++){R('#555f5d',x+10+j*12,y+15,7,8);R('#9b8270',x+10+j*12,y+15,7,1)}}else if(id==='foodcourt'){R('#2f2e34',x+8,y+12,49,21);R('#bc8b69',x+12,y+15,41,2);R('#4d7773',x+12,y+21,25,2)}else{grate(x+8,y+12,49,20,t.tile,t.trim)}}
  }
  if(id==='kitchen')paintKitchenDetail(g,left,top,width,height);else if(id==='basement')paintBasementDetail(g,left,top,width,height);else if(id==='foodcourt')paintFoodcourtDetail(g,left,top,width,height);else if(id==='slaughter')paintSlaughterDetail(g,left,top,width,height);else if(id==='cemetery')paintCemeteryDetail(g,left,top,width,height);else if(id==='forest')paintForestDetail(g,left,top,width,height);
- paintArenaDreadBase(g,id,left,top,width,height,arena);paintArenaFeatures(g,id,left,top,width,height);paintArenaIdentity(g,id,left,top,width,height);paintNightmareDistrict(g,id,left,top,width,height);
+ paintWorldArchitecture(g,id,left,top,width,height);paintArenaFeatures(g,id,left,top,width,height);paintArenaIdentity(g,id,left,top,width,height);
  // Sparse ground lanterns, placed to support navigation instead of repeating a grid.
  for(const [x,y] of arenaLights[id]||arenaLights.kitchen){
   R(t.edge,x-5,y-4,10,8);R(t.trim,x-4,y-3,8,6);R(t.glow,x-3,y-2,6,4);R('#eadac0',x-2,y-1,2,1)
@@ -3914,7 +4032,7 @@ function getTerrain(id){
 function mapThumbnail(id){
  if(terrainThumbs.has(id))return terrainThumbs.get(id);
  const cv=document.createElement('canvas');cv.width=160;cv.height=90;
- const g=cv.getContext('2d',{alpha:false});g.imageSmoothingEnabled=false;g.scale(1/3,1/3);g.translate(-720,-405);paintTerrain(g,id,720,405,480,270);paintArenaLighting(g,{id},{x:720,y:405,w:480,h:270},false);
+ const g=cv.getContext('2d',{alpha:false});g.imageSmoothingEnabled=false;g.scale(1/3,1/3);g.translate(-720,-405);paintTerrain(g,id,720,405,480,270);paintArenaLighting(g,{id},{x:720,y:405,w:480,h:270},false);paintArchitectureLights(g,id,{x:720,y:405,w:480,h:270},0,false);
  terrainThumbs.set(id,cv);return cv;
 }
 
@@ -9075,7 +9193,7 @@ function draw(){
  ctx.save();
  ctx.translate(Math.round(W/2-camera.x),Math.round(H/2-camera.y));
  // Cached world scenery; actors and attack warnings are still rendered above it.
- const view={x:camera.x-W/2,y:camera.y-H/2,w:W,h:H};if(dimension){paintDimensionFloor(ctx,dimension,view);if(horrorFx)paintNightmareDimension(ctx,dimension,view,horrorTime,reduceMotion)}else{ctx.drawImage(getTerrain(m.id),0,0);paintArenaLighting(ctx,m,view);paintArenaAtmosphere(ctx,m.id,view,horrorTime);paintArenaSignature(ctx,m.id,view,horrorTime);paintDynamicHorror(ctx,m.id,view);if(horrorFx)paintArenaDreadTension(ctx,m.id,view,horrorTime,boss,reduceMotion);if(horrorFx)paintDistrictAtmosphere(ctx,m.id,view,horrorTime,wave,reduceMotion);paintBreakables(ctx,view)}
+ const view={x:camera.x-W/2,y:camera.y-H/2,w:W,h:H};if(dimension){paintDimensionFloor(ctx,dimension,view);if(horrorFx)paintNightmareDimension(ctx,dimension,view,horrorTime,reduceMotion)}else{ctx.drawImage(getTerrain(m.id),0,0);paintArenaLighting(ctx,m,view);paintArchitectureLights(ctx,m.id,view,horrorTime,true);paintArenaAtmosphere(ctx,m.id,view,horrorTime);paintArenaSignature(ctx,m.id,view,horrorTime);paintDynamicHorror(ctx,m.id,view);if(horrorFx)paintArenaDreadTension(ctx,m.id,view,horrorTime,boss,reduceMotion);if(horrorFx){paintDistrictAtmosphere(ctx,m.id,view,horrorTime,wave,reduceMotion);paintArchitectureDread(ctx,m.id,view,horrorTime,wave,boss,reduceMotion)}paintBreakables(ctx,view)}
  // Local light falloff is behind actors and warning rings, never over threat indicators.
  paintFloorVignette(ctx,m.id,view,soloRun&&state!=='death'?player:null,horrorFx);
  paintCombatGlows(ctx,rings,projectiles,view,horrorFx&&!reduceMotion&&state==='game'&&waveState==='fighting');
