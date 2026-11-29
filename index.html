@@ -4556,7 +4556,7 @@ function validCheckpoint(q){
  if(!Array.isArray(p.evolved)||p.evolved.length!==4||!p.evolved.every(x=>typeof x==='boolean')||!Array.isArray(p.weaponLevels)||p.weaponLevels.length!==4||!p.weaponLevels.every(x=>integer(x,1,8))||!Array.isArray(p.weaponCharge)||p.weaponCharge.length!==4||!p.weaponCharge.every(x=>num(x,0,1)))return false;
  if(p.legendarySlot!=null&&!legendarySlotValid(p))return false;
  if(p.mastery!=null){const m=p.mastery;if(!m||typeof m!=='object'||Array.isArray(m)||!Object.keys(m).every(k=>['slot','path'].includes(k))||!integer(m.slot,0,3)||!['force','reach'].includes(m.path)||!p.evolved[m.slot]||p.weaponLevels[m.slot]<6)return false;}
- if(!Array.isArray(q.drops)||q.drops.length>5000||!q.drops.every(d=>d&&['xp','artifact','relic','heal','bomb'].includes(d.type)&&num(d.x,arena.l,arena.r)&&num(d.y,arena.t,arena.b)&&num(d.life,.000001,100)&&num(d.pulse??0)&& (d.type==='artifact'?runArtifacts.some(a=>a.id===d.artifact):num(d.value??0))))return false;
+ if(!Array.isArray(q.drops)||q.drops.length>5000||!q.drops.every(d=>d&&['xp','artifact','relic','heal','bomb','magnet'].includes(d.type)&&(d.magnetTarget===undefined||d.magnetTarget===1||d.magnetTarget===2)&&num(d.x,arena.l,arena.r)&&num(d.y,arena.t,arena.b)&&num(d.life,.000001,100)&&num(d.pulse??0)&& (d.type==='artifact'?runArtifacts.some(a=>a.id===d.artifact):num(d.value??0))))return false;
  return true;
 }
 function parseCheckpoint(raw){try{const q=JSON.parse(raw||'null');return validCheckpoint(q)?q:null}catch(_){return null}}
@@ -4574,7 +4574,7 @@ function consumeCheckpoint(storage,expected){
 function suspendAtBoundary(){
  if(!saveAtBoundary||!soloRun||soloRun.closed||player.dead||wave<2||soloRun.cleared!==wave-1)return false;
  saveAtBoundary=false;
- const q={v:1,wave,map:selectedMap,weapon,score,combo,fear:nightmare?.fear||0,relic:!!relicOwned,run:cpPick(soloRun,checkpointRunFields),player:cpPick(player,checkpointPlayerFields),drops:drops.filter(d=>d.life>0).map(d=>cpPick(d,['x','y','type','value','artifact','life','pulse']))};
+ const q={v:1,wave,map:selectedMap,weapon,score,combo,fear:nightmare?.fear||0,relic:!!relicOwned,run:cpPick(soloRun,checkpointRunFields),player:cpPick(player,checkpointPlayerFields),drops:drops.filter(d=>d.life>0).map(d=>cpPick(d,['x','y','type','value','artifact','life','pulse','magnetTarget']))};
  try{const raw=JSON.stringify(q);if(!validCheckpoint(q)||parseCheckpoint(localStorage.getItem(CHECKPOINT_KEY)))throw Error('checkpoint unavailable');const current=JSON.stringify(meta);localStorage.setItem(META_KEY,current);if(localStorage.getItem(META_KEY)!==current)throw Error('meta save');localStorage.setItem(CHECKPOINT_KEY,raw);if(localStorage.getItem(CHECKPOINT_KEY)!==raw)throw Error('run save');savedCheckpoint=JSON.parse(raw)}catch(_){toast(L('SAVE FAILED · RUN STILL ACTIVE','НЕ УДАЛОСЬ СОХРАНИТЬ · ЗАБЕГ ПРОДОЛЖАЕТСЯ'));toastTimer=4;return false}
  const start=soloRun.startMap,special=!!(soloRun.daily||soloRun.abyss);soloRun=null;selectedMap=start;if(special)restoreSpecialMenu();goMenu();checkpointNotice(L('Run saved on this device. You can close the game.','Забег сохранён на устройстве. Игру можно закрыть.'));return true;
 }
@@ -4842,7 +4842,7 @@ function applyNetState(s){
  nightmare=s.nightmare&&Number.isFinite(s.nightmare.fear)?s.nightmare:null;relicOwned=!!s.relicOwned;wave=s.wave||1;score=s.score||0;combo=s.combo||1;waveState=s.waveState||'fighting';targetCount=s.targetCount??enemies.length;spawned=s.spawned??targetCount;
 }
 function netState(){
- return {p1:{x:player.x,y:player.y,boost:player.boost,speed:player.speed,heroUpgrades:player.heroUpgrades,charId:player.charId,hp:player.hp,maxhp:player.maxhp,xp:player.xp,next:player.next,dead:player.dead,aim:player.aim,weapon:weapon,lvl:player.lvl,bomb:player.bomb,dash:player.dash,shivCharge:player.shivCharge,weaponCharge:player.weaponCharge,weaponLevels:player.weaponLevels},p2:{x:player2.x,y:player2.y,boost:player2.boost,speed:player2.speed,heroUpgrades:player2.heroUpgrades,charId:player2.charId,hp:player2.hp,maxhp:player2.maxhp,xp:player2.xp,next:player2.next,dead:player2.dead,aim:player2.aim,weapon:player2.weapon,lvl:player2.lvl,bomb:player2.bomb,dash:player2.dash,shivCharge:player2.shivCharge,weaponCharge:player2.weaponCharge,weaponLevels:player2.weaponLevels},enemies:enemies.map(e=>({x:e.x,y:e.y,r:e.r,hp:e.hp,maxhp:e.maxhp,type:e.type,phase:e.phase,dead:e.dead,stage:e.stage,kind:e.kind,bossId:e.bossId,charge:e.charge,lunge:e.lunge,attack:e.attack,comboWindup:e.comboWindup,comboRecover:e.comboRecover,volley:e.volley,champion:e.champion,artWave:e.artWave,artSeed:e.artSeed})),projectiles:projectiles.map(p=>({x:p.x,y:p.y,vx:p.vx,vy:p.vy,r:p.r,life:p.life,color:p.color,enemy:p.enemy,kind:p.kind,artHero:p.artHero,artSlot:p.artSlot,artEvolved:p.artEvolved,element:p.element,venomArt:p.venomArt,shadowArt:p.shadowArt,mageArt:p.mageArt,shivArt:p.shivArt,golemArt:p.golemArt,wardenArt:p.wardenArt,voidArt:p.voidArt})),drops:drops.map(d=>({x:d.x,y:d.y,type:d.type,value:d.value,life:d.life,pulse:d.pulse})),boss:boss?{x:boss.x,y:boss.y,hp:boss.hp,maxhp:boss.maxhp,type:boss.type,name:boss.name,enName:boss.enName,stage:boss.stage,kind:boss.kind,bossId:boss.bossId}:null,hazards:hazards.map(({x,y,radius,remaining,duration,kind})=>({x,y,radius,remaining,duration,kind})),wave,score,combo,waveState,targetCount,spawned,npcEvent,relicOwned,nightmare:nightmare?{fear:nightmare.fear,charge:nightmare.charge,inside:nightmare.inside,zone:nightmare.zone,hunter:nightmare.hunter,echo:nightmare.echo,stage:nightmare.stage,anomaly:nightmare.anomaly}:null}
+ return {p1:{x:player.x,y:player.y,boost:player.boost,speed:player.speed,heroUpgrades:player.heroUpgrades,charId:player.charId,hp:player.hp,maxhp:player.maxhp,xp:player.xp,next:player.next,dead:player.dead,aim:player.aim,weapon:weapon,lvl:player.lvl,bomb:player.bomb,dash:player.dash,shivCharge:player.shivCharge,weaponCharge:player.weaponCharge,weaponLevels:player.weaponLevels},p2:{x:player2.x,y:player2.y,boost:player2.boost,speed:player2.speed,heroUpgrades:player2.heroUpgrades,charId:player2.charId,hp:player2.hp,maxhp:player2.maxhp,xp:player2.xp,next:player2.next,dead:player2.dead,aim:player2.aim,weapon:player2.weapon,lvl:player2.lvl,bomb:player2.bomb,dash:player2.dash,shivCharge:player2.shivCharge,weaponCharge:player2.weaponCharge,weaponLevels:player2.weaponLevels},enemies:enemies.map(e=>({x:e.x,y:e.y,r:e.r,hp:e.hp,maxhp:e.maxhp,type:e.type,phase:e.phase,dead:e.dead,stage:e.stage,kind:e.kind,bossId:e.bossId,charge:e.charge,lunge:e.lunge,attack:e.attack,comboWindup:e.comboWindup,comboRecover:e.comboRecover,volley:e.volley,champion:e.champion,artWave:e.artWave,artSeed:e.artSeed})),projectiles:projectiles.map(p=>({x:p.x,y:p.y,vx:p.vx,vy:p.vy,r:p.r,life:p.life,color:p.color,enemy:p.enemy,kind:p.kind,artHero:p.artHero,artSlot:p.artSlot,artEvolved:p.artEvolved,element:p.element,venomArt:p.venomArt,shadowArt:p.shadowArt,mageArt:p.mageArt,shivArt:p.shivArt,golemArt:p.golemArt,wardenArt:p.wardenArt,voidArt:p.voidArt})),drops:drops.map(d=>({x:d.x,y:d.y,type:d.type,value:d.value,artifact:d.artifact,life:d.life,pulse:d.pulse,magnetTarget:d.magnetTarget})),boss:boss?{x:boss.x,y:boss.y,hp:boss.hp,maxhp:boss.maxhp,type:boss.type,name:boss.name,enName:boss.enName,stage:boss.stage,kind:boss.kind,bossId:boss.bossId}:null,hazards:hazards.map(({x,y,radius,remaining,duration,kind})=>({x,y,radius,remaining,duration,kind})),wave,score,combo,waveState,targetCount,spawned,npcEvent,relicOwned,nightmare:nightmare?{fear:nightmare.fear,charge:nightmare.charge,inside:nightmare.inside,zone:nightmare.zone,hunter:nightmare.hunter,echo:nightmare.echo,stage:nightmare.stage,anomaly:nightmare.anomaly}:null}
 }
 function sendNet(m){
  const c=m?.t==='state'&&netStateConn?.open?netStateConn:netConn;
@@ -6190,6 +6190,7 @@ function finishEnemyDeath(e){
  }else{
    if(Math.random()<.18)drops.push({x:clamp(e.x+10,arena.l+5,arena.r-5),y:e.y,type:'bomb',life:12,pulse:0});
  }
+ if(rollMagnetDrop(e,wave,drops))drops.push({x:clamp(e.x-10,arena.l+5,arena.r-5),y:clamp(e.y+8,arena.t+5,arena.b-5),type:'magnet',life:1,pulse:0});
 }
 
 function completeSecret(){
@@ -6804,9 +6805,35 @@ function dropEnemyXP(e){
   drops.push({x:clamp(e.x+Math.cos(angle)*dist,arena.l+5,arena.r-5),y:clamp(e.y+Math.sin(angle)*dist,arena.t+5,arena.b-5),type:'xp',value:value/count,life:1,pulse:i*.3});
  }
 }
+
+const MAGNET_TYPES=new Set(['xp','artifact','relic','heal','bomb']);
+function magnetDropChance(round,isBoss){return round<3?0:isBoss?.12:.004}
+function rollMagnetDrop(e,round,list,random=Math.random){
+ if(!e||list.some(d=>d.type==='magnet'&&d.life>0))return false;
+ const chance=magnetDropChance(round,e.type==='boss');return chance>0&&random()<chance;
+}
+function markMagnetLoot(list,collectorId){let n=0;for(const d of list)if(d.life>0&&MAGNET_TYPES.has(d.type)){d.magnetTarget=collectorId;n++}return n}
+function magnetPickupTarget(d,players,p1,p2,dt){
+ if(!d.magnetTarget)return null;
+ const target=d.magnetTarget===2?p2:p1;
+ let cp=players.includes(target)?target:null;
+ if(!cp){let best=Infinity;for(const p of players){const v=Math.hypot(p.x-d.x,p.y-d.y);if(v<best){best=v;cp=p}}}
+ if(!cp){delete d.magnetTarget;return null}
+ d.magnetTarget=cp===p2?2:1;
+ let dist=Math.hypot(cp.x-d.x,cp.y-d.y);
+ if(dist>0){const step=Math.min(dist,Math.max(420,dist*2.6)*dt);d.x+=(cp.x-d.x)*step/dist;d.y+=(cp.y-d.y)*step/dist;dist=Math.hypot(cp.x-d.x,cp.y-d.y)}
+ return {cp,dist};
+}
+function hasMagnetPull(list){return list.some(d=>d.life>0&&!!d.magnetTarget)}
+function activateLootMagnet(cp,d){
+ d.life=0;const count=markMagnetLoot(drops,cp===player2?2:1);
+ spawnParticles(cp.x,cp.y,30,'#c6a9ff',1.35);ring(cp.x,cp.y,14,'#ad8aff',.65,110);ring(cp.x,cp.y,28,'#89eaff',.85,170);sfx('pickup');
+ toast(L('RARE · LOOT MAGNET','РЕДКИЙ · МАГНИТ ДОБЫЧИ')+' · '+count);toastTimer=3;
+}
+
 // Pickup broad phase: exact original distance and tie-break inside the maximum actionable radius.
 function nearbyPickupTarget(d,players){
- const limit=d.type==='xp'?64:d.type==='artifact'?20:d.type==='relic'?18:d.type==='heal'?15:d.type==='bomb'?13:0;
+ const limit=d.type==='xp'?64:d.type==='artifact'?20:d.type==='relic'?18:d.type==='heal'?15:d.type==='bomb'?13:d.type==='magnet'?20:0;
  let cp=null,dist=Infinity;
  for(const p of players){
   const dx=p.x-d.x,dy=p.y-d.y;
@@ -6819,10 +6846,12 @@ function updateDrops(dt){
  const cps=alivePlayers();
  for(const d of drops){
   if(state!=='game')break;
-  if(d.type!=='xp'&&d.type!=='artifact')d.life-=dt;
+  if(d.type!=='xp'&&d.type!=='artifact'&&d.type!=='magnet'&&!d.magnetTarget)d.life-=dt;
   if(d.life<=0)continue;
   d.pulse=(d.pulse||0)+dt;
-  const nearby=nearbyPickupTarget(d,cps);if(!nearby)continue;const cp=nearby.cp;let dist=nearby.dist;
+  const nearby=magnetPickupTarget(d,cps,player,player2,dt)||nearbyPickupTarget(d,cps);if(!nearby)continue;const cp=nearby.cp;let dist=nearby.dist;
+  if(d.magnetTarget&&dist<15&&d.type==='heal'&&cp.hp>=cp.maxhp){delete d.magnetTarget;d.life=Math.max(d.life,12);continue;}
+  if(d.type==='magnet'&&dist<20){activateLootMagnet(cp,d);continue;}
   if(d.type==='xp'){
    // A small local attraction helps collection on touch screens; no remote XP credit.
    if(dist>10&&dist<(cp.artifacts?.includes('void')?64:32)){const s=Math.min(dist-9,100*dt);d.x+=(cp.x-d.x)/dist*s;d.y+=(cp.y-d.y)/dist*s;dist=Math.hypot(cp.x-d.x,cp.y-d.y)}
@@ -6937,7 +6966,7 @@ function update(dt){
  if(waveState==='fighting'&&state==='game'&&spawned<targetCount){waveTime+=dt;const delay=Math.max(.30,(coop?.68:.78)-wave*.022);if((waveTime>=delay||enemies.length===0)&&allowWaveSpawn(!coop,wave,enemies.length)){waveTime=0;spawnWaveEnemy();spawned++}}
  if(canClearCombat(state,waveState,spawned,targetCount,boss,enemies,hazards,!!soloRun)){waveState='clear';if(soloRun){const rest=safeRestAttacks(projectiles,hazards);projectiles=rest.projectiles;hazards=rest.hazards;}expireTrial(arenaTrial);tutorialEvent('wave');if(nightmare?.hunter){nightmare.hunter.dead=true;hazards=hazards.filter(h=>h.source!==nightmare.hunter);nightmare.hunter=null}if(nightmare){nightmare.echo=null;nightmare.anomaly=null;nightmare.fear=fearClamp(nightmare.fear-12)}between=soloRun?4:1.6;let reward=0;if(soloRun){reward=clearWaveReward(meta,soloRun,wave,selectedMap);if(reward){addCoins(soloRun,Math.floor(coinReward(wave)*modifierValue(soloRun,'coins'))+(activeCampaignPath(soloRun).coinsClear??0));settleHeroQuest(soloRun)}saveMeta()}toast(L('WAVE CLEARED · COLLECT XP','ВОЛНА ЗАЧИЩЕНА · СОБЕРИ ОПЫТ')+(reward?' · ◆ +'+reward:''));toastTimer=2.5;offerDimension()}
  if(!alivePlayers().length)return;
- if(state==='game'&&waveState==='clear'){between-=dt;if(between<=0){if(dailyCompleted(soloRun)||abyssCompleted(soloRun)){endGame(true,false)}else if(soloRun?.campaign&&wave===FINAL_WAVE){if(!openCampaignEnding())endGame(true,false)}else if(soloRun&&wave%5===0)openRitual();else if(!(soloRun&&merchantWave(wave)&&openMerchant())&&!(soloRun&&encounterWave(wave)&&openEncounter())){wave++;beginWave()}}}
+ if(state==='game'&&waveState==='clear'){if(!hasMagnetPull(drops))between-=dt;if(between<=0){if(dailyCompleted(soloRun)||abyssCompleted(soloRun)){endGame(true,false)}else if(soloRun?.campaign&&wave===FINAL_WAVE){if(!openCampaignEnding())endGame(true,false)}else if(soloRun&&wave%5===0)openRitual();else if(!(soloRun&&merchantWave(wave)&&openMerchant())&&!(soloRun&&encounterWave(wave)&&openEncounter())){wave++;beginWave()}}}
  combo=Math.max(1,combo-dt*.12);
 }
 function endGame(broadcast=true,escaped=false){saveAtBoundary=false;tutorial=null;renderTutorial();clearCombatPresentation();livingStations=[];encounter=null;nightmare=null;merchant=null;document.getElementById('merchantOverlay').hidden=true;closeSoloRun(escaped,'dead');document.getElementById('ritualOverlay').hidden=true;clearNpc();startMenuMusic();
@@ -8914,10 +8943,14 @@ function paintCombatDrop(g,d,time=0){
  const x=Math.round(d.x),y=Math.round(d.y),t=Number.isFinite(d.pulse)?d.pulse:time,bob=reduceMotion?0:Math.round(Math.sin(t*4)*2);
  const R=(col,xx,yy,w,h)=>{g.fillStyle=col;g.fillRect(xx,yy,w,h)};
  const P=(col,pts)=>{g.fillStyle=col;g.beginPath();g.moveTo(pts[0],pts[1]);for(let i=2;i<pts.length;i+=2)g.lineTo(pts[i],pts[i+1]);g.closePath();g.fill()};
- g.save();g.translate(x,y);R('#100d18',-5,3,10,3);g.translate(0,-bob);
+ g.save();g.translate(x,y);if(d.magnetTarget&&!reduceMotion){g.globalAlpha=.55;R('#bca5ff',-7,-3,2,2);R('#89eaff',6,1,2,2);g.globalAlpha=1;}R('#100d18',-5,3,10,3);g.translate(0,-bob);
  if(d.type==='xp'){
   const large=(d.value||0)>=40,w=large?6:5,h=large?9:7;
   P('#0e2425',[-w-1,-2,0,-h-1,w+1,-2,0,h-1]);P('#399b83',[-w,-2,0,-h,w,-2,0,h-2]);P('#b7f5cc',[-w+1,-2,0,-h,0,1]);P('#70dcb2',[0,-h,w,-2,0,1]);P('#1e7467',[0,1,w,-2,0,h-2]);R('#f1ffe3',-1,-h+2,2,2);if(!reduceMotion&&Math.sin(t*3)>.65)R('#d4ffe7',w+3,-h,1,3);
+ }else if(d.type==='magnet'){
+ P('#20122e',[-11,-10,11,-10,13,-4,13,6,7,11,-7,11,-13,6,-13,-4]);
+ R('#8b61d8',-8,-8,16,15);R('#100b1c',-4,-5,8,10);R('#d5bbff',-8,-8,4,3);R('#89eaff',4,-8,4,3);R('#c3a1ff',-8,4,16,3);R('#f0e4ff',-1,5,2,2);
+ if(!reduceMotion){const a=t*2;for(let i=0;i<4;i++){const k=a+i*Math.PI/2;R(i%2?'#a7efff':'#d5baff',Math.round(Math.cos(k)*15),Math.round(Math.sin(k)*10)-1,2,2)}}
  }else if(d.type==='artifact'){
   const a=artifactById(d.artifact),col=lootRarities[a?.rarity]?.color||'#c192ff';P('#110c1a',[-12,-6,-6,-12,6,-12,12,-6,12,6,6,11,-6,11,-12,6]);R('#3a263e',-9,-7,18,13);switch(d.artifact){
    case 'fang':P(col,[-6,-7,5,-8,8,-3,1,9,-1,2,-6,-1]);R('#fff0d8',-4,-6,6,2);break;
