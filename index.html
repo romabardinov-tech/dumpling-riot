@@ -3701,6 +3701,123 @@ function paintArenaDreadTension(g,id,view,time,b,less=false){
  g.restore()
 }
 
+
+// V75.35 — Hand-authored, map-specific nightmare districts. Cached floor art; bounded live details.
+const nightmareDistricts={
+ kitchen:{palette:['#141116','#322529','#59403d','#a66d50','#e0a878'],sites:[[470,195],[1440,570],[630,940],[2060,230],[2240,500],[2050,790],[440,1220],[1100,1200],[1770,1220],[2300,1160]]},
+ basement:{palette:['#0e171e','#1d2a35','#43525b','#688d98','#b0cad3'],sites:[[510,180],[1310,460],[560,910],[2040,230],[2240,500],[2050,790],[440,1220],[1100,1200],[1770,1220],[2300,1160]]},
+ foodcourt:{palette:['#150e20','#33263c','#544053','#a25b84','#d9a3c0'],sites:[[460,510],[1440,520],[960,915],[2040,230],[2240,500],[2050,790],[440,1220],[1100,1200],[1770,1220],[2300,1160]]},
+ slaughter:{palette:['#160e15','#352125','#56363a','#a26351','#d8a18a'],sites:[[480,220],[1410,850],[720,850],[2040,230],[2240,500],[2050,790],[440,1220],[1100,1200],[1770,1220],[2300,1160]]},
+ cemetery:{palette:['#101916','#26342c','#4b594c','#81907a','#bac6a3'],sites:[[480,480],[1440,590],[650,950],[2040,230],[2240,500],[2050,790],[440,1220],[1100,1200],[1770,1220],[2300,1160]]},
+ forest:{palette:['#0c1612','#1b3025','#384b35','#64815a','#a7c18a'],sites:[[450,720],[1430,580],[900,1000],[2040,230],[2240,500],[2050,790],[440,1220],[1100,1200],[1770,1220],[2300,1160]]}
+};
+function districtRect(g,c,x,y,w,h){if(w<=0||h<=0)return;g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
+function districtPoly(g,c,p){g.fillStyle=c;g.beginPath();g.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.closePath();g.fill()}
+function districtLine(g,c,p,w=1){g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.stroke()}
+function districtEllipse(g,c,x,y,rx,ry){g.fillStyle=c;g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);g.fill()}
+function paintNightmareDistrict(g,id,left,top,width,height){
+ const d=nightmareDistricts[id];if(!d)return;
+ const [ink,dark,mid,trim,hot]=d.palette;
+ const R=(c,x,y,w,h)=>districtRect(g,c,x,y,w,h),P=(c,p)=>districtPoly(g,c,p),L=(c,p,w)=>districtLine(g,c,p,w),E=(c,x,y,rx,ry)=>districtEllipse(g,c,x,y,rx,ry);
+ g.save();
+ for(let i=0;i<d.sites.length;i++){
+  const [x,y]=d.sites[i];if(x+135<left||x-135>left+width||y+90<top||y-90>top+height)continue;
+  g.save();g.translate(x,y);
+  // Recessed / flat scenery only: does not imply impassable collision.
+  P(ink,[-110,-47,-87,-66,91,-66,110,-43,110,43,87,65,-90,65,-110,44]);
+  P(dark,[-103,-44,-84,-60,85,-60,103,-40,103,40,84,59,-84,59,-103,40]);
+  if(id==='kitchen'){
+   // Charred tiled wash bay, broken oven grates, burned drag marks and drain.
+   for(let yy=-53;yy<54;yy+=18)for(let xx=-90;xx<90;xx+=18){R((terrainHash(x+xx,y+yy,i)>.58)?mid:dark,xx,yy,17,17);R(ink,xx,yy+16,17,1)}
+   for(const xx of [-62,38]){R(ink,xx,-43,43,34);R(mid,xx+3,-40,37,28);R(ink,xx+6,-36,31,20);for(let j=0;j<5;j++)R(trim,xx+8+j*6,-35,2,17);R(hot,xx+10,-39,12,1)}
+   E('#25151b',0,24,54,17);E('#44262a',-6,24,37,10);
+   for(let j=0;j<9;j++)R(ink,-42+j*9,18+(j%3)*3,5,3);
+   R(ink,-18,7,36,24);for(let j=0;j<7;j++)R(mid,-15+j*5,9,2,20);
+  }else if(id==='basement'){
+   // Flooded maintenance shaft, cables disappearing into black water, recessed doors.
+   E(ink,0,1,90,49);E('#172e38',0,1,83,42);E('#213b43',-9,-5,68,27);
+   for(let j=0;j<12;j++){const yy=-28+j*5,xx=-64+(j%4)*7;R(mid,xx,yy,30+(j%3)*14,1)}
+   for(const side of [-1,1]){L(ink,[side*93,-49,side*65,-49,side*65,-18,side*31,-18,side*31,26],7);L(trim,[side*93,-49,side*65,-49,side*65,-18,side*31,-18,side*31,26],2)}
+   R(ink,-17,-28,34,47);R(mid,-15,-26,30,43);for(let j=0;j<6;j++)R(ink,-11+j*4,-23,2,37);R(hot,-2,-24,3,3);
+  }else if(id==='foodcourt'){
+   // Dead mosaic plaza, broken menu panels and mannequin-shaped floor reflections.
+   for(let yy=-51;yy<50;yy+=14)for(let xx=-91;xx<91;xx+=14)R((Math.floor((xx+91)/14)+Math.floor((yy+51)/14))%2?mid:dark,xx,yy,13,13);
+   for(const xx of [-80,35]){R(ink,xx,-43,45,26);R(mid,xx+2,-41,41,22);for(let j=0;j<3;j++){R(trim,xx+5,-37+j*5,12+j*5,2);R(ink,xx+27,-37+j*5,12,3)}}
+   for(let j=0;j<3;j++){const xx=-44+j*44,yy=12+(j%2)*7;E(ink,xx,yy-15,6,7);P(ink,[xx-8,yy-7,xx+8,yy-7,xx+14,yy+21,xx+5,yy+31,xx-5,yy+31,xx-14,yy+21]);R(trim,xx-3,yy-17,2,1)}
+   for(let j=0;j<8;j++){const xx=-80+j*21;R(ink,xx,49,7,3);R(trim,xx+1,49,4,1)}
+  }else if(id==='slaughter'){
+   // Sunken conveyor track, hook shadows, cracked steel and dark residue.
+   R(ink,-94,-31,188,63);R(mid,-90,-28,180,56);R(ink,-86,-21,172,42);
+   for(let j=0;j<15;j++){R(mid,-84+j*11,-19,8,38);R(trim,-84+j*11,-19,8,1)}
+   for(const yy of [-25,23])R(trim,-90,yy,180,3);
+   for(let j=0;j<5;j++){const xx=-72+j*36;L(ink,[xx,-54,xx,-35,xx+7,-27,xx+13,-34],4);L(mid,[xx,-54,xx,-35,xx+7,-27,xx+13,-34],1)}
+   for(let j=0;j<5;j++)E('#49252b',-50+j*25,41+(j%2)*3,11,4);
+  }else if(id==='cemetery'){
+   // Burial rows, broken slabs, footprints and a collapsed memorial.
+   for(let j=0;j<6;j++){const xx=-73+(j%3)*73,yy=-30+Math.floor(j/3)*60;P(ink,[xx-20,yy-23,xx+17,yy-23,xx+22,yy-11,xx+18,yy+19,xx-19,yy+19,xx-23,yy-9]);P(mid,[xx-16,yy-19,xx+14,yy-19,xx+17,yy-10,xx+13,yy+14,xx-14,yy+14,xx-18,yy-9]);R(trim,xx-2,yy-15,3,13);R(trim,xx-7,yy-11,13,2);L(dark,[xx-13,yy+4,xx-3,yy,xx+4,yy+7,xx+13,yy+9],2)}
+   for(let j=0;j<8;j++){const xx=-15+(j%2)*8,yy=-43+j*11;R(ink,xx,yy,4,7)}
+  }else{
+   // Tangled roots and a hollow stump seen from above; no artificial square floor.
+   E(ink,0,0,96,50);E(dark,0,0,86,44);
+   for(let j=0;j<9;j++){const a=j*2.399,xx=Math.cos(a)*87,yy=Math.sin(a)*50;L(ink,[0,0,xx*.27,yy*.38,xx*.65,yy*.55,xx,yy],8);L(mid,[0,0,xx*.27,yy*.38,xx*.65,yy*.55,xx,yy],3);R(trim,xx*.65,yy*.55,5,1)}
+   E(ink,0,0,27,22);E(mid,0,0,24,18);E(dark,0,0,17,12);E(ink,0,0,10,7);
+   for(let j=0;j<11;j++){const a=j*2.399,xx=Math.cos(a)*65,yy=Math.sin(a)*39;R(mid,xx,yy,3,5);R(trim,xx-2,yy-1,7,2);R(hot,xx,yy-1,1,1)}
+  }
+  // Local distressed perimeter fragments, reproducible across previews and gameplay.
+  for(let j=0;j<20;j++){const xx=-98+terrainHash(x,y,j+40)*196,yy=-55+terrainHash(y,x,j+70)*110;if(Math.abs(xx)<75&&Math.abs(yy)<40)continue;R(j%3?mid:trim,xx,yy,2+j%4,1)}
+  g.restore();
+ }
+ // Outer boundary silhouette details; stay outside collision area.
+ for(let x=arena.l+36;x<arena.r-30;x+=72){
+  if(x+40<left||x-40>left+width)continue;
+  for(const y of [arena.t-12,arena.b+13]){
+   if(y+35<top||y-35>top+height)continue;
+   if(id==='forest'||id==='cemetery'){P(ink,[x-25,y+10,x-10,y-8,x-2,y-29,x+8,y-7,x+25,y+10]);L(mid,[x,y+11,x-2,y-19,x-16,y-28],2)}
+   else{R(ink,x-29,y-12,58,24);R(dark,x-26,y-9,52,18);R(mid,x-24,y-8,48,2);for(let j=0;j<5;j++)R(ink,x-21+j*10,y-5,5,12);R(trim,x+18,y-7,4,2)}
+  }
+ }
+ g.restore();
+}
+function paintDistrictAtmosphere(g,id,view,time,round,less){
+ const d=nightmareDistricts[id];if(!d)return;
+ const [ink,dark,mid,trim,hot]=d.palette,stage=Math.min(1,Math.max(0,(round-1)/29)),t=less?0:time;
+ const R=(c,x,y,w,h)=>districtRect(g,c,x,y,w,h);
+ g.save();
+ // World anchored atmosphere, never an overlay above gameplay.
+ for(let cy=Math.floor(view.y/96)*96;cy<view.y+view.h+40;cy+=96)for(let cx=Math.floor(view.x/120)*120;cx<view.x+view.w+40;cx+=120){
+  const z=terrainHash(cx,cy,82),a=terrainHash(cy,cx,53),px=cx+20+z*76,py=cy+18+a*62;
+  g.globalAlpha=.10+stage*.09;
+  if(id==='kitchen'||id==='slaughter'){for(let j=0;j<3;j++){const u=((t*5+j*13+z*38)%42+42)%42;R(j%2?trim:mid,px+Math.sin(u*.1)*5,py-u,5+j*4,2)}}
+  else if(id==='basement'){R(mid,px-20,py,45,3);R(trim,px-12+Math.sin(t*.65+z*5)*8,py-1,20,1)}
+  else if(id==='foodcourt'){for(let j=0;j<4;j++)R(j%2?trim:mid,px-20+j*10,py+j%2*3,7,1)}
+  else{for(let j=0;j<4;j++)R(mid,px-26+j*9+Math.sin(t*.3+z)*6,py+j%2*3,24,3)}
+  if(!less&&z>.56){g.globalAlpha=.22+stage*.12;const u=((t*7+z*31)%30+30)%30;R(hot,px+Math.sin(u*.22)*6,py-u,1+Math.floor(a*2),2)}
+ }
+ // Brief, distant pairs of eyes and shapes in district shadows, not attack indicators.
+ if(!less)for(let i=0;i<d.sites.length;i++){
+  const [x,y]=d.sites[i];if(x+110<view.x||x-110>view.x+view.w||y+65<view.y||y-65>view.y+view.h)continue;
+  const p=((t+i*3.7)%19+19)%19;if(p>4.5)continue;const env=Math.sin(Math.PI*p/4.5)**2,xx=x+(i%2?1:-1)*78,yy=y-38;
+  g.globalAlpha=env*(.35+stage*.20);districtPoly(g,ink,[xx-11,yy+16,xx-6,yy-8,xx,yy-14,xx+7,yy-8,xx+12,yy+17]);R(hot,xx-4,yy-3,2,1);R(hot,xx+3,yy-3,2,1);
+ }
+ g.restore();
+}
+function paintNightmareDimension(g,d,view,time,less){
+ const q=d.spec,kind=q.mark,t=less?0:time,R=(c,x,y,w,h)=>districtRect(g,c,x,y,w,h),L=(c,p,w)=>districtLine(g,c,p,w);
+ g.save();
+ for(let y=Math.floor(view.y/112)*112;y<view.y+view.h+50;y+=112)for(let x=Math.floor(view.x/144)*144;x<view.x+view.w+50;x+=144){
+  const z=terrainHash(x,y,kind+40),xx=x+35+z*55,yy=y+25+terrainHash(y,x,kind)*47;
+  if(xx<arena.l+30||xx>arena.r-30||yy<arena.t+30||yy>arena.b-30)continue;
+  g.globalAlpha=.78;
+  if(kind===0){R('#170d17',xx-27,yy-18,54,36);R(q.wall,xx-24,yy-15,48,30);R('#100a13',xx-20,yy-11,40,22);for(let j=0;j<6;j++)R(q.color,xx-17+j*6,yy-8,1,16)}
+  else if(kind===1){districtEllipse(g,'#0b1821',xx,yy,38,21);L(q.wall,[xx-38,yy-22,xx-12,yy-22,xx-12,yy,xx+12,yy,xx+12,yy+18,xx+38,yy+18],5);L(q.color,[xx-38,yy-22,xx-12,yy-22,xx-12,yy,xx+12,yy,xx+12,yy+18,xx+38,yy+18],1)}
+  else if(kind===2){districtPoly(g,'#100d20',[xx,yy-28,xx+35,yy,xx,yy+28,xx-35,yy]);districtPoly(g,q.wall,[xx,yy-23,xx+29,yy,xx,yy+23,xx-29,yy]);L(q.color,[xx-22,yy-3,xx-5,yy-9,xx+3,yy+2,xx+19,yy-5],1);L('#120d20',[xx-5,yy-9,xx-2,yy-20],2)}
+  else{districtEllipse(g,'#140a17',xx,yy,34,24);for(let j=0;j<6;j++){const a=j*Math.PI/3;L(q.wall,[xx,yy,xx+Math.cos(a)*20,yy+Math.sin(a)*14,xx+Math.cos(a+.2)*38,yy+Math.sin(a+.2)*28],4)}districtEllipse(g,q.wall,xx,yy,13,9);districtEllipse(g,'#140a17',xx,yy,8,5)}
+  g.globalAlpha=.15+(less?0:.12*(Math.sin(t*.8+z*7)+1)/2);R(q.color,xx-2,yy-1,4,2);
+  if(!less){const u=((t*4+z*30)%32+32)%32;R(q.color,xx+Math.sin(u*.2)*12,yy-u,2,1)}
+ }
+ g.restore();
+}
+
 function paintTerrain(g,id,left,top,width,height){
  const t=terrainThemes[id]||terrainThemes.kitchen,right=left+width,bottom=top+height,natural=id==='cemetery'||id==='forest';
  const R=(color,x,y,w,h)=>{if(w<=0||h<=0||x+w<left||x>right||y+h<top||y>bottom)return;g.fillStyle=color;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
@@ -3782,7 +3899,7 @@ function paintTerrain(g,id,left,top,width,height){
   else{plate(x,y+7,65,34,t.tile,t.edge,t.trim);if(id==='kitchen'){R('#171d20',x+7,y+13,51,13);for(let j=0;j<4;j++){R('#555f5d',x+10+j*12,y+15,7,8);R('#9b8270',x+10+j*12,y+15,7,1)}}else if(id==='foodcourt'){R('#2f2e34',x+8,y+12,49,21);R('#bc8b69',x+12,y+15,41,2);R('#4d7773',x+12,y+21,25,2)}else{grate(x+8,y+12,49,20,t.tile,t.trim)}}
  }
  if(id==='kitchen')paintKitchenDetail(g,left,top,width,height);else if(id==='basement')paintBasementDetail(g,left,top,width,height);else if(id==='foodcourt')paintFoodcourtDetail(g,left,top,width,height);else if(id==='slaughter')paintSlaughterDetail(g,left,top,width,height);else if(id==='cemetery')paintCemeteryDetail(g,left,top,width,height);else if(id==='forest')paintForestDetail(g,left,top,width,height);
- paintArenaDreadBase(g,id,left,top,width,height,arena);paintArenaFeatures(g,id,left,top,width,height);paintArenaIdentity(g,id,left,top,width,height);paintExpandedTerrain(g,id,left,top,width,height);
+ paintArenaDreadBase(g,id,left,top,width,height,arena);paintArenaFeatures(g,id,left,top,width,height);paintArenaIdentity(g,id,left,top,width,height);paintNightmareDistrict(g,id,left,top,width,height);
  // Sparse ground lanterns, placed to support navigation instead of repeating a grid.
  for(const [x,y] of arenaLights[id]||arenaLights.kitchen){
   R(t.edge,x-5,y-4,10,8);R(t.trim,x-4,y-3,8,6);R(t.glow,x-3,y-2,6,4);R('#eadac0',x-2,y-1,2,1)
@@ -8958,7 +9075,7 @@ function draw(){
  ctx.save();
  ctx.translate(Math.round(W/2-camera.x),Math.round(H/2-camera.y));
  // Cached world scenery; actors and attack warnings are still rendered above it.
- const view={x:camera.x-W/2,y:camera.y-H/2,w:W,h:H};if(dimension)paintDimensionFloor(ctx,dimension,view);else{ctx.drawImage(getTerrain(m.id),0,0);paintArenaLighting(ctx,m,view);paintArenaAtmosphere(ctx,m.id,view,horrorTime);paintArenaSignature(ctx,m.id,view,horrorTime);paintDynamicHorror(ctx,m.id,view);if(horrorFx)paintArenaDreadTension(ctx,m.id,view,horrorTime,boss,reduceMotion);paintBreakables(ctx,view)}
+ const view={x:camera.x-W/2,y:camera.y-H/2,w:W,h:H};if(dimension){paintDimensionFloor(ctx,dimension,view);if(horrorFx)paintNightmareDimension(ctx,dimension,view,horrorTime,reduceMotion)}else{ctx.drawImage(getTerrain(m.id),0,0);paintArenaLighting(ctx,m,view);paintArenaAtmosphere(ctx,m.id,view,horrorTime);paintArenaSignature(ctx,m.id,view,horrorTime);paintDynamicHorror(ctx,m.id,view);if(horrorFx)paintArenaDreadTension(ctx,m.id,view,horrorTime,boss,reduceMotion);if(horrorFx)paintDistrictAtmosphere(ctx,m.id,view,horrorTime,wave,reduceMotion);paintBreakables(ctx,view)}
  // Local light falloff is behind actors and warning rings, never over threat indicators.
  paintFloorVignette(ctx,m.id,view,soloRun&&state!=='death'?player:null,horrorFx);
  paintCombatGlows(ctx,rings,projectiles,view,horrorFx&&!reduceMotion&&state==='game'&&waveState==='fighting');
