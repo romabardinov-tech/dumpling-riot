@@ -1,6 +1,6 @@
 # Dumpling Riot — mobile release candidate preparation
 
-Status: **source preparation**, not an approved, signed or device-tested store release. V48 adds a solo roguelite progression loop; the web release and native candidate share the same source. Proposed first store release: 1.0.0; development source 0.76.6. Proposed bundle identifier com.dumplingriot.game must be confirmed before registration (changing it after publication creates a different app).
+Status: **source preparation**, not an approved, signed or device-tested store release. V48 adds a solo roguelite progression loop; the web release and native candidate share the same source. Proposed first store release: 1.0.0; development source 0.76.7. Proposed bundle identifier com.dumplingriot.game must be confirmed before registration (changing it after publication creates a different app).
 
 ## Build on Windows / Linux (Android)
 1. Install Node.js 22+, Android Studio, JDK 21 and Android SDK 36; verify the current Play target requirement.
@@ -336,3 +336,7 @@ Backward-compatible optional shortcut snapshot in v1 checkpoints; validates visi
 
 ## V76.6 — Mobile stability
 Safe-area cinematic layout and 44px minimum controls, lifecycle clock reset including cinema, pagehide/pageshow handling, background score timer cancellation and closed audio context recovery, release captured pointers on input reset, guard zero-size pointer mapping. Offline combat stays paused after return; online pause semantics unchanged. V76.5 CI passed. Tests use deterministic DOM/audio doubles, not actual iOS/Android devices; visual viewport and native background/audio interruption QA remain open.
+
+
+## V76.7 — Browser integration gate
+V76.6 source/bundle CI passed. New independent Chromium/WebKit Playwright jobs exercise the real HTML via local HTTP in desktop and mobile-emulated contexts, including menu localization, campaign entry, cinematic controls, portrait-to-landscape resize, touch/keyboard weapon selection, pause/resume and return to menu. Captures screenshots as CI artifacts. Browser emulation is not actual phone QA; no signed native build or full 100-wave run certified. Browser dependency installed in runner temp, not shipped with the game.
