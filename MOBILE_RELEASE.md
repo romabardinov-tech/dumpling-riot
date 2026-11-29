@@ -1,6 +1,6 @@
 # Dumpling Riot — mobile release candidate preparation
 
-Status: **source preparation**, not an approved, signed or device-tested store release. V48 adds a solo roguelite progression loop; the web release and native candidate share the same source. Proposed first store release: 1.0.0; development source 0.75.8. Proposed bundle identifier com.dumplingriot.game must be confirmed before registration (changing it after publication creates a different app).
+Status: **source preparation**, not an approved, signed or device-tested store release. V48 adds a solo roguelite progression loop; the web release and native candidate share the same source. Proposed first store release: 1.0.0; development source 0.76.0. Proposed bundle identifier com.dumplingriot.game must be confirmed before registration (changing it after publication creates a different app).
 
 ## Build on Windows / Linux (Android)
 1. Install Node.js 22+, Android Studio, JDK 21 and Android SDK 36; verify the current Play target requirement.
@@ -312,3 +312,7 @@ Settings moved out of the fixed footer into a scrollable dedicated menu screen, 
 
 ## V75.10 — Critical menu startup fix and authored home cards
 Reproduced full-script boot failure: mapThumbnail called paintArenaLighting before arenaLightingProfiles initialized. Deferred single initial menu build until all renderer dependencies and error listeners initialized. Added nonempty static fallback names, localized prominent action titles, secondary metadata, five custom pixel SVG icons, consistent panel geometry and readable typography at portrait/landscape sizes. Full script executes in RU/EN and online/offline profiles using strict ID DOM/Canvas doubles; no actual browser screenshot/device verification. Previous isolated UI tests did not catch initialization-order regression.
+
+
+## V76.0 — Quality and stability baseline
+Current package 0.76.0 and PWA cache v76-0. No combat tuning or new content in this change. The test runner discovers every .cjs file in tests/ (57 at the baseline, 15 previously omitted), parses the game script, checks release/cache consistency, runs each suite in an independent Node process and returns failure if any suite fails. CI is intended to run source tests and offline mobile bundle freshness checks. Native signing, actual browser/device play, sustained frame rate and full wave-100 balance are separate open gates. Existing source tests are not evidence of a store-ready build. The earlier V75.11–63 content is retained; the historical sections above are not a complete changelog for those versions. See Git history for details.
