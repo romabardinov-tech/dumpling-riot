@@ -3161,7 +3161,7 @@ const arenaLights={
  kitchen:[[304,288],[1072,240],[1280,720],[2144,1056]],
  basement:[[384,304],[1120,272],[1280,720],[2112,1056]],
  foodcourt:[[416,288],[1248,240],[1280,896],[2176,1088]],
- slaughter:[[730,420],[1110,660],[380,830],[1530,280]],
+ slaughter:[[384,288],[1168,240],[1280,720],[2208,1088]],
  cemetery:[[760,440],[1160,625],[280,700],[1530,320]],
  forest:[[820,425],[1150,620],[320,280],[1580,790]]
 };
@@ -3170,7 +3170,7 @@ const arenaFeatures={
  kitchen:{ru:'Паровые клапаны',en:'Steam vents',hint:'Клапаны выбрасывают горячий пар. Уходи за пределы круга.',hintEn:'Vents erupt in hot steam. Leave the marked circle.',color:'#f5c298',radius:34,damage:12,delay:1.55,interval:10,sites:[[1024,660],[1440,816],[1072,240],[304,288],[2144,1056],[1232,1216]]},
  basement:{ru:'Электрические разряды',en:'Electrical surges',hint:'Повреждённые кабели дают два последовательных разряда.',hintEn:'Damaged cables discharge twice in succession.',color:'#a7d8ff',radius:27,damage:10,delay:1.5,interval:11,sites:[[1072,688],[1488,816],[1120,272],[384,304],[2112,1056]]},
  foodcourt:{ru:'Аварийные припасы',en:'Emergency supplies',hint:'Автоматы периодически выдают аптечку. Она исчезнет через 12 секунд.',hintEn:'Vending machines occasionally dispense a medkit. Collect it within 12 seconds.',color:'#b3f1ae',radius:25,damage:0,delay:1.25,interval:16,sites:[[1024,640],[1536,640],[416,288],[2144,320],[400,1088],[2176,1088]]},
- slaughter:{ru:'Режущая линия',en:'Cutting line',hint:'Три последовательные зоны разреза пересекают конвейер.',hintEn:'Three staggered cutting zones sweep the conveyor.',color:'#ff956b',radius:26,damage:13,delay:1.65,interval:12,sites:[[850,508],[1070,560],[960,685],[360,490],[1510,560]]},
+ slaughter:{ru:'Режущая линия',en:'Cutting line',hint:'Три последовательные зоны разреза пересекают конвейер.',hintEn:'Three staggered cutting zones sweep the conveyor.',color:'#ff956b',radius:26,damage:13,delay:1.65,interval:12,sites:[[1024,640],[1536,768],[384,288],[2112,320],[400,1120],[2208,1088]]},
  cemetery:{ru:'Проклятые могилы',en:'Cursed graves',hint:'После проклятого всплеска остаётся кристалл опыта. Не стой в круге.',hintEn:'A cursed burst leaves an XP crystal. Stay out of the circle.',color:'#d9b8ff',radius:35,damage:11,delay:1.65,interval:13,sites:[[875,485],[1045,610],[770,370],[1190,370],[730,750],[1210,750]]},
  forest:{ru:'Ядовитые споры',en:'Toxic spores',hint:'Грибницы взрываются и ранят как героев, так и врагов. Заманивай врагов.',hintEn:'Mushroom colonies hurt heroes and enemies. Lure enemies into the blast.',color:'#b6e89b',radius:39,damage:9,delay:1.7,interval:12,sites:[[805,555],[1120,635],[890,450],[1040,475],[545,480],[1450,750]]}
 };
@@ -3179,7 +3179,7 @@ const livingArenaSpecs={
  kitchen:{en:'Pressure valve',ru:'Клапан давления',hintEn:'Step on the valve to trigger a delayed steam blast against enemies.',hintRu:'Наступи на клапан: пар поразит врагов после задержки.',color:'#f6b17d',sites:[[1280,720],[2144,1056]],radius:72,delay:.85,damage:95,kind:'steam'},
  basement:{en:'Power relay',ru:'Силовое реле',hintEn:'A delayed pulse damages and slows nearby normal enemies.',hintRu:'Импульс с задержкой ранит и замедляет обычных врагов.',color:'#92d5ff',sites:[[1120,272],[1280,720]],radius:82,delay:.9,damage:55,kind:'shock'},
  foodcourt:{en:'First-aid cabinet',ru:'Аптечка',hintEn:'Recover 18 HP by approaching a cabinet while injured.',hintRu:'Подойди к аптечке, чтобы восстановить 18 HP при ранении.',color:'#b0e7a6',sites:[[1248,240],[1248,1216]],radius:0,delay:0,kind:'heal'},
- slaughter:{en:'Emergency cutter',ru:'Аварийный резак',hintEn:'Activate a blade strip; lure enemies into its marked area.',hintRu:'Запусти резак и заманивай врагов в отмеченную полосу.',color:'#f5a194',sites:[[730,610],[1190,470]],radius:92,delay:1.1,damage:125,kind:'blade'},
+ slaughter:{en:'Emergency cutter',ru:'Аварийный резак',hintEn:'Activate a blade strip; lure enemies into its marked area.',hintRu:'Запусти резак и заманивай врагов в отмеченную полосу.',color:'#f5a194',sites:[[1168,240],[1280,720]],radius:92,delay:1.1,damage:125,kind:'blade'},
  cemetery:{en:'Memorial shrine',ru:'Поминальный алтарь',hintEn:'Approach the shrine to reduce fear by 28 points.',hintRu:'Подойди к алтарю, чтобы снизить страх на 28 пунктов.',color:'#d6b7ff',sites:[[660,540],[1260,540]],radius:0,delay:0,kind:'calm'},
  forest:{en:'Root snare',ru:'Корневая ловушка',hintEn:'A delayed snare damages and slows normal enemies in a circle.',hintRu:'Ловушка с задержкой ранит и замедляет обычных врагов в круге.',color:'#b6e89b',sites:[[730,460],[1190,620]],radius:86,delay:1,damage:38,kind:'root'}
 };
@@ -3947,7 +3947,10 @@ const kitchenPassages=[[15,8,29,14],[40,7,55,13],[32,10,38,20],[50,20,65,26],[60
 
 const foodcourtRooms=[[5,5,21,16],[29,3,49,12],[59,5,75,17],[26,17,54,29],[30,14,50,32],[4,28,22,40],[29,35,49,42],[60,28,76,40],[62,20,74,25]];
 const foodcourtPassages=[[18,8,32,14],[46,8,62,14],[34,10,40,18],[12,14,19,30],[16,21,29,27],[51,20,65,26],[65,15,71,30],[19,33,32,39],[36,29,43,37],[46,34,63,40]];
-const mazeLayouts={basement:{rooms:basementRooms,passages:basementPassages},kitchen:{rooms:kitchenRooms,passages:kitchenPassages},foodcourt:{rooms:foodcourtRooms,passages:foodcourtPassages}};
+
+const factoryRooms=[[4,4,20,15],[28,3,45,12],[58,4,75,16],[26,16,55,29],[4,29,21,41],[29,35,50,42],[62,28,76,40],[4,19,12,25]];
+const factoryPassages=[[17,7,31,13],[42,6,61,12],[34,10,41,18],[10,13,17,31],[12,20,28,26],[52,19,65,25],[65,14,72,30],[18,34,31,40],[36,27,43,37],[48,34,65,40],[54,27,61,36],[56,23,63,29]];
+const mazeLayouts={basement:{rooms:basementRooms,passages:basementPassages},kitchen:{rooms:kitchenRooms,passages:kitchenPassages},foodcourt:{rooms:foodcourtRooms,passages:foodcourtPassages},slaughter:{rooms:factoryRooms,passages:factoryPassages}};
 let mazeFloor=new Uint8Array(mazeCols*mazeRows),mazeNav=new Uint8Array(mazeFloor.length),mazeNodes=[],mazeGeometryId=null;
 const mazeGeometries=new Map();
 function useMaze(id){
@@ -4201,7 +4204,77 @@ function paintFoodcourtMazeFX(g,view,time,round,boss,less,enabled){
  g.restore();
 }
 
+
+const factoryLights=[[384,288],[1168,240],[2112,320],[960,640],[1536,768],[400,1120],[1248,1216],[2208,1088],[288,704],[608,256],[1168,448],[1984,704],[1280,1008],[1792,1120],[2176,656],[1824,912]];
+const factoryBelts=[[896,566,800,28],[896,866,800,28],[190,1070,440,24],[1000,1210,560,25],[1936,250,420,26]];
+function paintFactoryMaze(g,left,top,width,height){
+ useMaze('slaughter');const R=(c,x,y,w,h)=>districtRect(g,c,x,y,w,h),E=(c,x,y,rx,ry)=>districtEllipse(g,c,x,y,rx,ry),L=(c,p,w)=>districtLine(g,c,p,w);
+ g.save();R('#120d13',left,top,width,height);
+ for(let cy=Math.max(0,Math.floor(top/32)-1);cy<Math.min(mazeRows,Math.ceil((top+height)/32)+1);cy++)for(let cx=Math.max(0,Math.floor(left/32)-1);cx<Math.min(mazeCols,Math.ceil((left+width)/32)+1);cx++){
+  const x=cx*32,y=cy*32,z=terrainHash(cx,cy,616);
+  if(!mazeCell(cx,cy)){if(z>.83){R('#20161c',x+4,y+4,24,2);R('#191219',x+4,y+9,3,17)}continue}
+  const metal=cx>=26&&cx<55&&cy>=16&&cy<29,colors=metal?['#383136','#493c3c','#5e4c46']:['#33282c','#443538','#51403e'];
+  R(colors[z>.8?2:z>.35?1:0],x,y,32,32);R('#211820',x,y+31,32,1);R('#211820',x+31,y,1,32);
+  if(metal){for(const a of [3,26])for(const b of [3,26])R('#79625a',x+a,y+b,2,2)}
+  if(z>.61){R('#786054',x+3,y+3,24,1);R('#291f25',x+5,y+20,17,2)}
+  if(z>.91){L('#23191f',[x+4,y+5,x+13,y+10,x+12,y+19,x+26,y+24],1);E('#42292c',x+19,y+12,7,3)}
+  if(!mazeCell(cx,cy-1)){R('#1a1119',x,y,32,8);R('#846357',x,y,32,3);R('#523934',x,y+3,32,3)}
+  if(!mazeCell(cx,cy+1)){R('#1a1119',x,y+27,32,5);R('#846357',x,y+27,32,2)}
+  if(!mazeCell(cx-1,cy)){R('#1a1119',x,y,6,32);R('#846357',x,y,2,32)}
+  if(!mazeCell(cx+1,cy)){R('#1a1119',x+26,y,6,32);R('#846357',x+28,y,2,32)}
+ }
+ const machine=(x,y,w,h,k)=>{
+  R('#1a141a',x-4,y-3,w+8,h+7);R('#5b4844',x,y,w,h);R('#967668',x+2,y+2,w-4,2);R('#30272d',x+5,y+7,w-10,h-12);
+  if(k===0){E('#1c181e',x+w*.38,y+h*.5,h*.33,h*.33);E('#a37e64',x+w*.38,y+h*.5,h*.26,h*.26);E('#47363a',x+w*.38,y+h*.5,h*.16,h*.16);R('#c77d57',x+w*.72,y+8,5,3)}
+  else if(k===1){for(let a=9;a<w-8;a+=10)R('#816d62',x+a,y+9,3,h-17);R('#b65f55',x+6,y+h-6,w-12,2)}
+  else if(k===2){R('#28343b',x+8,y+9,w*.52,h-18);R('#9ea69a',x+10,y+11,w*.5-4,2);for(let a=0;a<3;a++)R(a%2?'#c69a65':'#d05c5b',x+w*.73,y+9+a*8,4,3)}
+  else{for(let a=7;a<w-7;a+=14){R('#6e4b40',x+a,y+7,10,h-14);R('#9b735e',x+a,y+7,10,2)}}
+ };
+ for(let i=0;i<factoryRooms.length;i++){
+  const [l,t,r,b]=factoryRooms[i],x=l*32,y=t*32,w=(r-l)*32,h=(b-t)*32;if(x+w<left||x>left+width||y+h<top||y>top+height)continue;
+  g.save();g.translate(x,y);
+  if(i===0){for(let k=0;k<4;k++){machine(26+k*116,26,94,50,0);L('#8c6959',[60+k*116,80,60+k*116,112,90+k*116,112,90+k*116,138],4)}}
+  else if(i===1){for(let k=0;k<4;k++)machine(25+k*128,24,108,42,2);R('#5e3f3b',40,h-42,w-80,12)}
+  else if(i===2){for(let k=0;k<4;k++){machine(22+k*122,45,98,44,3);machine(22+k*122,h-75,98,44,3)}}
+  else if(i===3){for(let k=0;k<6;k++){machine(32+k*148,90,112,45,k%2);machine(32+k*148,h-130,112,45,1)}for(let k=0;k<7;k++){const xx=45+k*130;R('#655049',xx,h*.49,32,2);R('#bc966d',xx,h*.49,12,2)}}
+  else if(i===4){for(let k=0;k<4;k++)machine(24+k*128,30,108,48,1);for(let k=0;k<4;k++){R('#634438',35+k*120,h-75,66,36);R('#96705b',38+k*120,h-72,60,2)}}
+  else if(i===5){for(let k=0;k<4;k++)machine(26+k*158,26,132,42,3)}
+  else if(i===6){for(let k=0;k<3;k++){const xx=70+k*150;E('#1a151d',xx,75,46,35);E('#79584a',xx,72,39,29);E('#483335',xx,72,27,19);R('#b58258',xx-7,65,14,3);L('#886d59',[xx,103,xx,152,xx+30,152,xx+30,220],5)}}
+  else machine(25,24,w-50,45,2);
+  for(let k=0;k<18;k++){const xx=12+terrainHash(k,i,61)*(w-24),yy=12+terrainHash(k,i,71)*(h-24);R(k%4?'#5d4640':'#9f7d66',xx,yy,2+k%5,1)}
+  g.restore();
+ }
+ for(const [x,y,w,h] of factoryBelts){
+  if(x+w<left||x>left+width||y+h<top||y>top+height)continue;R('#1d171f',x,y,w,h);R('#66544e',x,y+2,w,2);R('#8b6c59',x,y+h-4,w,2);
+  for(let k=5;k<w-4;k+=12){R('#544742',x+k,y+5,7,h-10);R('#867369',x+k,y+5,7,1)}
+ }
+ g.restore();
+}
+function paintFactoryMazeFX(g,view,time,round,boss,less,enabled){
+ useMaze('slaughter');const t=less?0:time,f=bossFuryLevel(boss),R=(c,x,y,w,h)=>districtRect(g,c,x,y,w,h);g.save();
+ for(let i=0;i<factoryLights.length;i++){
+  const [x,y]=factoryLights[i];if(!fixtureVisible(x,y,110,view))continue;
+  const col=f?'#ee6469':i%4===0?'#e7b17b':'#bc8070',a=less||!enabled?1:.79+.21*Math.sin(t*1.1+i*2.3);
+  g.globalAlpha=.37*a;g.drawImage(lightSprite('factory:'+col,col),x-100,y-100,200,200);g.globalAlpha=.8*a;R(col,x-4,y-2,8,3);
+  if(enabled&&!less)for(let k=0;k<7;k++){const age=((t*17+k*8+i*5)%56+56)%56,px=x+Math.sin(k*5+age*.07)*age*.34,py=y+age*.65;if(mazePoint(px,py,0)){g.globalAlpha=(1-age/56)*.68;R(k%3?'#efad6c':'#ffe4ae',px,py,1,2)}}
+ }
+ if(enabled&&!less){
+  for(const [x,y,w,h] of factoryBelts){
+   if(x+w<view.x||x>view.x+view.w||y+h<view.y||y>view.y+view.h)continue;
+   const offset=((t*24)%12+12)%12;g.globalAlpha=.35;
+   for(let k=offset;k<w;k+=12)if(x+k>=view.x-8&&x+k<=view.x+view.w+8)R('#b5a095',x+k,y+6,2,h-12);
+  }
+  for(let cy=Math.floor(view.y/96)*96;cy<view.y+view.h+32;cy+=96)for(let cx=Math.floor(view.x/112)*112;cx<view.x+view.w+32;cx+=112){
+   const z=terrainHash(cx,cy,183),x=cx+20+z*65,y=cy+20+z*50;if(!mazePoint(x,y,18))continue;
+   const u=((t*4+z*26)%35+35)%35;g.globalAlpha=(.12+Math.min(.1,round*.003)+f*.025)*(1-u/35);R('#b9a59b',x-16+Math.sin(u*.2)*8,y-u*.35,32,4);R('#79686c',x-8,y-u*.5-3,25,2);
+   if(z>.72){const a=((t+z*22)%18+18)%18;if(a<4){g.globalAlpha=Math.sin(a/4*Math.PI)**2*.34;districtPoly(g,'#180d16',[x-14,y+13,x-10,y-8,x,y-15,x+9,y-7,x+17,y+13]);g.globalAlpha=.25;R('#b98a6a',x-4,y-6,2,1);R('#b98a6a',x+4,y-6,2,1)}}
+  }
+ }
+ g.restore();
+}
+
 function paintTerrain(g,id,left,top,width,height){
+ if(id==='slaughter'){paintFactoryMaze(g,left,top,width,height);return;}
  if(id==='foodcourt'){paintFoodcourtMaze(g,left,top,width,height);return;}
  if(id==='kitchen'){paintKitchenMaze(g,left,top,width,height);return;}
  if(id==='basement'){paintBasementMaze(g,left,top,width,height);return;}
@@ -4300,7 +4373,7 @@ function getTerrain(id){
 function mapThumbnail(id){
  if(terrainThumbs.has(id))return terrainThumbs.get(id);
  const cv=document.createElement('canvas');cv.width=160;cv.height=90;
- const g=cv.getContext('2d',{alpha:false});g.imageSmoothingEnabled=false;g.scale(1/3,1/3);g.translate(-720,-405);paintTerrain(g,id,720,405,480,270);paintArenaLighting(g,{id},{x:720,y:405,w:480,h:270},false);if(id==='foodcourt')paintFoodcourtMazeFX(g,{x:720,y:405,w:480,h:270},0,1,null,true,false);else if(id==='kitchen')paintKitchenMazeFX(g,{x:720,y:405,w:480,h:270},0,1,null,true,false);else if(id==='basement')paintBasementMazeFX(g,{x:720,y:405,w:480,h:270},0,1,null,true,false);else paintArchitectureLights(g,id,{x:720,y:405,w:480,h:270},0,false);
+ const g=cv.getContext('2d',{alpha:false});g.imageSmoothingEnabled=false;g.scale(1/3,1/3);g.translate(-720,-405);paintTerrain(g,id,720,405,480,270);paintArenaLighting(g,{id},{x:720,y:405,w:480,h:270},false);if(id==='slaughter')paintFactoryMazeFX(g,{x:720,y:405,w:480,h:270},0,1,null,true,false);else if(id==='foodcourt')paintFoodcourtMazeFX(g,{x:720,y:405,w:480,h:270},0,1,null,true,false);else if(id==='kitchen')paintKitchenMazeFX(g,{x:720,y:405,w:480,h:270},0,1,null,true,false);else if(id==='basement')paintBasementMazeFX(g,{x:720,y:405,w:480,h:270},0,1,null,true,false);else paintArchitectureLights(g,id,{x:720,y:405,w:480,h:270},0,false);
  terrainThumbs.set(id,cv);return cv;
 }
 
@@ -5026,7 +5099,7 @@ async function setupPeer(hostMode=false){
  return peerReadyPromise;
 }
 // V68: authoritative host, versioned runs, bounded input and connection watchdog.
-const NET_VERSION=72;
+const NET_VERSION=73;
 let netRun=0,netUpgrade=0,guestUpgrade=0,remoteInputAt=0,remoteSeenAt=0,lastHeartbeatAt=0,netClosing=false;
 function netInput(m){const axis=v=>Number.isFinite(v)?Math.max(-1,Math.min(1,v)):0;let x=axis(m.mx),y=axis(m.my),n=Math.max(1,Math.hypot(x,y));const ax=axis(m.ax),ay=axis(m.ay);return {x:x/n,y:y/n,ax,ay,aim:m.aa===true&&Math.hypot(ax,ay)>.01,weapon:Number.isInteger(m.weapon)&&m.weapon>=0&&m.weapon<=3?m.weapon:0}}
 function acceptNetSequence(m,run,last){return !!m&&m.v===NET_VERSION&&m.run===run&&Number.isSafeInteger(m.n)&&m.n>last&&m.s&&Array.isArray(m.s.enemies)&&Array.isArray(m.s.projectiles)&&Array.isArray(m.s.drops)&&Array.isArray(m.s.hazards)&&m.s.p1&&m.s.p2}
@@ -5066,7 +5139,7 @@ function wireNet(c){
  });
  c.on('data',m=>{
   if(c!==netConn||!m||typeof m.t!=='string')return;
-  if(m.v!==NET_VERSION){if(m.t==='hello'||m.t==='start')disconnectOnline(L('Both players need version 72.','Оба игрока должны обновить игру до V72.'),false);return}
+  if(m.v!==NET_VERSION){if(m.t==='hello'||m.t==='start')disconnectOnline(L('Both players need version 73.','Оба игрока должны обновить игру до V73.'),false);return}
   if(m.t==='hello'&&isOnlineHost){if(state==='menu'&&!netRun)startGame();return}
   if(m.t==='start'&&isOnlineGuest&&Number.isSafeInteger(m.run)&&m.run>netRun&&maps.some(x=>x.id===m.map)){netRun=m.run;lastNetSeq=0;guestUpgrade=0;remoteSeenAt=Date.now();selectedMap=m.map;startGame(true);return}
   if(m.run!==netRun||!netRun)return;
@@ -9500,7 +9573,7 @@ function draw(){
  ctx.save();
  ctx.translate(Math.round(W/2-camera.x),Math.round(H/2-camera.y));
  // Cached world scenery; actors and attack warnings are still rendered above it.
- const view={x:camera.x-W/2,y:camera.y-H/2,w:W,h:H};if(dimension){paintDimensionFloor(ctx,dimension,view);if(horrorFx)paintNightmareDimension(ctx,dimension,view,horrorTime,reduceMotion)}else if(m.id==='foodcourt'){ctx.drawImage(getTerrain(m.id),0,0);paintFoodcourtMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='kitchen'){ctx.drawImage(getTerrain(m.id),0,0);paintKitchenMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='basement'){ctx.drawImage(getTerrain(m.id),0,0);paintBasementMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else{ctx.drawImage(getTerrain(m.id),0,0);paintArenaLighting(ctx,m,view);paintArchitectureLights(ctx,m.id,view,horrorTime,true);paintArenaAtmosphere(ctx,m.id,view,horrorTime);paintArenaSignature(ctx,m.id,view,horrorTime);paintDynamicHorror(ctx,m.id,view);if(horrorFx)paintArenaDreadTension(ctx,m.id,view,horrorTime,boss,reduceMotion);if(horrorFx){paintDistrictAtmosphere(ctx,m.id,view,horrorTime,wave,reduceMotion);paintArchitectureDread(ctx,m.id,view,horrorTime,wave,boss,reduceMotion)}paintBreakables(ctx,view)}
+ const view={x:camera.x-W/2,y:camera.y-H/2,w:W,h:H};if(dimension){paintDimensionFloor(ctx,dimension,view);if(horrorFx)paintNightmareDimension(ctx,dimension,view,horrorTime,reduceMotion)}else if(m.id==='slaughter'){ctx.drawImage(getTerrain(m.id),0,0);paintFactoryMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='foodcourt'){ctx.drawImage(getTerrain(m.id),0,0);paintFoodcourtMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='kitchen'){ctx.drawImage(getTerrain(m.id),0,0);paintKitchenMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='basement'){ctx.drawImage(getTerrain(m.id),0,0);paintBasementMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else{ctx.drawImage(getTerrain(m.id),0,0);paintArenaLighting(ctx,m,view);paintArchitectureLights(ctx,m.id,view,horrorTime,true);paintArenaAtmosphere(ctx,m.id,view,horrorTime);paintArenaSignature(ctx,m.id,view,horrorTime);paintDynamicHorror(ctx,m.id,view);if(horrorFx)paintArenaDreadTension(ctx,m.id,view,horrorTime,boss,reduceMotion);if(horrorFx){paintDistrictAtmosphere(ctx,m.id,view,horrorTime,wave,reduceMotion);paintArchitectureDread(ctx,m.id,view,horrorTime,wave,boss,reduceMotion)}paintBreakables(ctx,view)}
  // Local light falloff is behind actors and warning rings, never over threat indicators.
  paintFloorVignette(ctx,m.id,view,soloRun&&state!=='death'?player:null,horrorFx);
  paintCombatGlows(ctx,rings,projectiles,view,horrorFx&&!reduceMotion&&state==='game'&&waveState==='fighting');
