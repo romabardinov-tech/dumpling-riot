@@ -5577,7 +5577,7 @@ function wireStateNet(c){
 function startOnlineHost(){if(!ONLINE_COOP_ENABLED)return false;if(!netConn?.open){setOnlineStatus(L('Create or join a room first.','Сначала создай комнату и дождись игрока.'));return false}netRun++;netSeq=0;netUpgrade=0;remoteSeenAt=remoteInputAt=Date.now();sendNet({t:'start',map:selectedMap});return true}
 function startGame(fromNetwork=false,checkpoint=null,date=null,rank=null){
  if(!ONLINE_COOP_ENABLED&&(onlineMode||fromNetwork))return;
- touchAimMode=false;hudElapsed=1;if(savedCheckpoint&&!coop&&!onlineMode&&!checkpoint)return;resetAmbushPlans();resetShortcuts();resetDimensions();saveAtBoundary=false;encounter=null;
+ touchAimMode=false;hudElapsed=1;if(savedCheckpoint&&!coop&&!onlineMode&&!checkpoint)return;resetCorridorOmen();resetAmbushPlans();resetShortcuts();resetDimensions();saveAtBoundary=false;encounter=null;
  if(onlineMode&&!fromNetwork&&(!isOnlineHost||!startOnlineHost()))return;
  const dailyRun=!coop&&!onlineMode?dailyPreset(checkpoint?.run.daily??date??(state!=='menu'?soloRun?.daily:null)):null;
  const abyssRun=!coop&&!onlineMode&&!dailyRun?abyssRank(checkpoint?.run.abyss??rank??(state!=='menu'?soloRun?.abyss:null)):null;
@@ -5593,7 +5593,7 @@ function startGame(fromNetwork=false,checkpoint=null,date=null,rank=null){
  player.weapon=0;player2.weapon=coop?1:0;
  weapon=0;weaponLevels[0]=weaponLevels[1]=weaponLevels[2]=weaponLevels[3]=1;player.weaponLevels=[1,1,1,1];player2.weaponLevels=[1,1,1,1];wave=1;score=0;combo=1;boss=null;enemies=[];projectiles=[];particles=[];rings=[];texts=[];drops=[];blood=[];hazards=[];deathTimer=0;deathPhase=0;relicOwned=false;horrorTime=0;arenaEventTimer=8;arenaEventIndex=0;camera.x=(player.x+player2.x)/2;camera.y=(player.y+player2.y)/2;waveState='fighting';waveTime=0;spawned=0;state='game';document.getElementById('menu').style.display='none';document.getElementById('gameover').style.display='none';document.getElementById('levelup').style.display='none';document.getElementById('pauseOverlay').style.display='none';tutorial=makeTutorial(tutorialEnabled,!!soloRun);tutorialSignature='';if(checkpoint){soloRun=checkpoint.run;if(soloRun.quest===undefined)soloRun.quest=newHeroQuest(soloRun.hero);soloRun.curse=soloRun.curse??null;soloRun.curseClears=soloRun.curseClears??0;selectedMap=checkpoint.map;selectedChar=soloRun.hero;Object.assign(player,cpPick(checkpoint.player,checkpointPlayerFields));player.legendarySlot=player.legendarySlot??null;player.mastery=player.mastery??null;player.legendaryReadyAt=0;player.charId=selectedChar;player.weapon=weapon=checkpoint.weapon;player.dead=false;player.vx=player.vy=0;player.serverX=player.x;player.serverY=player.y;wave=checkpoint.wave;score=checkpoint.score;combo=checkpoint.combo;nightmare=newNightmare();nightmare.fear=checkpoint.fear;relicOwned=checkpoint.relic;drops=checkpoint.drops;camera.x=clamp(player.x,W/2,world.w-W/2);camera.y=clamp(player.y,H/2,world.h-H/2)}setHud(true);beginWave();updateFearHud(nightmare);updateHud();if(!checkpoint){const q=modifierFor(soloRun?.modifier);toast(q.id==='classic'?(coop?T('twoPlayers')+' · ':'')+T('wave')+' 1':metaLabel(q)+' · '+metaDesc(q));if(q.id!=='classic')toastTimer=5;}else{toast(L('RUN RESUMED','ЗАБЕГ ВОССТАНОВЛЕН')+' · '+T('wave')+' '+wave);toastTimer=3;}if(location.protocol!=='file:')requestMobileFullscreen();
 }
-function goMenu(){resetAmbushPlans();resetShortcuts();if(onlineMode&&(netConn||peer)&&!netClosing){disconnectOnline(L('Left the room','Выход из комнаты'));return}saveAtBoundary=false;tutorial=null;renderTutorial();clearCombatPresentation();livingStations=[];encounter=null;if(soloRun?.campaign)selectedMap=soloRun.campaign.start;secretEncounter=null;nightmare=null;merchant=null;document.getElementById('merchantOverlay').hidden=true;closeSoloRun();if(soloRun?.daily||soloRun?.abyss)restoreSpecialMenu();soloRun=null;document.getElementById('ritualOverlay').hidden=true;clearNpc();clearLocalInput();upgradeQueue.length=0;levelupBusy=false;pendingUpgradePlayer=null;pendingUpgradeOptions=[];state='menu';startMenuMusic();document.getElementById('menu').style.display='grid';document.getElementById('gameover').style.display='none';document.getElementById('levelup').style.display='none';document.getElementById('pauseOverlay').style.display='none';touchInput.moveX=touchInput.moveY=touchInput.aimX=touchInput.aimY=touchInput.p2MoveX=touchInput.p2MoveY=0;touchInput.aimActive=false;touchInput.attack=false;fireBtnHeld=false;setHud(false);makeMenu();setMenuTab('home');drawRemoteArrow()}
+function goMenu(){resetCorridorOmen();resetAmbushPlans();resetShortcuts();if(onlineMode&&(netConn||peer)&&!netClosing){disconnectOnline(L('Left the room','Выход из комнаты'));return}saveAtBoundary=false;tutorial=null;renderTutorial();clearCombatPresentation();livingStations=[];encounter=null;if(soloRun?.campaign)selectedMap=soloRun.campaign.start;secretEncounter=null;nightmare=null;merchant=null;document.getElementById('merchantOverlay').hidden=true;closeSoloRun();if(soloRun?.daily||soloRun?.abyss)restoreSpecialMenu();soloRun=null;document.getElementById('ritualOverlay').hidden=true;clearNpc();clearLocalInput();upgradeQueue.length=0;levelupBusy=false;pendingUpgradePlayer=null;pendingUpgradeOptions=[];state='menu';startMenuMusic();document.getElementById('menu').style.display='grid';document.getElementById('gameover').style.display='none';document.getElementById('levelup').style.display='none';document.getElementById('pauseOverlay').style.display='none';touchInput.moveX=touchInput.moveY=touchInput.aimX=touchInput.aimY=touchInput.p2MoveX=touchInput.p2MoveY=0;touchInput.aimActive=false;touchInput.attack=false;fireBtnHeld=false;setHud(false);makeMenu();setMenuTab('home');drawRemoteArrow()}
 function waveSpawnBudget(round,twoPlayers,total){return Math.min(total,(twoPlayers?9:6)+Math.floor(round*.8))}
 
 /* V75.25 — optional side spaces; main wave is settled exactly once. */
@@ -6110,7 +6110,7 @@ function paintExpandedTerrain(g,id,left,top,width,height){
 }
 
 function beginWave(){
- strainCount=0;resetAmbushPlans();resetDreadHazards();resetSquadAttackPacing(squadAttackPacing);
+ armCorridorOmen();strainCount=0;resetAmbushPlans();resetDreadHazards();resetSquadAttackPacing(squadAttackPacing);
  if(suspendAtBoundary())return;
  if(mazeActive()){mazeFix(player,10);if(coop)mazeFix(player2,10);for(const d of drops)mazeFix(d,4)}
  questTargets=new WeakSet();
@@ -6599,6 +6599,66 @@ function paintHorrorScene(g,q,view){
  }
  g.restore();
 }
+// V75.53 — Corridor Omens: rare non-damaging, maze-aware horror events.
+const corridorOmenProfiles={"kitchen":{"kind":"blackout","en":"Furnace blackout","ru":"Погасшая печь","color":"#d58b61","hz":58},"basement":{"kind":"blackout","en":"Power failure","ru":"Обесточивание","color":"#8dcddd","hz":47},"foodcourt":{"kind":"echo","en":"Last customer","ru":"Последний посетитель","color":"#c9a6d4","hz":117},"slaughter":{"kind":"trail","en":"Unseen footsteps","ru":"Невидимые шаги","color":"#b97d73","hz":68},"cemetery":{"kind":"echo","en":"Procession of shadows","ru":"Шествие теней","color":"#b4b9cf","hz":85},"forest":{"kind":"trail","en":"Something in the roots","ru":"Кто-то среди корней","color":"#9fae80","hz":54}};
+function corridorOmenChance(w){return w<6||w%5===0?0:Math.min(.60,.40+(w-6)*.006)}
+function corridorOmenEnvelope(age,duration){return Math.max(0,Math.min(1,age/.9,(duration-age)/1.1))}
+function corridorOmenSites(p,angle,valid){const result=[];for(let i=0;i<12;i++){const a=angle+i*Math.PI/6,r=i%2?105:80,x=p.x+Math.cos(a)*r,y=p.y+Math.sin(a)*r;if(valid(x,y)&&result.every(q=>Math.hypot(q.x-x,q.y-y)>49))result.push({x,y});if(result.length>=2)break}return result}
+function corridorOmenClock(q,dt,blocked){if(!(dt>0))return 'idle';if(q.active){if(blocked){q.active=null;return 'end'}q.active.age+=dt;if(q.active.age>=q.active.duration){q.active=null;return 'end'}return 'active'}if(q.used||!q.offer)return 'idle';q.wait-=dt;return q.wait<=0&&!blocked?'ready':'idle'}
+let corridorOmen={offer:false,used:false,wait:0,active:null};
+function resetCorridorOmen(){corridorOmen={offer:false,used:false,wait:0,active:null}}
+function armCorridorOmen(){
+ resetCorridorOmen();
+ if(!soloRun||coop||onlineMode||!corridorOmenChance(wave))return;
+ // Presentation-only pseudo-randomness: independent of combat RNG.
+ const seed=Math.floor(performance.now()*10)%100000;
+ const r=terrainHash(wave,seed,851);
+ corridorOmen.offer=r<corridorOmenChance(wave);
+ corridorOmen.wait=7+terrainHash(seed,wave,852)*12;
+}
+function updateCorridorOmen(dt){
+ const q=corridorOmen,p=player,spec=corridorOmenProfiles[selectedMap];
+ if(!horrorFx||!soloRun||coop||onlineMode||dimension||state!=='game'||waveState!=='fighting'||!spec||p.dead){q.active=null;return}
+ const blocked=!!boss||!!nightmare?.hunter||!!nightmare?.anomaly||!!nightmare?.echo;
+ const result=corridorOmenClock(q,dt,blocked);
+ if(result!=='ready')return;
+ if(hazards.some(h=>h.damage>0&&h.remaining>0)||horrorTime-warningAt<.7||!mazeActive()){q.wait=1.2;return}
+ const seed=terrainHash(Math.round(p.x),Math.round(p.y),wave+873),sites=corridorOmenSites(p,seed*TAU,(x,y)=>mazePoint(x,y,16)&&mazeCanHit(p.x,p.y,x,y)&&Math.abs(x-camera.x)<W/2-30&&Math.abs(y-camera.y)<H/2-36&&!enemies.some(e=>!e.dead&&Math.hypot(e.x-x,e.y-y)<32));
+ if(!sites.length){q.wait=2;return}
+ q.used=true;q.active={map:selectedMap,age:0,duration:4.5+seed,sites};
+ const origin=sites[0];spatialTone(origin.x,origin.y,spec.hz,.65,.05,'triangle');
+ if(toastTimer<.3){toast(L(spec.en,spec.ru));toastTimer=2}
+}
+function paintCorridorOmen(g,id,view,focus){
+ const q=corridorOmen.active,spec=corridorOmenProfiles[id];
+ if(!horrorFx||!q||q.map!==id||!spec||dimension||state!=='game'||waveState!=='fighting'||boss)return;
+ const alpha=corridorOmenEnvelope(q.age,q.duration);if(alpha<=0)return;
+ const t=reduceMotion?0:q.age;
+ g.save();
+ if(spec.kind==='blackout'){
+  // Shade only the ground, never actors, items, or attack telegraphs.
+  const rad=g.createRadialGradient(focus.x,focus.y,40,focus.x,focus.y,160);
+  rad.addColorStop(0,'rgba(9,7,16,0)');rad.addColorStop(1,'rgba(9,7,16,'+alpha*.42+')');
+  g.fillStyle=rad;g.fillRect(view.x,view.y,view.w,view.h);
+ }
+ for(let i=0;i<q.sites.length;i++){
+  const p=q.sites[i];if(!visibleWorld(p,view,42)||!mazePoint(p.x,p.y,8))continue;
+  g.save();g.translate(Math.round(p.x),Math.round(p.y));g.fillStyle=spec.color;g.strokeStyle=spec.color;g.globalAlpha=alpha*.65;
+  if(spec.kind==='blackout'){
+   g.fillRect(-10,-4,20,2);g.fillRect(-2,-9,4,4);
+   g.globalAlpha=alpha*.24;g.fillRect(-16,0,32,5);
+  }else if(spec.kind==='echo'){
+   g.globalAlpha=alpha*.28;pixelEnemy(g,arenaEnemyRoster[id][i%arenaEnemyRoster[id].length],t*.65,0,1);
+   g.globalAlpha=alpha*.85;g.font='bold 8px monospace';g.textAlign='center';g.fillText('?',0,-31);
+  }else{
+   // Marks remain inside the walkable floor; no collidable or damaging objects.
+   for(let k=0;k<5;k++){const dx=(k%2?4:-4)+k*3-6,dy=k*5-12;if(!mazePoint(p.x+dx,p.y+dy,4))continue;g.globalAlpha=alpha*(.25+k*.09);g.fillRect(dx,dy,4,7);g.fillRect(dx+1,dy-2,2,2)}
+  }
+  g.restore();
+ }
+ g.restore();
+}
+
 function paintDynamicHorror(g,map,view){if(horrorFx&&!reduceMotion&&state==='game'&&waveState==='fighting'&&dynamicHorror?.map===map)paintHorrorScene(g,dynamicHorror.active,view)}
 // V72.4 — Optional in-wave trials. Solo only; no extra spawns or mandatory objectives.
 const trialModes=[
@@ -8000,11 +8060,11 @@ function update(dt){
  camera.x=clamp(camera.x,W/2,world.w-W/2);camera.y=clamp(camera.y,H/2,world.h-H/2);
  horrorTime+=dt;for(const p of coopPlayers())advancePlayerTimers(p,dt)
  if(!player.dead&&(mouse.down||touchInput.attack))attack();
- if(state==='game'){if(!dimension){updateNightmare(dt);updateSecret(dt)}updateSpatialAudio(dt);updateBossDominionAudio(dt)}updateEnemies(dt);if(state==='game'&&!dimension){updateLivingStations(dt);updateShortcuts(dt);updateDreadHazards(dt);}if(state==='game'&&!dimension)updateArenaEvent(dt);if(state==='game')updateHazards(dt);if(state==='game')updateProjectiles(dt);if(state==='game')updateRings(dt);if(state==='game')updateDrops(dt);if(state==='game'){updateArenaTrial(dt);updateFieldRecord(dt);updatePersonalStory(dt)}updateFx(dt);
+ if(state==='game'){if(!dimension){updateNightmare(dt);updateSecret(dt)}updateSpatialAudio(dt);updateBossDominionAudio(dt)}updateEnemies(dt);if(state==='game'&&!dimension){updateLivingStations(dt);updateShortcuts(dt);updateDreadHazards(dt);updateCorridorOmen(dt);}if(state==='game'&&!dimension)updateArenaEvent(dt);if(state==='game')updateHazards(dt);if(state==='game')updateProjectiles(dt);if(state==='game')updateRings(dt);if(state==='game')updateDrops(dt);if(state==='game'){updateArenaTrial(dt);updateFieldRecord(dt);updatePersonalStory(dt)}updateFx(dt);
  retainInPlace(enemies,e=>!e.dead);
  if(state==='game'&&updateDimensionFlow(dt))return;
  if(waveState==='fighting'&&state==='game'&&spawned<targetCount){waveTime+=dt;const delay=Math.max(.30,(coop?.68:.78)-wave*.022);if((waveTime>=delay||enemies.length===0)&&allowWaveSpawn(!coop,wave,enemies.length)){waveTime=0;spawnWaveEnemy();spawned++}}
- if(canClearCombat(state,waveState,spawned,targetCount,boss,enemies,hazards,!!soloRun)){waveState='clear';if(soloRun){const rest=safeRestAttacks(projectiles,hazards);projectiles=rest.projectiles;hazards=rest.hazards;}expireTrial(arenaTrial);tutorialEvent('wave');if(nightmare?.hunter){nightmare.hunter.dead=true;hazards=hazards.filter(h=>h.source!==nightmare.hunter);nightmare.hunter=null}if(nightmare){nightmare.echo=null;nightmare.anomaly=null;nightmare.fear=fearClamp(nightmare.fear-12)}between=soloRun?4:1.6;let reward=0;if(soloRun){reward=clearWaveReward(meta,soloRun,wave,selectedMap);if(reward){addCoins(soloRun,Math.floor(coinReward(wave)*modifierValue(soloRun,'coins'))+(activeCampaignPath(soloRun).coinsClear??0));settleHeroQuest(soloRun)}saveMeta()}toast(L('WAVE CLEARED · COLLECT XP','ВОЛНА ЗАЧИЩЕНА · СОБЕРИ ОПЫТ')+(reward?' · ◆ +'+reward:''));toastTimer=2.5;offerDimension()}
+ if(canClearCombat(state,waveState,spawned,targetCount,boss,enemies,hazards,!!soloRun)){resetCorridorOmen();waveState='clear';if(soloRun){const rest=safeRestAttacks(projectiles,hazards);projectiles=rest.projectiles;hazards=rest.hazards;}expireTrial(arenaTrial);tutorialEvent('wave');if(nightmare?.hunter){nightmare.hunter.dead=true;hazards=hazards.filter(h=>h.source!==nightmare.hunter);nightmare.hunter=null}if(nightmare){nightmare.echo=null;nightmare.anomaly=null;nightmare.fear=fearClamp(nightmare.fear-12)}between=soloRun?4:1.6;let reward=0;if(soloRun){reward=clearWaveReward(meta,soloRun,wave,selectedMap);if(reward){addCoins(soloRun,Math.floor(coinReward(wave)*modifierValue(soloRun,'coins'))+(activeCampaignPath(soloRun).coinsClear??0));settleHeroQuest(soloRun)}saveMeta()}toast(L('WAVE CLEARED · COLLECT XP','ВОЛНА ЗАЧИЩЕНА · СОБЕРИ ОПЫТ')+(reward?' · ◆ +'+reward:''));toastTimer=2.5;offerDimension()}
  if(!alivePlayers().length)return;
  if(state==='game'&&waveState==='clear'){if(!hasMagnetPull(drops))between-=dt;if(between<=0){if(dailyCompleted(soloRun)||abyssCompleted(soloRun)){endGame(true,false)}else if(soloRun?.campaign&&wave===FINAL_WAVE){if(!openCampaignEnding())endGame(true,false)}else if(soloRun&&wave%5===0)openRitual();else if(!(soloRun&&merchantWave(wave)&&openMerchant())&&!(soloRun&&encounterWave(wave)&&openEncounter())){wave++;beginWave()}}}
  combo=Math.max(1,combo-dt*.12);
@@ -10325,6 +10385,7 @@ function draw(){
  if(!dimension){paintShortcuts(ctx,m.id,view);paintBossDominion(ctx,m.id,view,horrorTime,boss,reduceMotion);}
  // Local light falloff is behind actors and warning rings, never over threat indicators.
  paintFloorVignette(ctx,m.id,view,soloRun&&state!=='death'?player:null,horrorFx);
+ if(!dimension)paintCorridorOmen(ctx,m.id,view,player);
  paintCombatGlows(ctx,rings,projectiles,view,horrorFx&&!reduceMotion&&state==='game'&&waveState==='fighting');
  const local=onlineMode&&isOnlineGuest?player2:coop&&player.dead&&!player2.dead?player2:player;
  if(nightmare)paintNightmareFloor(ctx,nightmare,nightmareThemes[m.id]);
