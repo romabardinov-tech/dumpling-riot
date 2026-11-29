@@ -3226,6 +3226,33 @@ function arenaEventPattern(id,x,y,round=1){
  if(id==='slaughter')return [-52,0,52].map((dx,i)=>make(x+dx,y,f.delay+i*.48));
  return [make(x,y,f.delay)];
 }
+// V75.49 — Living Nightmare: readable, map-specific environmental attacks.
+const dreadHazardSpecs={"kitchen":{"en":"Boiling floor","ru":"Кипящий пол","color":"#ffb078","glyph":"≋","radius":29,"damage":10,"offsets":[[0,0],[54,0],[-54,0]]},"basement":{"en":"Live wires","ru":"Живые провода","color":"#9cdfff","glyph":"ϟ","radius":24,"damage":11,"offsets":[[0,0],[44,36],[-44,-36]]},"foodcourt":{"en":"Neon collapse","ru":"Обвал неона","color":"#e4a1ed","glyph":"×","radius":26,"damage":10,"offsets":[[0,0],[0,56],[0,-56]]},"slaughter":{"en":"Saw breach","ru":"Прорыв пил","color":"#ff9c78","glyph":"✣","radius":28,"damage":12,"offsets":[[0,0],[58,0],[0,58]]},"cemetery":{"en":"Grave grasp","ru":"Хватка могил","color":"#c6d8b3","glyph":"+","radius":30,"damage":11,"offsets":[[0,0],[-48,36],[48,36]]},"forest":{"en":"Root awakening","ru":"Пробуждение корней","color":"#d1e5a0","glyph":"Y","radius":27,"damage":11,"offsets":[[0,0],[-44,-42],[44,-42]]}};
+function dreadHazardPlan(spec,p,round,flip,valid){
+ const out=[];if(!spec||round<8)return out;
+ for(let i=0;i<spec.offsets.length;i++){
+  const [dx,dy]=spec.offsets[i],x=p.x+dx*flip,y=p.y+dy*flip;
+  if(!valid(x,y,spec.radius))continue;
+  out.push({x,y,radius:spec.radius,damage:spec.damage+Math.min(6,Math.floor(round/15)),delay:1.85+i*.52});
+ }
+ return out;
+}
+let dreadHazardAge=0,dreadHazardUsed=false;
+function resetDreadHazards(){dreadHazardAge=0;dreadHazardUsed=false}
+function updateDreadHazards(dt){
+ if(!soloRun||coop||onlineMode||dimension||state!=='game'||waveState!=='fighting'||wave<8||player.dead||dreadHazardUsed)return;
+ dreadHazardAge+=dt;
+ if(dreadHazardAge<Math.max(7,13-wave*.06)||!enemies.some(e=>!e.dead)||hazards.some(h=>h.damage>0&&h.remaining>0))return;
+ if(boss&&(boss.charge||boss.volley))return;
+ const spec=dreadHazardSpecs[selectedMap];if(!spec)return;
+ const plan=dreadHazardPlan(spec,player,wave,wave%2?1:-1,(x,y,r)=>mazeActive()&&mazePoint(x,y,r+2)&&mazeCanHit(player.x,player.y,x,y)&&Math.abs(x-camera.x)+r<W/2-8&&Math.abs(y-camera.y)+r<H/2-8);
+ if(!plan.length){dreadHazardAge-=2;return}
+ dreadHazardUsed=true;
+ for(const h of plan)scheduleHazard(h.x,h.y,h.radius,h.damage,h.delay,null,'dread:'+selectedMap);
+ toast(L(spec.en,spec.ru));toastTimer=2;
+}
+function dreadHazardFor(kind){return typeof kind==='string'&&kind.startsWith('dread:')?dreadHazardSpecs[kind.slice(6)]:null}
+
 function updateArenaEvent(dt){
  if(state!=='game'||waveState!=='fighting'||(onlineMode&&isOnlineGuest))return;
  arenaEventTimer-=dt;if(arenaEventTimer>0)return;
@@ -6015,7 +6042,7 @@ function paintExpandedTerrain(g,id,left,top,width,height){
 }
 
 function beginWave(){
- resetSquadAttackPacing(squadAttackPacing);
+ resetDreadHazards();resetSquadAttackPacing(squadAttackPacing);
  if(suspendAtBoundary())return;
  if(mazeActive()){mazeFix(player,10);if(coop)mazeFix(player2,10);for(const d of drops)mazeFix(d,4)}
  questTargets=new WeakSet();
@@ -7192,7 +7219,7 @@ function updateHazards(dt){
    if(h.source?.dead){h.remaining=-1;continue}
    h.remaining-=dt;
    if(h.remaining>0)continue;
-   const feature=arenaFeatures[h.kind],col=feature?.color||'#ff4055';
+   const dread=dreadHazardFor(h.kind),feature=arenaFeatures[h.kind]||dread,col=feature?.color||'#ff4055';
    if(h.kind==='foodcourt'){drops.push({x:h.x,y:h.y,type:'heal',value:18,life:12,pulse:0})}
    else{
      for(const p of alivePlayers())if(Math.hypot(p.x-h.x,p.y-h.y)<=h.radius&&mazeCanHit(h.x,h.y,p.x,p.y))hurtPlayer(p,h.damage,h.x,h.y);
@@ -7201,6 +7228,7 @@ function updateHazards(dt){
    }
    ring(h.x,h.y,4,col,.35,h.radius);
    spawnParticles(h.x,h.y,18,col,1.1);
+   if(dread&&horrorFx){ring(h.x,h.y,8,col,.46,h.radius*1.15);spawnParticles(h.x,h.y,8,'#f8e0ba',.75)}
    if(h.kind!=='foodcourt')shake=Math.max(shake,.10);
  }
  hazards=hazards.filter(h=>h.remaining>0);
@@ -7850,7 +7878,7 @@ function update(dt){
  camera.x=clamp(camera.x,W/2,world.w-W/2);camera.y=clamp(camera.y,H/2,world.h-H/2);
  horrorTime+=dt;for(const p of coopPlayers())advancePlayerTimers(p,dt)
  if(!player.dead&&(mouse.down||touchInput.attack))attack();
- if(state==='game'){if(!dimension){updateNightmare(dt);updateSecret(dt)}updateSpatialAudio(dt)}updateEnemies(dt);if(state==='game'&&!dimension){updateLivingStations(dt);updateShortcuts(dt);}if(state==='game'&&!dimension)updateArenaEvent(dt);if(state==='game')updateHazards(dt);if(state==='game')updateProjectiles(dt);if(state==='game')updateRings(dt);if(state==='game')updateDrops(dt);if(state==='game'){updateArenaTrial(dt);updateFieldRecord(dt);updatePersonalStory(dt)}updateFx(dt);
+ if(state==='game'){if(!dimension){updateNightmare(dt);updateSecret(dt)}updateSpatialAudio(dt)}updateEnemies(dt);if(state==='game'&&!dimension){updateLivingStations(dt);updateShortcuts(dt);updateDreadHazards(dt);}if(state==='game'&&!dimension)updateArenaEvent(dt);if(state==='game')updateHazards(dt);if(state==='game')updateProjectiles(dt);if(state==='game')updateRings(dt);if(state==='game')updateDrops(dt);if(state==='game'){updateArenaTrial(dt);updateFieldRecord(dt);updatePersonalStory(dt)}updateFx(dt);
  retainInPlace(enemies,e=>!e.dead);
  if(state==='game'&&updateDimensionFlow(dt))return;
  if(waveState==='fighting'&&state==='game'&&spawned<targetCount){waveTime+=dt;const delay=Math.max(.30,(coop?.68:.78)-wave*.022);if((waveTime>=delay||enemies.length===0)&&allowWaveSpawn(!coop,wave,enemies.length)){waveTime=0;spawnWaveEnemy();spawned++}}
@@ -10133,9 +10161,9 @@ function draw(){
  for(const h of hazards){
    if(!visibleWorld(h,view,h.radius+16))continue;
    const progress=clamp(h.remaining/h.duration,0,1);
-   const feature=arenaFeatures[h.kind],col=feature?.color||'#ff6371';ctx.save();ctx.fillStyle=feature?col:'rgba(255,55,68,.12)';ctx.globalAlpha=feature?.color?.length===7 ? .13 : 1;ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(h.x,h.y,h.radius,0,TAU);ctx.fill();ctx.globalAlpha=1;ctx.stroke();
+   const dread=dreadHazardFor(h.kind),feature=arenaFeatures[h.kind]||dread,col=feature?.color||'#ff6371';ctx.save();ctx.fillStyle=feature?col:'rgba(255,55,68,.12)';ctx.globalAlpha=feature?.color?.length===7 ? .13 : 1;ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(h.x,h.y,h.radius,0,TAU);ctx.fill();ctx.globalAlpha=1;ctx.stroke();
    ctx.strokeStyle='#ffd4a4';ctx.beginPath();ctx.arc(h.x,h.y,h.radius*progress,0,TAU);ctx.stroke();
-   drawPixelText(h.kind==='foodcourt'?'+':'!',h.x,h.y,11,col,'center');ctx.restore();
+   if(dread){ctx.strokeStyle=col;ctx.setLineDash([3,3]);ctx.beginPath();ctx.arc(h.x,h.y,h.radius+4,0,TAU);ctx.stroke();ctx.setLineDash([]);drawPixelText(dread.glyph,h.x,h.y-9,12,col,'center');drawPixelText('!',h.x,h.y+5,10,'#fff2ce','center')}else drawPixelText(h.kind==='foodcourt'?'+':'!',h.x,h.y,11,col,'center');ctx.restore();
  }
  for(const e of enemies){if(e.type!=='boss'||!e.volley)continue;const q=e.volley,shots=bossVolleyPattern(e.bossId,q.stage,q.angle,q.cycle);ctx.save();ctx.strokeStyle=bossProfile(e).color;ctx.globalAlpha=.52;ctx.lineWidth=1.5;ctx.setLineDash([4,5]);ctx.beginPath();for(const p of shots){ctx.moveTo(e.x+Math.cos(p.angle)*e.r,e.y+Math.sin(p.angle)*e.r);ctx.lineTo(e.x+Math.cos(p.angle)*86,e.y+Math.sin(p.angle)*86)}ctx.stroke();ctx.restore()}
  for(const e of enemies){if(e.type!=='boss'||!e.charge)continue;ctx.save();ctx.strokeStyle='#ffaf65';ctx.lineWidth=2;ctx.setLineDash([6,4]);ctx.beginPath();ctx.moveTo(e.x,e.y);ctx.lineTo(e.charge.x,e.charge.y);ctx.stroke();ctx.setLineDash([]);ctx.beginPath();ctx.arc(e.charge.x,e.charge.y,26,0,TAU);ctx.stroke();ctx.restore();}
