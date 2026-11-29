@@ -4002,8 +4002,15 @@ function mirrorWalk(x,y){
  if(x<5||x>61||y<3||y>37)return false;
  return mirrorRooms.some(([cx,cy,rx,ry])=>Math.abs((x-cx)/rx)+Math.abs((y-cy)/ry)<=1)||mirrorTrails.some(p=>p.some((q,i)=>i>0&&naturalMazeDistance(x,y,...p[i-1],...q)<=3.6));
 }
-function portalMazeId(d){return ashPortal(d)?'ash':circuitPortal(d)?'circuit':mirrorPortal(d)?'mirror':null}
-const mazeLayouts={ash:{rooms:ashRooms,passages:ashPassages},circuit:{rooms:circuitRooms,passages:circuitPassages},mirror:{natural:mirrorWalk},basement:{rooms:basementRooms,passages:basementPassages},kitchen:{rooms:kitchenRooms,passages:kitchenPassages},foodcourt:{rooms:foodcourtRooms,passages:foodcourtPassages},slaughter:{rooms:factoryRooms,passages:factoryPassages},cemetery:{natural:(x,y)=>naturalMazeFloor(cemeteryGroves,cemeteryTrails,x,y)},forest:{natural:(x,y)=>naturalMazeFloor(forestGroves,forestTrails,x,y,3.8)}};
+
+// V75.47: living tunnels of the wave-100 portal. Fixed collision, animated surfaces.
+const heartChambers=[[12,10,7,6],[29,6,9,4.5],[49,8,10,6],[59,19,6,7],[30,18,12,8],[11,28,7,7],[27,33,9,6],[48,33,10,6],[39,25,5,4],[5,19,3,4]];
+const heartVeins=[[[12,10],[19,6],[29,6]],[[29,6],[39,5],[49,8]],[[49,8],[56,12],[59,19]],[[59,19],[56,28],[48,33]],[[48,33],[38,37],[27,33]],[[27,33],[20,36],[11,28]],[[11,28],[5,19],[12,10]],[[12,10],[18,15],[30,18]],[[29,6],[26,12],[30,18]],[[49,8],[43,15],[30,18]],[[59,19],[49,20],[39,25],[30,18]],[[48,33],[39,25]],[[27,33],[32,26],[30,18]],[[11,28],[19,24],[30,18]]];
+const heartBounds={l:64,r:2176,t:32,b:1312};
+function heartPortal(d){return d?.spec?.kind==='portal'&&d.spec.mark===3}
+function heartWalk(x,y){return x>=3&&x<67&&y>=2&&y<40&&naturalMazeFloor(heartChambers,heartVeins,x,y,3.8)}
+function portalMazeId(d){return ashPortal(d)?'ash':circuitPortal(d)?'circuit':mirrorPortal(d)?'mirror':heartPortal(d)?'heart':null}
+const mazeLayouts={ash:{rooms:ashRooms,passages:ashPassages},circuit:{rooms:circuitRooms,passages:circuitPassages},mirror:{natural:mirrorWalk},heart:{natural:heartWalk},basement:{rooms:basementRooms,passages:basementPassages},kitchen:{rooms:kitchenRooms,passages:kitchenPassages},foodcourt:{rooms:foodcourtRooms,passages:foodcourtPassages},slaughter:{rooms:factoryRooms,passages:factoryPassages},cemetery:{natural:(x,y)=>naturalMazeFloor(cemeteryGroves,cemeteryTrails,x,y)},forest:{natural:(x,y)=>naturalMazeFloor(forestGroves,forestTrails,x,y,3.8)}};
 let mazeFloor=new Uint8Array(mazeCols*mazeRows),mazeNav=new Uint8Array(mazeFloor.length),mazeNodes=[],mazeGeometryId=null;
 const mazeGeometries=new Map();
 function useMaze(id){
@@ -5492,7 +5499,7 @@ function enterDimension(){
  const gate=dimensionGate,spec=gate.spec;
  dimension={spec,returnX:player.x,returnY:player.y,mainDrops:drops,mainBlood:blood,mainNightmare:nightmare,mainSpawned:spawned,mainTarget:targetCount,done:false,exitTime:0,difficulty:dimensionDifficulty(spec,wave),spawned:0,pack:0,trapTimer:3.8};
  dimensionGate=null;queueHeroBark('portal',true);clearLocalInput();clearNpc();clearPersonalStory();secretEncounter=null;fieldRecord=null;arenaTrial=null;livingStations=[];breakableProps=[];dynamicHorror=null;horrorDirector=null;
- Object.assign(arena,ashPortal(dimension)?ashBounds:circuitPortal(dimension)?circuitBounds:mirrorPortal(dimension)?mirrorBounds:{l:340,r:1580,t:250,b:850});
+ Object.assign(arena,ashPortal(dimension)?ashBounds:circuitPortal(dimension)?circuitBounds:mirrorPortal(dimension)?mirrorBounds:heartPortal(dimension)?heartBounds:{l:340,r:1580,t:250,b:850});
  player.x=960;player.y=550;mazeFix(player,10);player.serverX=player.x;player.serverY=player.y;camera.x=player.x;camera.y=player.y;player.inv=Math.max(player.inv,.65);
  drops=[];blood=[];particles=[];texts=[];projectiles=[];hazards=[];rings=[];enemies=[];boss=null;nightmare=null;waveState='fighting';waveTime=0;
  targetCount=spec.count;spawned=0;spawnDimensionPack(dimension,dimension.difficulty.first);
@@ -5736,7 +5743,69 @@ function paintMirrorFX(g,d,view,time,less,enabled){
  g.restore();
 }
 
+
+const heartLights=[[384,320],[928,192],[1568,256],[1888,608],[960,576],[352,896],[864,1056],[1536,1056],[1248,800],[160,608],[608,480],[1376,480],[1536,640],[1024,832],[608,768],[1792,896],[1216,1120],[1248,192]];
+function paintHeartTerrain(g,left,top,width,height){
+ useMaze('heart');const R=(c,x,y,w,h)=>districtRect(g,c,x,y,w,h),L=(c,p,w)=>districtLine(g,c,p,w),P=(c,p)=>districtPoly(g,c,p),E=(c,x,y,rx,ry)=>districtEllipse(g,c,x,y,rx,ry);
+ g.save();R('#100912',left,top,width,height);
+ for(let cy=Math.max(0,Math.floor(top/32)-1);cy<Math.min(mazeRows,Math.ceil((top+height)/32)+1);cy++)for(let cx=Math.max(0,Math.floor(left/32)-1);cx<Math.min(mazeCols,Math.ceil((left+width)/32)+1);cx++){
+  const x=cx*32,y=cy*32,z=terrainHash(cx,cy,875);
+  if(!mazeCell(cx,cy)){R(z>.5?'#190e1a':'#140c16',x,y,32,32);if(z>.45){E('#281324',x+16,y+17,13,10);L('#3b1b2c',[x+2,y+27,x+12,y+16,x+20,y+19,x+31,y+8],3);L('#4e2836',[x+12,y+16,x+20,y+19,x+31,y+8],1)}continue}
+  const pool=((cx-11)/5)**2+((cy-28)/4)**2<1||((cx-48)/7)**2+((cy-33)/4)**2<1;
+  const colors=pool?['#382236','#47303f','#583849']:['#442530','#51303b','#633a44'];
+  R(colors[z>.81?2:z>.35?1:0],x,y,32,32);
+  if(pool){E('#302336',x+16,y+16,13,7);R('#88606c',x+9,y+14,13,1)}
+  else {L('#38202d',[x+1,y+18,x+10,y+12,x+20,y+16,x+31,y+9],2);if(z>.54)L('#785059',[x+2,y+20,x+10,y+14,x+20,y+18],1)}
+  if(z>.9){E('#34202c',x+14,y+22,6,3);R('#916268',x+10,y+21,6,1)}
+  // Organic wall rims trace the same solid grid as movement and projectiles.
+  if(!mazeCell(cx,cy-1)){L('#2a1425',[x,y+3,x+8,y+8,x+21,y+4,x+32,y+7],7);L('#b16573',[x,y+2,x+8,y+6,x+21,y+2,x+32,y+5],2)}
+  if(!mazeCell(cx,cy+1)){L('#2a1425',[x,y+29,x+10,y+24,x+21,y+30,x+32,y+26],7);L('#a95869',[x,y+29,x+10,y+25,x+21,y+30,x+32,y+27],2)}
+  if(!mazeCell(cx-1,cy)){L('#2a1425',[x+3,y,x+7,y+11,x+2,y+21,x+6,y+32],7);L('#a95869',[x+2,y,x+6,y+11,x+2,y+21,x+5,y+32],2)}
+  if(!mazeCell(cx+1,cy)){L('#2a1425',[x+29,y,x+25,y+12,x+30,y+21,x+26,y+32],7);L('#a95869',[x+29,y,x+26,y+12,x+30,y+21,x+27,y+32],2)}
+ }
+ const node=(x,y,r,k)=>{E('#271422',x+3,y+5,r+4,r*.75);E('#653543',x,y,r,r*.67);E('#9a5464',x-2,y-2,r*.76,r*.47);E('#452337',x-1,y,r*.38,r*.27);for(let j=0;j<5;j++){const a=j*1.26+k;L('#4e283a',[x+Math.cos(a)*r*.8,y+Math.sin(a)*r*.55,x+Math.cos(a+.1)*r*1.5,y+Math.sin(a+.1)*r*.95],3)}};
+ for(let i=0;i<heartChambers.length;i++){
+  const [cx,cy,rx,ry]=heartChambers[i],x=cx*32,y=cy*32;
+  if(x+rx*32<left||x-rx*32>left+width||y+ry*32<top||y-ry*32>top+height)continue;
+  if(i===4){
+   for(let k=0;k<12;k++){const a=k*Math.PI/6,xx=x+Math.cos(a)*rx*26,yy=y+Math.sin(a)*ry*25;if(mazePoint(xx,yy,14)){node(xx,yy,18,k);L('#623445',[xx,yy,x+Math.cos(a)*rx*17,y+Math.sin(a)*ry*15,x+Math.cos(a+.2)*rx*9,y+Math.sin(a+.2)*ry*8],5)}}
+   for(const [a,b,c] of [[135,87,'#89505e'],[104,64,'#332033'],[75,45,'#a66375']]){g.strokeStyle=c;g.lineWidth=2;g.beginPath();g.ellipse(x,y,a,b,0,0,Math.PI*2);g.stroke()}
+   E('#2e1b2d',x,y,45,32);E('#884453',x,y,35,24);E('#a95b6c',x-4,y-3,21,13);
+  }else{
+   for(let k=0;k<8;k++){const a=k*2.4,xx=x+Math.cos(a)*rx*20,yy=y+Math.sin(a)*ry*20;if(mazePoint(xx,yy,16))node(xx,yy,11+k%3*3,k+i)}
+   if(i===5||i===7){E('#332235',x,y,rx*19,ry*16);for(let k=0;k<8;k++)R('#845362',x-rx*10+k*rx*2.5,y+(k%3)*7,12,1)}
+  }
+ }
+ g.restore();
+}
+function paintHeartFloor(g,d,view){
+ if(!d.heartTerrain){const cv=document.createElement('canvas');cv.width=heartBounds.r-heartBounds.l;cv.height=heartBounds.b-heartBounds.t;const gg=cv.getContext('2d',{alpha:false});gg.translate(-heartBounds.l,-heartBounds.t);paintHeartTerrain(gg,heartBounds.l,heartBounds.t,cv.width,cv.height);d.heartTerrain=cv}
+ g.fillStyle='#100912';g.fillRect(view.x-3,view.y-3,view.w+6,view.h+6);g.drawImage(d.heartTerrain,heartBounds.l,heartBounds.t);
+}
+function paintHeartFX(g,d,view,time,less,enabled){
+ useMaze('heart');const t=less?0:time,phase=Math.max(1,...enemies.filter(e=>!e.dead&&e.dimensionMob?.guardian).map(e=>e.dimensionMob.phase||1)),R=(c,x,y,w,h)=>districtRect(g,c,x,y,w,h);
+ const beat=less||!enabled?.5:(.5+.5*Math.sin(t*(1.7+phase*.45)))**3;g.save();
+ for(let i=0;i<heartLights.length;i++){
+  const [x,y]=heartLights[i];if(!fixtureVisible(x,y,120,view))continue;
+  const col=phase>=3?'#ff8aab':i%3===0?'#c387ab':'#d06a83',a=less||!enabled?1:.79+.21*Math.sin(t*.9+i*2.1);
+  g.globalAlpha=(.26+beat*.13)*a;g.drawImage(lightSprite('heart:'+col,col),x-110,y-110,220,220);
+  g.globalAlpha=.6;districtEllipse(g,col,x,y,3+beat*2,2+beat);
+  if(enabled&&!less)for(let k=0;k<7;k++){const age=((t*7+k*8+i*6)%56+56)%56,px=x+Math.sin(k*3+age*.12)*22,py=y-age*.58;if(mazePoint(px,py,0)){g.globalAlpha=(1-age/56)*.47;R(k%2?'#edb4c1':'#b788bd',px,py,1,2)}}
+ }
+ if(fixtureVisible(960,576,150,view)){
+  g.globalAlpha=.18+beat*.15;g.strokeStyle='#f29cae';g.lineWidth=2;g.beginPath();g.ellipse(960,576,47+beat*12,30+beat*7,0,0,Math.PI*2);g.stroke();
+  if(enabled&&!less){const u=((t*.6)%1+1)%1;g.globalAlpha=.13*(1-u);g.beginPath();g.ellipse(960,576,48+u*94,30+u*62,0,0,Math.PI*2);g.stroke()}
+ }
+ if(enabled&&!less)for(let cy=Math.floor(view.y/80)*80;cy<view.y+view.h+40;cy+=80)for(let cx=Math.floor(view.x/98)*98;cx<view.x+view.w+40;cx+=98){
+  const z=terrainHash(cx,cy,918),x=cx+18+z*60,y=cy+14+z*50;if(!mazePoint(x,y,14))continue;const age=((t*3+z*28)%32+32)%32;
+  g.globalAlpha=(.08+phase*.027)*(1-age/32);R('#bd879d',x-18+Math.sin(t*.4+z*7)*8,y-age*.18,36,3);
+  if(z>.56){const pulse=.5+.5*Math.sin(t*(1.6+phase*.35)+z*10);g.globalAlpha=.1+pulse*.24;districtLine(g,'#d17e94',[x-16,y+6,x-5,y-3,x+5,y+2,x+16,y-7],1+pulse);R('#e7a0ad',x-5,y-3,2,1)}
+ }
+ g.restore();
+}
+
 function paintDimensionFloor(g,d,view){
+ if(heartPortal(d)){paintHeartFloor(g,d,view);return;}
  if(mirrorPortal(d)){paintMirrorFloor(g,d,view);return;}
  if(circuitPortal(d)){paintCircuitFloor(g,d,view);return;}
  if(ashPortal(d)){paintAshFloor(g,d,view);return;}
@@ -9949,7 +10018,7 @@ function draw(){
  ctx.save();
  ctx.translate(Math.round(W/2-camera.x),Math.round(H/2-camera.y));
  // Cached world scenery; actors and attack warnings are still rendered above it.
- const view={x:camera.x-W/2,y:camera.y-H/2,w:W,h:H};if(dimension){paintDimensionFloor(ctx,dimension,view);if(mirrorPortal(dimension))paintMirrorFX(ctx,dimension,view,horrorTime,reduceMotion,horrorFx);else if(circuitPortal(dimension))paintCircuitFX(ctx,dimension,view,horrorTime,reduceMotion,horrorFx);else if(ashPortal(dimension))paintAshFX(ctx,dimension,view,horrorTime,reduceMotion,horrorFx);else if(horrorFx)paintNightmareDimension(ctx,dimension,view,horrorTime,reduceMotion)}else if(m.id==='forest'){ctx.drawImage(getTerrain(m.id),0,0);paintForestMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='cemetery'){ctx.drawImage(getTerrain(m.id),0,0);paintCemeteryMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='slaughter'){ctx.drawImage(getTerrain(m.id),0,0);paintFactoryMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='foodcourt'){ctx.drawImage(getTerrain(m.id),0,0);paintFoodcourtMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='kitchen'){ctx.drawImage(getTerrain(m.id),0,0);paintKitchenMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='basement'){ctx.drawImage(getTerrain(m.id),0,0);paintBasementMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else{ctx.drawImage(getTerrain(m.id),0,0);paintArenaLighting(ctx,m,view);paintArchitectureLights(ctx,m.id,view,horrorTime,true);paintArenaAtmosphere(ctx,m.id,view,horrorTime);paintArenaSignature(ctx,m.id,view,horrorTime);paintDynamicHorror(ctx,m.id,view);if(horrorFx)paintArenaDreadTension(ctx,m.id,view,horrorTime,boss,reduceMotion);if(horrorFx){paintDistrictAtmosphere(ctx,m.id,view,horrorTime,wave,reduceMotion);paintArchitectureDread(ctx,m.id,view,horrorTime,wave,boss,reduceMotion)}paintBreakables(ctx,view)}
+ const view={x:camera.x-W/2,y:camera.y-H/2,w:W,h:H};if(dimension){paintDimensionFloor(ctx,dimension,view);if(heartPortal(dimension))paintHeartFX(ctx,dimension,view,horrorTime,reduceMotion,horrorFx);else if(mirrorPortal(dimension))paintMirrorFX(ctx,dimension,view,horrorTime,reduceMotion,horrorFx);else if(circuitPortal(dimension))paintCircuitFX(ctx,dimension,view,horrorTime,reduceMotion,horrorFx);else if(ashPortal(dimension))paintAshFX(ctx,dimension,view,horrorTime,reduceMotion,horrorFx);else if(horrorFx)paintNightmareDimension(ctx,dimension,view,horrorTime,reduceMotion)}else if(m.id==='forest'){ctx.drawImage(getTerrain(m.id),0,0);paintForestMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='cemetery'){ctx.drawImage(getTerrain(m.id),0,0);paintCemeteryMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='slaughter'){ctx.drawImage(getTerrain(m.id),0,0);paintFactoryMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='foodcourt'){ctx.drawImage(getTerrain(m.id),0,0);paintFoodcourtMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='kitchen'){ctx.drawImage(getTerrain(m.id),0,0);paintKitchenMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='basement'){ctx.drawImage(getTerrain(m.id),0,0);paintBasementMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else{ctx.drawImage(getTerrain(m.id),0,0);paintArenaLighting(ctx,m,view);paintArchitectureLights(ctx,m.id,view,horrorTime,true);paintArenaAtmosphere(ctx,m.id,view,horrorTime);paintArenaSignature(ctx,m.id,view,horrorTime);paintDynamicHorror(ctx,m.id,view);if(horrorFx)paintArenaDreadTension(ctx,m.id,view,horrorTime,boss,reduceMotion);if(horrorFx){paintDistrictAtmosphere(ctx,m.id,view,horrorTime,wave,reduceMotion);paintArchitectureDread(ctx,m.id,view,horrorTime,wave,boss,reduceMotion)}paintBreakables(ctx,view)}
  // Local light falloff is behind actors and warning rings, never over threat indicators.
  paintFloorVignette(ctx,m.id,view,soloRun&&state!=='death'?player:null,horrorFx);
  paintCombatGlows(ctx,rings,projectiles,view,horrorFx&&!reduceMotion&&state==='game'&&waveState==='fighting');
