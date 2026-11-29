@@ -6554,8 +6554,8 @@ function tickHorrorDirector(dt){
 let dynamicHorror=null;
 function newHorrorScene(map,wave){return {map,wave,index:Math.max(0,wave-1),wait:wave===1?6.5:4.5+(wave%3)*.5,active:null}}
 function horrorEnvelope(age,duration){if(!Number.isFinite(age)||!Number.isFinite(duration)||duration<=0)return 0;const u=Math.max(0,Math.min(1,age/duration));return Math.sin(Math.PI*u)**2}
-function chooseHorrorAnchor(landmarks,view,area,avoid,index){
- const safe=q=>q.x>=Math.max(area.l+48,view.x+46)&&q.x<=Math.min(area.r-48,view.x+view.w-46)&&q.y>=Math.max(area.t+44,view.y+40)&&q.y<=Math.min(area.b-44,view.y+view.h-40)&&avoid.every(p=>!p||Math.hypot(q.x-p.x,q.y-p.y)>(p.pad||0)+34);
+function chooseHorrorAnchor(landmarks,view,area,avoid,index,walkable=()=>true){
+ const safe=q=>walkable(q)&&q.x>=Math.max(area.l+48,view.x+46)&&q.x<=Math.min(area.r-48,view.x+view.w-46)&&q.y>=Math.max(area.t+44,view.y+40)&&q.y<=Math.min(area.b-44,view.y+view.h-40)&&avoid.every(p=>!p||Math.hypot(q.x-p.x,q.y-p.y)>(p.pad||0)+34);
  const points=landmarks.map(([x,y])=>({x,y})).filter(safe);
  if(points.length)return points[index%points.length];
  // A world-aligned fallback keeps scenes available outside the authored landmark zone.
@@ -6587,7 +6587,7 @@ function tickDynamicHorror(dt){
   if(nightmare?.zone)avoid.push({...nightmare.zone,pad:FEAR_RULES.radius+8});
   if(secretEncounter&&secretEncounter.stage!=='done')avoid.push({...secretEncounter,pad:28});
   if(boss&&!boss.dead)avoid.push({x:boss.x,y:boss.y,pad:48});
-  return chooseHorrorAnchor([...(arenaLights[selectedMap]||[]),...(arenaIdentity[selectedMap]?.marks||[])],view,arena,avoid,index);
+  return chooseHorrorAnchor([...(arenaLights[selectedMap]||[]),...(arenaIdentity[selectedMap]?.marks||[])],view,arena,avoid,index,q=>!mazeActive()||mazePoint(q.x,q.y,12));
  });
  // One localized environmental sound per scene, no fake hit or warning cues.
  const active=dynamicHorror.active;
@@ -7370,7 +7370,7 @@ function dashFor(p){
    for(const spread of [-.23,0,.23]){const angle=a+spread;projectiles.push({x:p.x,y:p.y,vx:Math.cos(angle)*220,vy:Math.sin(angle)*220,life:.75,r:2,damage,pierce:0,color:ch.color,owner,bleed:.7})}
  }else if(p.charId==='assassin'){
    const vx=p.x-ox,vy=p.y-oy,len2=vx*vx+vy*vy||1;
-   for(const e of enemies){if(e.dead)continue;const t=clamp(((e.x-ox)*vx+(e.y-oy)*vy)/len2,0,1);if(Math.hypot(e.x-(ox+vx*t),e.y-(oy+vy*t))<e.r+12){e.poison=Math.max(e.poison||0,1.5);if(soloRun&&p===player)recordHeroQuest('shivPoison',1,e);damageEnemy(e,damage,owner)}}
+   for(const e of enemies){if(e.dead)continue;const t=clamp(((e.x-ox)*vx+(e.y-oy)*vy)/len2,0,1);if(Math.hypot(e.x-(ox+vx*t),e.y-(oy+vy*t))<e.r+12&&mazeCanHit(ox+vx*t,oy+vy*t,e.x,e.y)){e.poison=Math.max(e.poison||0,1.5);if(soloRun&&p===player)recordHeroQuest('shivPoison',1,e);damageEnemy(e,damage,owner)}}
  }
  if(soloRun&&p===player){const relief=artifactDashFear(p,nightmare);if(relief>0)floatText(p.x,p.y-38,L('Fear −','Страх −')+Math.round(relief), '#bde3c4')}
  if(soloRun&&p===player&&(p.charId==='warden'||p.charId==='revenant')){const near=enemies.filter(e=>!e.dead&&Math.hypot(e.x-p.x,e.y-p.y)<=ability.radius+(e.r||0)).length;const bonus=heroDashBonus(p,nightmare,near);if(bonus>0)recordHeroQuest(p.charId==='warden'?'wardenFear':'revHeal',bonus);if(bonus>0&&p.charId==='revenant')addVoidHeal(p,bonus);if(bonus>0)floatText(p.x,p.y-30,(p.charId==='warden'?L('Fear −','Страх −'): 'HP +')+Math.ceil(bonus),ch.color)}
@@ -7619,7 +7619,7 @@ function updateHazards(dt){
    if(h.kind==='foodcourt'){drops.push({x:h.x,y:h.y,type:'heal',value:18,life:12,pulse:0})}
    else{
      for(const p of alivePlayers())if(Math.hypot(p.x-h.x,p.y-h.y)<=h.radius&&mazeCanHit(h.x,h.y,p.x,p.y))hurtPlayer(p,h.damage,h.x,h.y);
-     if(h.kind==='forest')for(const e of enemies.slice()){if(!e.dead&&Math.hypot(e.x-h.x,e.y-h.y)<=h.radius)damageEnemy(e,e.type==='boss'?12:34)}
+     if(h.kind==='forest')for(const e of enemies.slice()){if(!e.dead&&Math.hypot(e.x-h.x,e.y-h.y)<=h.radius&&mazeCanHit(h.x,h.y,e.x,e.y))damageEnemy(e,e.type==='boss'?12:34)}
      if(h.kind==='cemetery'&&state==='game')drops.push({x:h.x,y:h.y,type:'xp',value:18,life:1,pulse:0});
    }
    ring(h.x,h.y,4,col,.35,h.radius);
@@ -10948,8 +10948,8 @@ function draw(){
  ctx.save();
  ctx.translate(Math.round(W/2-camera.x),Math.round(H/2-camera.y));
  // Cached world scenery; actors and attack warnings are still rendered above it.
- const view={x:camera.x-W/2,y:camera.y-H/2,w:W,h:H};if(dimension){paintDimensionFloor(ctx,dimension,view);if(heartPortal(dimension))paintHeartFX(ctx,dimension,view,horrorTime,reduceMotion,horrorFx);else if(mirrorPortal(dimension))paintMirrorFX(ctx,dimension,view,horrorTime,reduceMotion,horrorFx);else if(circuitPortal(dimension))paintCircuitFX(ctx,dimension,view,horrorTime,reduceMotion,horrorFx);else if(ashPortal(dimension))paintAshFX(ctx,dimension,view,horrorTime,reduceMotion,horrorFx);else if(horrorFx)paintNightmareDimension(ctx,dimension,view,horrorTime,reduceMotion)}else if(m.id==='forest'){ctx.drawImage(getTerrain(m.id),0,0);paintForestMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='cemetery'){ctx.drawImage(getTerrain(m.id),0,0);paintCemeteryMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='slaughter'){ctx.drawImage(getTerrain(m.id),0,0);paintFactoryMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='foodcourt'){ctx.drawImage(getTerrain(m.id),0,0);paintFoodcourtMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='kitchen'){ctx.drawImage(getTerrain(m.id),0,0);paintKitchenMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='basement'){ctx.drawImage(getTerrain(m.id),0,0);paintBasementMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else{ctx.drawImage(getTerrain(m.id),0,0);paintArenaLighting(ctx,m,view);paintArchitectureLights(ctx,m.id,view,horrorTime,true);paintArenaAtmosphere(ctx,m.id,view,horrorTime);paintArenaSignature(ctx,m.id,view,horrorTime);paintDynamicHorror(ctx,m.id,view);if(horrorFx)paintArenaDreadTension(ctx,m.id,view,horrorTime,boss,reduceMotion);if(horrorFx){paintDistrictAtmosphere(ctx,m.id,view,horrorTime,wave,reduceMotion);paintArchitectureDread(ctx,m.id,view,horrorTime,wave,boss,reduceMotion)}paintBreakables(ctx,view)}
- if(!dimension){paintLivingLabyrinth(ctx,m.id,view,player,wave,horrorTime,reduceMotion);paintShortcuts(ctx,m.id,view);paintBossDominion(ctx,m.id,view,horrorTime,boss,reduceMotion);}
+ const view={x:camera.x-W/2,y:camera.y-H/2,w:W,h:H};if(dimension){paintDimensionFloor(ctx,dimension,view);if(heartPortal(dimension))paintHeartFX(ctx,dimension,view,horrorTime,reduceMotion,horrorFx);else if(mirrorPortal(dimension))paintMirrorFX(ctx,dimension,view,horrorTime,reduceMotion,horrorFx);else if(circuitPortal(dimension))paintCircuitFX(ctx,dimension,view,horrorTime,reduceMotion,horrorFx);else if(ashPortal(dimension))paintAshFX(ctx,dimension,view,horrorTime,reduceMotion,horrorFx);else if(horrorFx)paintNightmareDimension(ctx,dimension,view,horrorTime,reduceMotion)}else if(m.id==='forest'){ctx.drawImage(getTerrain(m.id),0,0);paintForestMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='cemetery'){ctx.drawImage(getTerrain(m.id),0,0);paintCemeteryMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='slaughter'){ctx.drawImage(getTerrain(m.id),0,0);paintFactoryMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='foodcourt'){ctx.drawImage(getTerrain(m.id),0,0);paintFoodcourtMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='kitchen'){ctx.drawImage(getTerrain(m.id),0,0);paintKitchenMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='basement'){ctx.drawImage(getTerrain(m.id),0,0);paintBasementMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else{ctx.drawImage(getTerrain(m.id),0,0);paintArenaLighting(ctx,m,view);paintArchitectureLights(ctx,m.id,view,horrorTime,true);paintArenaAtmosphere(ctx,m.id,view,horrorTime);paintArenaSignature(ctx,m.id,view,horrorTime);if(horrorFx)paintArenaDreadTension(ctx,m.id,view,horrorTime,boss,reduceMotion);if(horrorFx){paintDistrictAtmosphere(ctx,m.id,view,horrorTime,wave,reduceMotion);paintArchitectureDread(ctx,m.id,view,horrorTime,wave,boss,reduceMotion)}paintBreakables(ctx,view)}
+ if(!dimension){paintDynamicHorror(ctx,m.id,view);paintLivingLabyrinth(ctx,m.id,view,player,wave,horrorTime,reduceMotion);paintShortcuts(ctx,m.id,view);paintBossDominion(ctx,m.id,view,horrorTime,boss,reduceMotion);}
  // Local light falloff is behind actors and warning rings, never over threat indicators.
  paintFloorVignette(ctx,m.id,view,soloRun&&state!=='death'?player:null,horrorFx);
  if(!dimension){paintNightmareWeather(ctx,m.id,view,player);paintCorridorOmen(ctx,m.id,view,player);paintBossCinemaWorld(ctx,view);}

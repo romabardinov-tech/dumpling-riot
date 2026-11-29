@@ -1,6 +1,6 @@
 # Dumpling Riot — mobile release candidate preparation
 
-Status: **source preparation**, not an approved, signed or device-tested store release. V48 adds a solo roguelite progression loop; the web release and native candidate share the same source. Proposed first store release: 1.0.0; development source 0.76.0. Proposed bundle identifier com.dumplingriot.game must be confirmed before registration (changing it after publication creates a different app).
+Status: **source preparation**, not an approved, signed or device-tested store release. V48 adds a solo roguelite progression loop; the web release and native candidate share the same source. Proposed first store release: 1.0.0; development source 0.76.2. Proposed bundle identifier com.dumplingriot.game must be confirmed before registration (changing it after publication creates a different app).
 
 ## Build on Windows / Linux (Android)
 1. Install Node.js 22+, Android Studio, JDK 21 and Android SDK 36; verify the current Play target requirement.
@@ -316,3 +316,7 @@ Reproduced full-script boot failure: mapThumbnail called paintArenaLighting befo
 
 ## V76.0 — Quality and stability baseline
 Current package 0.76.0 and PWA cache v76-0. No combat tuning or new content in this change. The test runner discovers every .cjs file in tests/ (57 at the baseline, 15 previously omitted), parses the game script, checks release/cache consistency, runs each suite in an independent Node process and returns failure if any suite fails. CI is intended to run source tests and offline mobile bundle freshness checks. Native signing, actual browser/device play, sustained frame rate and full wave-100 balance are separate open gates. Existing source tests are not evidence of a store-ready build. The earlier V75.11–63 content is retained; the historical sections above are not a complete changelog for those versions. See Git history for details.
+
+
+## V76.1–V76.2 — Maze integration fixes
+V76.1 CI baseline 53/57 suites (up from 48/57); wall-aware pickup eligibility and injured co-op healing. V76.2 restores dynamic horror draw path for all six maze maps, validates walkable scene anchors, prevents Shiv dash and forest hazard damage through walls, and updates obsolete combat, boss, campaign and render fixtures. All four remaining suites passed in isolated JS checks before commit. Full CI and mobile bundling must be confirmed independently; no native/device certification.
