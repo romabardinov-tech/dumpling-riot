@@ -10057,6 +10057,69 @@ function paintBossHauntGlyph(g,kind,x,y,r,phase,seed){
   S(0,3,0,-r);S(0,-r*.5,-r*.8,-r*.85);S(0,-r*.4,r*.8,-r*.7);S(-r*.4,-r*.65,-r*.8,-r*.25);
  }
 }
+// V75.56 — Living Labyrinth: progressively corrupted, non-collidable wall faces.
+const livingMazeProfiles={"kitchen":{"kind":"furnace","dark":"#2d1b1f","mid":"#75483c","light":"#e4a46f"},"basement":{"kind":"cable","dark":"#182b34","mid":"#405d68","light":"#99d1da"},"foodcourt":{"kind":"sign","dark":"#2b1b33","mid":"#674b70","light":"#d9a6cf"},"slaughter":{"kind":"metal","dark":"#2d2229","mid":"#785553","light":"#e9a18d"},"cemetery":{"kind":"crypt","dark":"#232b2c","mid":"#626e63","light":"#d3cab1"},"forest":{"kind":"root","dark":"#1b2920","mid":"#526441","light":"#b2cb86"}};
+function livingMazeStage(w){return w>=50?4:w>=30?3:w>=15?2:w>=5?1:0}
+function livingMazeFace(cx,cy,cell){if(cell(cx,cy))return null;const dirs=[[0,-1],[1,0],[0,1],[-1,0]];for(let i=0;i<4;i++)if(cell(cx+dirs[i][0],cy+dirs[i][1]))return i;return null}
+function livingMazeMotif(hash,stage){if(stage<=0||hash<.86-stage*.09)return null;return hash>.96&&stage>=2?'seal':hash>.83&&stage>=3?'eye':'growth'}
+function livingMazeGaze(x,y,hero){return {x:Math.round(Math.max(-2,Math.min(2,(hero.x-x)/32))),y:Math.round(Math.max(-1,Math.min(1,(hero.y-y)/48)))}}
+function livingMazePose(stage,time,seed,less){const f=less?.5:.5+.5*Math.sin(time*.8+seed*13);return {alpha:.42+stage*.10,reach:4+stage*2,pulse:f,blink:less?1:Math.max(.18,Math.min(1,Math.abs(Math.sin(time*.37+seed*9))*4))}}
+function paintLivingMazeMotif(g,spec,kind,stage,time,seed,less,gaze){
+ const a=livingMazePose(stage,time,seed,less);
+ const R=(c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),Math.max(1,Math.round(w)),Math.max(1,Math.round(h)))};
+ const L=(c,p,w=1)=>{g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.stroke()};
+ g.globalAlpha=a.alpha;
+ if(kind==='seal'){
+  R('#110e18',-12,-13,24,26);R(spec.mid,-10,-11,20,22);R(spec.dark,-8,-9,16,18);
+  for(let i=-6;i<8;i+=6)R(spec.mid,i,-8,2,16);
+  L(spec.light,[-9,6,9,-5],2);L(spec.mid,[-9,-5,9,6],2);
+  R('#120e19',-3,-3,6,6);R(spec.light,-1,-1,2,2);
+  return;
+ }
+ if(kind==='eye'){
+  R('#100c16',-11,-6,22,12);R(spec.mid,-9,-4,18,8);
+  const h=Math.max(1,Math.round(a.blink*6));R(spec.light,-6,-h/2,12,h);
+  R('#14101a',gaze.x-2,gaze.y-h/2,4,h);R('#f0e2ce',gaze.x,gaze.y-1,1,1);
+  L(spec.mid,[-12,0,-8,-8,-2,-10,8,-7,12,0],1);
+  return;
+ }
+ const r=a.reach,b=Math.round(a.pulse*2);
+ switch(spec.kind){
+ case 'furnace':
+  R(spec.dark,-12,4,24,9);for(let k=-8;k<=8;k+=8){R(spec.mid,k-2,-r,5,r+9);R(spec.light,k,-r+b,1,r+3)}L(spec.light,[-12,4,-5,1,3,5,11,0],1);break;
+ case 'cable':
+  L(spec.dark,[-14,-7,-7,-3,-8,7,5,10,13,4],4);L(spec.mid,[-14,-7,-7,-3,-8,7,5,10,13,4],2);L(spec.light,[-8,7,-2,5,2,-r,10,-r+2],1);R(spec.light,-2,5,3,2);break;
+ case 'sign':
+  R(spec.dark,-12,-9,24,18);R(spec.mid,-10,-7,20,14);R(spec.dark,-8,-5,16,10);for(let k=0;k<stage+1;k++)R(spec.light,-7+k*3,-3+(k%2)*3,2,5);L(spec.mid,[-10,7,2,11,10,11]);break;
+ case 'metal':
+  R(spec.dark,-12,-r,24,r+10);for(let k=-10;k<12;k+=5){R(spec.mid,k,-r+2,3,r+6);R(spec.light,k,-r+2,1,3)}L(spec.light,[-13,7,-4,2,3,8,13,3]);break;
+ case 'crypt':
+  R(spec.dark,-11,-r-1,22,r+12);L(spec.mid,[-9,10,-9,-r,0,-r-3,9,-r,9,10],2);L(spec.light,[0,-r,0,8,-6,2,6,2]);R(spec.mid,-6,10,12,2);break;
+ case 'root':
+  L(spec.dark,[-12,13,-5,4,0,-r,5,-3,13,10],5);L(spec.mid,[-12,13,-5,4,0,-r,5,-3,13,10],2);L(spec.light,[-5,4,-10,-4,-12,-r],1);L(spec.light,[5,-3,10,-r+b],1);R(spec.light,-1,-r,2,2);break;
+ }
+}
+function paintLivingLabyrinth(g,id,view,hero,round,time,less){
+ const stage=livingMazeStage(round),spec=livingMazeProfiles[id];
+ if(!stage||!spec||!horrorFx||dimension||state!=='game'||waveState!=='fighting'||!mazeActive())return;
+ const candidates=[];
+ for(let cy=Math.max(0,Math.floor(view.y/32));cy<Math.min(mazeRows,Math.ceil((view.y+view.h)/32));cy++)for(let cx=Math.max(0,Math.floor(view.x/32));cx<Math.min(mazeCols,Math.ceil((view.x+view.w)/32));cx++){
+  const face=livingMazeFace(cx,cy,mazeCell);if(face===null)continue;
+  const hash=terrainHash(cx,cy,915),kind=livingMazeMotif(hash,stage);if(!kind)continue;
+  const x=cx*32+16,y=cy*32+16;
+  // Always attach to the solid side of a genuine boundary, including after opening shortcuts.
+  candidates.push({x,y,face,hash,kind});
+ }
+ candidates.sort((a,b)=>b.hash-a.hash);
+ // Strict render budget; stable world-space positions, no extra lights or particle objects.
+ for(const p of candidates.slice(0,18)){
+  g.save();g.beginPath();g.rect(p.x-16,p.y-16,32,32);g.clip();g.translate(p.x,p.y);
+  // Eyes and boarded recesses stay upright; cables, roots and plates follow the edge.
+  if(p.kind==='growth')g.rotate(p.face*Math.PI/2);
+  paintLivingMazeMotif(g,spec,p.kind,stage,time,p.hash,less,livingMazeGaze(p.x,p.y,hero));g.restore();
+ }
+}
+
 function paintBossDominion(g,id,view,time,e,less){
  if(!horrorFx||dimension||state!=='game'||waveState!=='fighting')return;
  const n=bossHauntStrength(e),spec=bossHauntProfiles[id];if(!n||!spec||!mazeActive())return;
@@ -10541,7 +10604,7 @@ function draw(){
  ctx.translate(Math.round(W/2-camera.x),Math.round(H/2-camera.y));
  // Cached world scenery; actors and attack warnings are still rendered above it.
  const view={x:camera.x-W/2,y:camera.y-H/2,w:W,h:H};if(dimension){paintDimensionFloor(ctx,dimension,view);if(heartPortal(dimension))paintHeartFX(ctx,dimension,view,horrorTime,reduceMotion,horrorFx);else if(mirrorPortal(dimension))paintMirrorFX(ctx,dimension,view,horrorTime,reduceMotion,horrorFx);else if(circuitPortal(dimension))paintCircuitFX(ctx,dimension,view,horrorTime,reduceMotion,horrorFx);else if(ashPortal(dimension))paintAshFX(ctx,dimension,view,horrorTime,reduceMotion,horrorFx);else if(horrorFx)paintNightmareDimension(ctx,dimension,view,horrorTime,reduceMotion)}else if(m.id==='forest'){ctx.drawImage(getTerrain(m.id),0,0);paintForestMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='cemetery'){ctx.drawImage(getTerrain(m.id),0,0);paintCemeteryMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='slaughter'){ctx.drawImage(getTerrain(m.id),0,0);paintFactoryMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='foodcourt'){ctx.drawImage(getTerrain(m.id),0,0);paintFoodcourtMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='kitchen'){ctx.drawImage(getTerrain(m.id),0,0);paintKitchenMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='basement'){ctx.drawImage(getTerrain(m.id),0,0);paintBasementMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else{ctx.drawImage(getTerrain(m.id),0,0);paintArenaLighting(ctx,m,view);paintArchitectureLights(ctx,m.id,view,horrorTime,true);paintArenaAtmosphere(ctx,m.id,view,horrorTime);paintArenaSignature(ctx,m.id,view,horrorTime);paintDynamicHorror(ctx,m.id,view);if(horrorFx)paintArenaDreadTension(ctx,m.id,view,horrorTime,boss,reduceMotion);if(horrorFx){paintDistrictAtmosphere(ctx,m.id,view,horrorTime,wave,reduceMotion);paintArchitectureDread(ctx,m.id,view,horrorTime,wave,boss,reduceMotion)}paintBreakables(ctx,view)}
- if(!dimension){paintShortcuts(ctx,m.id,view);paintBossDominion(ctx,m.id,view,horrorTime,boss,reduceMotion);}
+ if(!dimension){paintLivingLabyrinth(ctx,m.id,view,player,wave,horrorTime,reduceMotion);paintShortcuts(ctx,m.id,view);paintBossDominion(ctx,m.id,view,horrorTime,boss,reduceMotion);}
  // Local light falloff is behind actors and warning rings, never over threat indicators.
  paintFloorVignette(ctx,m.id,view,soloRun&&state!=='death'?player:null,horrorFx);
  if(!dimension)paintCorridorOmen(ctx,m.id,view,player);
