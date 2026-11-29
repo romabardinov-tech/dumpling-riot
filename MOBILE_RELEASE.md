@@ -1,6 +1,6 @@
 # Dumpling Riot — mobile release candidate preparation
 
-Status: **source preparation**, not an approved, signed or device-tested store release. V48 adds a solo roguelite progression loop; the web release and native candidate share the same source. Proposed first store release: 1.0.0; development source 0.76.4. Proposed bundle identifier com.dumplingriot.game must be confirmed before registration (changing it after publication creates a different app).
+Status: **source preparation**, not an approved, signed or device-tested store release. V48 adds a solo roguelite progression loop; the web release and native candidate share the same source. Proposed first store release: 1.0.0; development source 0.76.5. Proposed bundle identifier com.dumplingriot.game must be confirmed before registration (changing it after publication creates a different app).
 
 ## Build on Windows / Linux (Android)
 1. Install Node.js 22+, Android Studio, JDK 21 and Android SDK 36; verify the current Play target requirement.
@@ -328,3 +328,7 @@ Remove duplicate blocked-ray checks in maze pursuit and pursuer movement, avoid 
 
 ## V76.4 — Loot memory and stress
 At solo wave boundaries when 600 or more drops exist, combine stationary XP in the same 32px cell at the first valid pickup's position, summing the exact previously credited integer XP per drop. Do not merge artifacts, magnet tokens, magnet-targeted XP or other supplies. This changes pickup granularity/location within the cell, not total credited XP. No automatic XP award. Compact before checkpoint validation. WeakMap avoids repeated geometry checks for stationary drops; positions and maze mask identity invalidate the entry. Existing FX budgets and co-op loot granularity preserved. Synthetic 100-wave loot workload verified; phone memory/FPS and real full runs unmeasured. V76.3 CI passed.
+
+
+## V76.5 — Save and recovery
+Backward-compatible optional shortcut snapshot in v1 checkpoints; validates visited map, unique site, and HP. Restores open collision geometry and partial barricade damage. Fix player/drop positions before writing boundary save. Return remaining live dimension loot to entrance, retain existing main-map loot; no auto-credit or duplicated rewards. Campaign map-transition loot policy unchanged. Manual boundary saving remains required, no mid-wave crash recovery. V76.4 CI passed. Browser storage failure and physical-device QA remain open.
