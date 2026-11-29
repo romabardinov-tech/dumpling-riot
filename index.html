@@ -3168,7 +3168,7 @@ const player2={weaponLevels:[1,1,1,1],x:260,y:145,vx:0,vy:0,aim:0,hp:100,maxhp:1
 const coopPlayers=()=>coop?[player,player2]:[player];
 const alivePlayers=()=>coopPlayers().filter(p=>!p.dead&&p.hp>0);
 function otherCharId(){const order=chars.filter(c=>!c.unlock).map(c=>c.id);const i=order.indexOf(selectedChar);return order[(i+1)%order.length]}
-function targetPlayer(e){const aps=alivePlayers();if(!aps.length)return null;let best=aps[0],bd=Math.hypot(best.x-e.x,best.y-e.y);for(let i=1;i<aps.length;i++){const p=aps[i],d=Math.hypot(p.x-e.x,p.y-e.y);if(d<bd){best=p;bd=d}}return best}
+function targetPlayer(e){const a=!player.dead&&player.hp>0,b=coop&&!player2.dead&&player2.hp>0;if(!a)return b?player2:null;if(!b)return player;return Math.hypot(player2.x-e.x,player2.y-e.y)<Math.hypot(player.x-e.x,player.y-e.y)?player2:player}
 function nearestEnemy(p){let best=null,bd=Infinity;for(const e of enemies){if(e.dead)continue;const dx=e.x-p.x,dy=e.y-p.y,d=dx*dx+dy*dy;if(d<bd){best=e;bd=d}}return best}
 let wave=1,waveTime=0,waveState='fighting',between=0,score=0,combo=1,boss=null,spawned=0,targetCount=0;
 let enemies=[],projectiles=[],particles=[],rings=[],texts=[],drops=[],blood=[],hazards=[];
@@ -4089,13 +4089,14 @@ function useMaze(id){
 function mazeCell(x,y){return x>=0&&x<mazeCols&&y>=0&&y<mazeRows&&mazeFloor[y*mazeCols+x]===1}
 function mazePoint(x,y,r=0){
  if(!Number.isFinite(x)||!Number.isFinite(y))return false;
+ if(r===0)return mazeCell(Math.floor(x/32),Math.floor(y/32));
  for(let cy=Math.floor((y-r)/32);cy<=Math.floor((y+r)/32);cy++)for(let cx=Math.floor((x-r)/32);cx<=Math.floor((x+r)/32);cx++)if(!mazeCell(cx,cy)){const px=Math.max(cx*32,Math.min((cx+1)*32,x)),py=Math.max(cy*32,Math.min((cy+1)*32,y));if((px-x)**2+(py-y)**2<=r*r)return false}
  return true;
 }
 function mazeCenter(i){return {x:(i%mazeCols+.5)*32,y:(Math.floor(i/mazeCols)+.5)*32}}
 
 function mazeIndex(x,y){return Math.floor(y/32)*mazeCols+Math.floor(x/32)}
-function mazeClosest(x,y){let best=-1,dist=Infinity;for(const i of mazeNodes){const p=mazeCenter(i),d=(p.x-x)**2+(p.y-y)**2;if(d<dist){best=i;dist=d}}return best}
+function mazeClosest(x,y){let best=-1,dist=Infinity;for(const i of mazeNodes){const dx=(i%mazeCols+.5)*32-x,dy=(Math.floor(i/mazeCols)+.5)*32-y,d=dx*dx+dy*dy;if(d<dist){best=i;dist=d}}return best}
 function mazeNodeAt(x,y){const i=mazeIndex(x,y);return mazeNav[i]?i:mazeClosest(x,y)}
 function mazeNear(x,y,r=10){return mazePoint(x,y,r)?{x,y}:mazeCenter(mazeClosest(x,y))}
 function mazeActive(){const id=portalMazeId(dimension);if(id){useMaze(id);return true}if(!dimension&&mazeLayouts[selectedMap]){useMaze(selectedMap);return true}return false}
@@ -4112,11 +4113,11 @@ function mazeNeighbors(i){const x=i%mazeCols;return [x>0?i-1:-1,x<mazeCols-1?i+1
 function mazeFlow(goal){
  if(mazeFields.has(goal))return mazeFields.get(goal);
  const d=new Int16Array(mazeFloor.length);d.fill(-1);const q=new Int16Array(mazeFloor.length);let a=0,b=0;q[b++]=goal;d[goal]=0;
- while(a<b){const i=q[a++];for(const j of mazeNeighbors(i))if(j>=0&&j<mazeNav.length&&mazeNav[j]&&d[j]<0){d[j]=d[i]+1;q[b++]=j}}
+ while(a<b){const i=q[a++],x=i%mazeCols,next=d[i]+1;for(let k=0;k<4;k++){const j=k===0?(x>0?i-1:-1):k===1?(x<mazeCols-1?i+1:-1):k===2?i-mazeCols:i+mazeCols;if(j>=0&&j<mazeNav.length&&mazeNav[j]&&d[j]<0){d[j]=next;q[b++]=j}}}
  if(mazeFields.size>=8)mazeFields.delete(mazeFields.keys().next().value);mazeFields.set(goal,d);return d;
 }
-function mazeWaypoint(x,y,tx,ty,r){
- if(mazeLine(x,y,tx,ty,r))return {x:tx,y:ty};
+function mazeWaypoint(x,y,tx,ty,r,knownBlocked=false){
+ if(!knownBlocked&&mazeLine(x,y,tx,ty,r))return {x:tx,y:ty};
  const from=mazeNodeAt(x,y),goal=mazeNodeAt(tx,ty),field=mazeFlow(goal),c=mazeCenter(from);
  if(!mazeNav[mazeIndex(x,y)]&&Math.hypot(c.x-x,c.y-y)>3)return c;
  let best=from,v=field[from];for(const j of mazeNeighbors(from))if(j>=0&&j<field.length&&field[j]>=0&&field[j]<v){best=j;v=field[j]}
@@ -4126,7 +4127,7 @@ function mazePursue(e,ox,oy,target,dt,r){
  if(!mazeActive())return;
  if(!mazePoint(ox,oy,r)){const p=mazeNear(ox,oy,r);e.x=p.x;e.y=p.y;return}
  if(!e.charge&&!e.volley&&!mazeLine(ox,oy,target.x,target.y,r)){
-  const q=mazeWaypoint(ox,oy,target.x,target.y,r),d=Math.hypot(q.x-ox,q.y-oy),step=Math.min(d,Math.max(15,e.speed||40)*dt);
+  const q=mazeWaypoint(ox,oy,target.x,target.y,r,true),d=Math.hypot(q.x-ox,q.y-oy),step=Math.min(d,Math.max(15,e.speed||40)*dt);
   e.x=ox+(d>0?(q.x-ox)*step/d:0);e.y=oy+(d>0?(q.y-oy)*step/d:0);
  }
  mazeLimitActor(e,ox,oy,r);
@@ -7996,7 +7997,7 @@ function moveNightmarePursuer(e,p,dt,frost){
   if(horrorFx&&horrorTime-warningAt>.45)spatialTone(e.x,e.y,spec.hz*1.8,.22,.05,'triangle');
  }
  if(phase!=='hunt'){e.animCue=phase==='warn'||phase==='windup'?1:2;return}
- const dest=mazeLine(ox,oy,p.x,p.y,r)?p:mazeWaypoint(ox,oy,p.x,p.y,r);
+ const dest=mazeLine(ox,oy,p.x,p.y,r)?p:mazeWaypoint(ox,oy,p.x,p.y,r,true);
  if(d>37){const step=ambushTravel(ox,oy,dest.x,dest.y,e.speed,dt,frost);e.x=step.x;e.y=step.y;mazeLimitActor(e,ox,oy,r)}
  e.animCue=0;
 }
@@ -8203,8 +8204,9 @@ function updateRings(dt){
    if(!r.hit)r.hit=new Set();
    for(const e of enemies){
     if(e.dead||r.hit.has(e))continue;
-    const d=Math.hypot(r.x-e.x,r.y-e.y);
-    if(d<r.r+e.r&&mazeCanHit(r.x,r.y,e.x,e.y)){
+    const dx=r.x-e.x,dy=r.y-e.y,reach=r.r+e.r;if(Math.abs(dx)>=reach||Math.abs(dy)>=reach)continue;
+     const d=Math.hypot(dx,dy);
+     if(d<reach&&mazeCanHit(r.x,r.y,e.x,e.y)){
      const edge=Math.max(1,r.max);
      const fall=r.falloff===false?1:clamp(1-(d/edge)*.55,.45,1);
      if(r.artHero){const event=ringQuestEvent(r);if(event)recordHeroQuest(event,1,e)}

@@ -1,6 +1,6 @@
 # Dumpling Riot — mobile release candidate preparation
 
-Status: **source preparation**, not an approved, signed or device-tested store release. V48 adds a solo roguelite progression loop; the web release and native candidate share the same source. Proposed first store release: 1.0.0; development source 0.76.2. Proposed bundle identifier com.dumplingriot.game must be confirmed before registration (changing it after publication creates a different app).
+Status: **source preparation**, not an approved, signed or device-tested store release. V48 adds a solo roguelite progression loop; the web release and native candidate share the same source. Proposed first store release: 1.0.0; development source 0.76.3. Proposed bundle identifier com.dumplingriot.game must be confirmed before registration (changing it after publication creates a different app).
 
 ## Build on Windows / Linux (Android)
 1. Install Node.js 22+, Android Studio, JDK 21 and Android SDK 36; verify the current Play target requirement.
@@ -320,3 +320,7 @@ Current package 0.76.0 and PWA cache v76-0. No combat tuning or new content in t
 
 ## V76.1–V76.2 — Maze integration fixes
 V76.1 CI baseline 53/57 suites (up from 48/57); wall-aware pickup eligibility and injured co-op healing. V76.2 restores dynamic horror draw path for all six maze maps, validates walkable scene anchors, prevents Shiv dash and forest hazard damage through walls, and updates obsolete combat, boss, campaign and render fixtures. All four remaining suites passed in isolated JS checks before commit. Full CI and mobile bundling must be confirmed independently; no native/device certification.
+
+
+## V76.3 — Performance audit
+Remove duplicate blocked-ray checks in maze pursuit and pursuer movement, avoid temporary center objects and per-node BFS neighbor arrays, fast-path zero-radius point checks, avoid per-target player arrays and distant ring distance calculations. Ten-map deterministic parity test covers original navigation results, 100-wave synthetic workloads and co-op target ties. No enemy count or rendering reductions. Prior V76.2 CI: 57/57, offline bundle build and asset verification passed. No measured phone FPS, memory or heat yet.
