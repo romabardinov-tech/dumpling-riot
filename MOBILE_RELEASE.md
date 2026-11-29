@@ -1,6 +1,6 @@
 # Dumpling Riot — mobile release candidate preparation
 
-Status: **source preparation**, not an approved, signed or device-tested store release. V48 adds a solo roguelite progression loop; the web release and native candidate share the same source. Proposed first store release: 1.0.0; development source 0.76.7. Proposed bundle identifier com.dumplingriot.game must be confirmed before registration (changing it after publication creates a different app).
+Status: **source preparation**, not an approved, signed or device-tested store release. V48 adds a solo roguelite progression loop; the web release and native candidate share the same source. Proposed first store release: 1.0.0; development source 0.77.0. Proposed bundle identifier com.dumplingriot.game must be confirmed before registration (changing it after publication creates a different app).
 
 ## Build on Windows / Linux (Android)
 1. Install Node.js 22+, Android Studio, JDK 21 and Android SDK 36; verify the current Play target requirement.
@@ -340,3 +340,7 @@ Safe-area cinematic layout and 44px minimum controls, lifecycle clock reset incl
 
 ## V76.7 — Browser integration gate
 V76.6 source/bundle CI passed. New independent Chromium/WebKit Playwright jobs exercise the real HTML via local HTTP in desktop and mobile-emulated contexts, including menu localization, campaign entry, cinematic controls, portrait-to-landscape resize, touch/keyboard weapon selection, pause/resume and return to menu. Captures screenshots as CI artifacts. Browser emulation is not actual phone QA; no signed native build or full 100-wave run certified. Browser dependency installed in runner temp, not shipped with the game.
+
+
+## V77.0 — Combat balance foundation
+V76.7 source/mobile bundle and Chromium/WebKit smoke jobs passed. V77.0 adds bounded late-solo boss HP scaling for exceptional builds above effective power 3, unchanged through wave 10 and capped at +65% of previous HP by wave 25. Co-op and ordinary builds unchanged. Clip offset attack rings to visible walkable positions, sweep Nyx slash and bomb knockback against walls, prevent direct bomb damage through walls and assign owner. Deterministic combat and geometry regression added; actual hero/weapon DPS, kill times and 100-wave playthrough not yet measured.
