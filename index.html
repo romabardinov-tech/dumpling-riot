@@ -4144,7 +4144,7 @@ function updateCorridorAmbushes(dt,targets){
  const p=targets[0],cap=wave>=30?3:2;if(ambushPlans.size>=cap)return;
  const near=enemies.filter(e=>!e.dead&&e.type!=='boss'&&Math.hypot(e.x-p.x,e.y-p.y)<250);
  if(near.length<3||!near.some(e=>!ambushPlans.has(e)&&Math.hypot(e.x-p.x,e.y-p.y)<160&&mazeLine(e.x,e.y,p.x,p.y,0)))return;
- const candidates=near.filter(e=>corridorHunterTypes.has(e.type)&&!e.elite&&!e.mutation&&!e.champion&&!e.dimensionMob&&!e.lunge&&!ambushSpent.has(e)&&Math.hypot(e.x-p.x,e.y-p.y)>100&&!mazeLine(e.x,e.y,p.x,p.y,0));
+ const candidates=near.filter(e=>corridorHunterTypes.has(e.type)&&!e.elite&&!e.mutation&&!e.champion&&!e.rareStrain&&!e.dimensionMob&&!e.lunge&&!ambushSpent.has(e)&&Math.hypot(e.x-p.x,e.y-p.y)>100&&!mazeLine(e.x,e.y,p.x,p.y,0));
  candidates.sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y));
  for(const e of candidates.slice(0,2)){
   const q=planCorridorAmbush(e,p,[...ambushPlans.values()]);if(!q)continue;
@@ -6110,7 +6110,7 @@ function paintExpandedTerrain(g,id,left,top,width,height){
 }
 
 function beginWave(){
- resetAmbushPlans();resetDreadHazards();resetSquadAttackPacing(squadAttackPacing);
+ strainCount=0;resetAmbushPlans();resetDreadHazards();resetSquadAttackPacing(squadAttackPacing);
  if(suspendAtBoundary())return;
  if(mazeActive()){mazeFix(player,10);if(coop)mazeFix(player2,10);for(const d of drops)mazeFix(d,4)}
  questTargets=new WeakSet();
@@ -6169,7 +6169,60 @@ const championProfiles={
 };
 function championSlot(w,index,total){if(w<3||index<1||index>=total)return false;const interval=Math.max(8,16-Math.floor(w/2));return index===Math.min(total-1,5)||w>=7&&index>5&&(index-5)%interval===0}
 function empowerChampion(e,map,w){const q=championProfiles[map];if(!q||e.dead||e.elite||e.mutation||e.type!==q.type)return false;e.champion=map;e.hp*=q.hp*Math.min(1.25,1+(w-3)*.012);e.maxhp=e.hp;e.speed=Math.min(165,e.speed*q.speed);e.damageScale=(e.damageScale||1)*q.damage;e.r=Math.round(e.r*1.24);e.championTimer=1.6;return true}
-function spawnWaveEnemy(forced=null){const q=championProfiles[selectedMap];if(q&&championSlot(wave,spawned,targetCount)){const e=spawnEnemy(q.type);empowerChampion(e,selectedMap,wave);return e}return spawnEnemy(forced)}
+// V75.52 — Aberrant Strains: rare, mutually exclusive ordinary-enemy mutations.
+const rareStrainProfiles={"kitchen":{"kind":"echo","en":"Ember Echo","ru":"Пепельное эхо","color":"#ffad73","hp":1.55},"basement":{"kind":"shell","en":"Cable Husk","ru":"Кабельная оболочка","color":"#9de5fa","hp":1.35},"foodcourt":{"kind":"regen","en":"Neon Heart","ru":"Неоновое сердце","color":"#f0a8e9","hp":1.65},"slaughter":{"kind":"shell","en":"Iron Carapace","ru":"Железный панцирь","color":"#f2a6a0","hp":1.45},"cemetery":{"kind":"echo","en":"Funeral Echo","ru":"Погребальное эхо","color":"#d5cee9","hp":1.55},"forest":{"kind":"regen","en":"Rot Heart","ru":"Сердце гнили","color":"#c5e995","hp":1.65}};
+function rareStrainChance(w){return w<9||w%5===0||w%5===4?0:Math.min(.055,.025+(w-9)*.001)}
+function rareStrainAllowed(e,w,used,active,roll){return !!e&&!e.dead&&e.type!=='boss'&&!e.elite&&!e.mutation&&!e.champion&&!e.secretGuard&&!e.dimensionMob&&!e.rareStrain&&used<(w>=35?2:1)&&active===0&&rareStrainChance(w)>0&&roll<rareStrainChance(w)}
+function strainDamage(e,d,spec){if(!spec||!Number.isFinite(d)||d<=0)return d;if(spec.kind==='regen'&&e.strainWindup>0){e.strainWindup=0;e.strainSpent=true}if(spec.kind==='shell'&&e.strainArmor>0){e.strainArmor--;return d*.65}return d}
+function strainRegenStep(e,dt){if(e.dead||e.strainSpent||!(dt>0)||!(e.maxhp>0)||e.hp<=0)return 0;if(e.strainWindup>0){e.strainWindup=Math.max(0,e.strainWindup-dt);if(e.strainWindup>0)return 0;e.strainSpent=true;const heal=Math.max(0,Math.min(e.maxhp-e.hp,e.maxhp*28/100));e.hp+=heal;return heal}if(e.hp/e.maxhp<=.45)e.strainWindup=1.25;return 0}
+function strainEchoPattern(p){return [{x:p.x,y:p.y,r:26,damage:9,delay:1.3},{x:p.x,y:p.y,r:39,damage:10,delay:2.25}]}
+let strainCount=0;
+function maybeRareStrain(e){
+ if(!soloRun||coop||onlineMode||dimension||boss||!rareStrainProfiles[selectedMap]||!rareStrainChance(wave))return e;
+ if(!rareStrainAllowed(e,wave,strainCount,enemies.some(q=>!q.dead&&q.rareStrain)?1:0,Math.random()))return e;
+ const q=rareStrainProfiles[selectedMap];strainCount++;e.rareStrain=selectedMap;e.hp*=q.hp;e.maxhp=e.hp;e.strainArmor=q.kind==='shell'?2:0;e.strainWindup=0;e.strainSpent=false;e.strainTimer=2.4;return e;
+}
+function tickRareStrain(e,p,dt){
+ const q=rareStrainProfiles[e.rareStrain];if(!q||e.dead)return;
+ if(q.kind==='regen'){
+  const before=e.strainWindup,heal=strainRegenStep(e,dt);
+  if(!before&&e.strainWindup>0){ring(e.x,e.y,4,q.color,.45,25);if(horrorFx)spatialTone(e.x,e.y,95,.28,.045,'sine')}
+  if(heal>0){floatText(e.x,e.y-18,'+'+Math.round(heal),q.color);ring(e.x,e.y,4,q.color,.45,35)}
+ }else if(q.kind==='echo'){
+  e.strainTimer=Math.max(0,e.strainTimer-dt);
+  if(e.strainTimer>0||Math.hypot(e.x-p.x,e.y-p.y)>145||!mazeCanHit(e.x,e.y,p.x,p.y))return;
+  if(hazards.some(h=>h.damage>0&&h.remaining>0)){e.strainTimer=.65;return}
+  e.strainTimer=6.2;
+  for(const h of strainEchoPattern(p))scheduleHazard(h.x,h.y,h.r,h.damage/Math.max(1,e.damageScale||1),h.delay,e,'strain:'+e.rareStrain);
+ }
+}
+function strainHazardFor(kind){return typeof kind==='string'&&kind.startsWith('strain:')?rareStrainProfiles[kind.slice(7)]:null}
+function paintRareStrain(g,e){
+ const q=rareStrainProfiles[e.rareStrain];if(!q)return;
+ const R=(c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
+ g.save();g.strokeStyle=q.color;g.lineWidth=1;
+ if(q.kind==='shell'){
+  for(const s of [-1,1]){const intact=e.strainArmor>0&&(s===-1||e.strainArmor===2);const x=s<0?-17:10;
+   R('#17101b',x-1,-24,9,27);R(intact?q.color:'#514450',x,-23,7,19);R('#342a38',x+2,-20,3,14);R(q.color,x+1,-25,4,2);
+   if(!intact){R('#17101b',x,-14,7,3);R('#17101b',x+2,-20,2,8)}
+  }
+ }else if(q.kind==='echo'){
+  for(const s of [-1,1]){const x=s<0?-17:13;R('#180f1b',x,-20,6,15);R(q.color,x+1,-19,4,3);R(q.color,x+2,-14,2,8);g.beginPath();g.moveTo(x,-25);g.lineTo(x+s*5,-30);g.lineTo(x+s*6,-13);g.stroke()}
+ }else{
+  R('#17101b',-7,-23,14,19);R(e.strainSpent?'#514450':q.color,-4,-20,8,12);R('#201021',-1,-18,2,8);
+  if(e.strainWindup>0){g.beginPath();g.arc(0,-14,18,0,Math.PI*2);g.stroke()}
+ }
+ g.restore();
+}
+function paintRareStrainLabel(g,e){
+ const q=rareStrainProfiles[e.rareStrain];if(!q)return;g.save();
+ g.fillStyle='#170e1a';g.fillRect(-18,-63,36,4);g.fillStyle=q.color;g.fillRect(-17,-62,34*Math.max(0,Math.min(1,e.hp/e.maxhp)),2);
+ drawPixelText(L(q.en,q.ru),0,-69,7,q.color,'center');
+ if(q.kind==='regen'&&e.strainWindup>0){g.fillStyle='#180f1b';g.fillRect(-12,-56,24,3);g.fillStyle='#ffe8ab';g.fillRect(-12,-56,24*(1-e.strainWindup/1.25),2);drawPixelText('!',0,-50,8,'#ffe8ab','center')}
+ g.restore();
+}
+
+function spawnWaveEnemy(forced=null){const q=championProfiles[selectedMap];if(q&&championSlot(wave,spawned,targetCount)){const e=spawnEnemy(q.type);empowerChampion(e,selectedMap,wave);return e}return maybeRareStrain(spawnEnemy(forced))}
 function championPattern(map,e,tp){const a=Math.atan2(tp.y-e.y,tp.x-e.x),x=tp.x,y=tp.y,mark=(x,y,r,damage,delay)=>({x,y,r,damage,delay});switch(map){
  case 'kitchen':return [mark(e.x,e.y,54,15,1.05),mark(x,y,26,12,1.40)];
  case 'basement':return [-1,0,1].map(i=>mark(x+Math.cos(a+Math.PI/2)*i*43,y+Math.sin(a+Math.PI/2)*i*43,21,12,1.1+Math.abs(i)*.17));
@@ -7136,7 +7189,7 @@ function hitWithElement(e,d,owner,element){
 function damageEnemy(e,d,owner){
  if(!e||e.dead)return;
  if(owner)e.lastOwner=owner;
- if(e.mutation)d=mutantDamage(e,d);
+ if(e.mutation)d=mutantDamage(e,d);if(e.rareStrain)d=strainDamage(e,d,rareStrainProfiles[e.rareStrain]);
  e.hp-=d;addImpact(e,d,owner);e.hit=.08;e.hitT=Math.max(e.hitT||0,.22);e.hitLean=(Math.random()<.5?-1:1)*(.14+Math.random()*.18);initAudio();sfx('hit');floatText(e.x,e.y-10,''+Math.max(1,Math.round(d)));
  const hitParticleStart=particles.length,material=enemyImpactMaterial(e),oldBloodLength=blood.length,oldestBlood=blood[0];
  spawnParticles(e.x,e.y,4,e.type==='boss'?'#ff5c5e':'#f0b870',.7);
@@ -7152,7 +7205,7 @@ function finishEnemyDeath(e){
  const specialtyReward=heroSpecialtyKill(player,e,!!soloRun&&!soloRun.closed&&!coop&&!onlineMode&&state==='game');if(specialtyReward?.kind==='bomb')floatText(player.x,player.y-30,L('+1 bomb','+1 бомба'),chars.find(q=>q.id==='revenant').color);
  if(!onlineMode&&state==='game'){if(e.type==='boss')discoverJournal('boss:'+e.bossId);else{discoverJournal('enemy:'+e.type);if(e.elite)discoverJournal('elite:'+e.elite);if(e.mutation)discoverJournal('mutant:'+e.mutation)}}
  if(state==='game'&&e.secretGuard&&secretEncounter?.stage==='ambush'&&secretEncounter.w===wave){secretEncounter.remaining=Math.max(0,secretEncounter.remaining-1);if(secretEncounter.remaining===0)completeSecret();}
- if(soloRun&&!soloRun.closed){soloRun.kills++;if(e.type==='boss')addCoins(soloRun,12+(modifierFor(soloRun.modifier).bossCoins??0));else if(e.elite)addCoins(soloRun,6);else if(e.mutation){addCoins(soloRun,MUTANT_COINS);const blast=mutantDeathHazard(e);if(blast&&state==='game')scheduleHazard(blast.x,blast.y,blast.radius,blast.damage,blast.delay,null,'mutantDeath');floatText(e.x,e.y-25,'+'+MUTANT_COINS+' ◈',mutantProfiles[e.mutation].color)}if(!player.dead&&player.artifacts?.includes('soul'))player.hp=Math.min(player.maxhp,player.hp+2+(hasCombo(player,'reaper')?1:0));if(e.elite){const owned=player.artifacts.concat(drops.filter(d=>d.type==='artifact').map(d=>d.artifact));const a=chooseArtifact(owned,Math.random,player.artifacts);if(a)drops.push({x:e.x,y:e.y,type:'artifact',artifact:a.id,life:1,pulse:0});else drops.push({x:e.x,y:e.y,type:'heal',value:35,life:24,pulse:0});toast(L('ELITE DEFEATED','ЭЛИТА ПОВЕРЖЕНА'));toastTimer=2.5;}}
+ if(soloRun&&!soloRun.closed){soloRun.kills++;if(e.type==='boss')addCoins(soloRun,12+(modifierFor(soloRun.modifier).bossCoins??0));else if(e.elite)addCoins(soloRun,6);else if(e.rareStrain){addCoins(soloRun,8);floatText(e.x,e.y-25,'+8 ◈',rareStrainProfiles[e.rareStrain].color)}else if(e.mutation){addCoins(soloRun,MUTANT_COINS);const blast=mutantDeathHazard(e);if(blast&&state==='game')scheduleHazard(blast.x,blast.y,blast.radius,blast.damage,blast.delay,null,'mutantDeath');floatText(e.x,e.y-25,'+'+MUTANT_COINS+' ◈',mutantProfiles[e.mutation].color)}if(!player.dead&&player.artifacts?.includes('soul'))player.hp=Math.min(player.maxhp,player.hp+2+(hasCombo(player,'reaper')?1:0));if(e.elite){const owned=player.artifacts.concat(drops.filter(d=>d.type==='artifact').map(d=>d.artifact));const a=chooseArtifact(owned,Math.random,player.artifacts);if(a)drops.push({x:e.x,y:e.y,type:'artifact',artifact:a.id,life:1,pulse:0});else drops.push({x:e.x,y:e.y,type:'heal',value:35,life:24,pulse:0});toast(L('ELITE DEFEATED','ЭЛИТА ПОВЕРЖЕНА'));toastTimer=2.5;}}
  enemyDeathVoice(e.type,e.type==='boss'?e.bossId:null);
  score+=e.type==='boss'?3200:e.elite?800:[100,170,220][enemyTier(e.type)];
  combo=Math.min(9,combo+.25);dropEnemyXP(e);
@@ -7287,7 +7340,7 @@ function updateHazards(dt){
    if(h.source?.dead){h.remaining=-1;continue}
    h.remaining-=dt;
    if(h.remaining>0)continue;
-   const dread=dreadHazardFor(h.kind),feature=arenaFeatures[h.kind]||dread,col=feature?.color||'#ff4055';
+   const dread=dreadHazardFor(h.kind),feature=arenaFeatures[h.kind]||dread||strainHazardFor(h.kind),col=feature?.color||'#ff4055';
    if(h.kind==='foodcourt'){drops.push({x:h.x,y:h.y,type:'heal',value:18,life:12,pulse:0})}
    else{
      for(const p of alivePlayers())if(Math.hypot(p.x-h.x,p.y-h.y)<=h.radius&&mazeCanHit(h.x,h.y,p.x,p.y))hurtPlayer(p,h.damage,h.x,h.y);
@@ -7715,7 +7768,7 @@ function updateEnemies(dt){
   }else{
    const wobble=Math.sin(e.phase)*.14;e.x+=nx*e.speed*dt+Math.cos(e.phase)*wobble;e.y+=ny*e.speed*dt+Math.sin(e.phase)*wobble;e.attack-=dt;if(e.attack<=0){e.attack=rnd(.7,1.5);if(e.type==='knife'){const a=Math.atan2(dy,dx);projectiles.push({x:e.x,y:e.y,vx:Math.cos(a)*125,vy:Math.sin(a)*125,life:1.6,r:2.5,damage:8,pierce:99,color:'#cbd2e0',enemy:true})}}if(d<18)enemyContactHit(tp,e,9);
   }
-  if(e.champion)championTick(e,tp,dt);
+  if(e.champion)championTick(e,tp,dt);if(e.rareStrain)tickRareStrain(e,tp,dt);
   for(let k=firstShot;k<projectiles.length;k++)if(projectiles[k].enemy)projectiles[k].damage*=e.damageScale||1;
   if(e.type!=='boss'){const [sx,sy]=enemyTacticVector(e,tp,prevX,prevY,dt,wave,wasLunging),[gx,gy]=squadSteering(e,tp,prevX,prevY,sx,sy,wave,squadPlans.get(e),arena);const burst=mutantSpeed(e);e.x=prevX+gx*burst;e.y=prevY+gy*burst}
   if(frost<1){e.x=prevX+(e.x-prevX)*frost;e.y=prevY+(e.y-prevY)*frost}
@@ -7785,7 +7838,7 @@ function updateRings(dt){
 }
 function enemyXPValue(type){return type==='boss'?150:[34,42,50][enemyTier(type)]}
 function dropEnemyXP(e){
- const value=(e.champion?95:e.elite?120:e.type==='boss'&&soloRun?250:enemyXPValue(e.type))*(soloRun&&e.type!=='boss'&&!e.elite?soloXPScale(wave)*modifierValue(soloRun,'xp')*(activeCampaignPath(soloRun).xp??1):1),count=e.type==='boss'?5:e.elite?3:1;
+ const value=(e.champion?95:e.elite?120:e.rareStrain?75:e.type==='boss'&&soloRun?250:enemyXPValue(e.type))*(soloRun&&e.type!=='boss'&&!e.elite?soloXPScale(wave)*modifierValue(soloRun,'xp')*(activeCampaignPath(soloRun).xp??1):1),count=e.type==='boss'?5:e.elite?3:1;
  for(let i=0;i<count;i++){
   const angle=i*Math.PI*2/count,dist=count>1?16:0;
   drops.push({x:clamp(e.x+Math.cos(angle)*dist,arena.l+5,arena.r-5),y:clamp(e.y+Math.sin(angle)*dist,arena.t+5,arena.b-5),type:'xp',value:value/count,life:1,pulse:i*.3});
@@ -9960,6 +10013,7 @@ function drawEnemy(e){
  const fury=boss?bossFuryLevel(e):0,furyT=reduceMotion||!horrorFx?0:fury*Math.sin(phase*2.6);const feeding=state==='death'?feedingPose(e):null,chew=feeding&&!reduceMotion?feeding.open:0,corruption=boss||reduceMotion||!horrorFx?0:waveHorrorLevel(e.artWave??wave),strain=corruption*Math.sin(phase*2.1+(e.artSeed||0));
  ctx.save();ctx.translate(0,motion.bob+Math.round(chew*3));ctx.rotate(motion.lean+chew*.06+strain*.045+furyT*.035);ctx.scale(motion.sx*(1+furyT*.025),motion.sy*(1+chew*.045+strain*.025-furyT*.018));
  if(boss){nightmareBossBack(ctx,e,phase,reduceMotion||!horrorFx);paintBossAscension(ctx,e,phase,reduceMotion||!horrorFx);ctx.scale(fury===2?1.18:fury===1?1.08:1,fury===2?1.20:fury===1?1.09:1);if(e.bossId>=13)paintHiddenBoss(ctx,bossProfile(e),e.stage||1,phase,!!e.charge);else if(e.bossId===12)paintFinalBoss(ctx,e.stage||1,phase,!!e.charge);else paintRosterBoss(ctx,e,phase,!!e.charge);paintBossFury(ctx,e,phase,reduceMotion||!horrorFx);nightmareBossFace(ctx,e,phase,reduceMotion||!horrorFx)}else if(e.elite){const q=eliteProfiles[e.elite];ctx.save();ctx.scale(1.35,1.35);drawEvolvingEnemy(ctx,e,phase,wave,reduceMotion||!horrorFx);if(feeding)paintFeedingJaw(ctx,e);ctx.restore();ctx.fillStyle=q.color;ctx.fillRect(-10,-43,20,2);ctx.fillRect(-8,-47,4,4);ctx.fillRect(4,-47,4,4);ctx.fillRect(-2,-50,4,7);drawPixelText(metaLabel(q),0,-57,7,q.color,'center');}else if(e.champion){ctx.save();ctx.scale(1.24,1.24);drawEvolvingEnemy(ctx,e,phase,wave,reduceMotion||!horrorFx);if(feeding)paintFeedingJaw(ctx,e);paintChampion(ctx,e);ctx.restore()}else if(e.dimensionMob)paintDimensionCreature(ctx,e,phase);else drawEvolvingEnemy(ctx,e,phase,wave,reduceMotion||!horrorFx);
+ if(e.rareStrain)paintRareStrain(ctx,e);
  if(feeding&&(boss||!e.elite&&!e.champion))paintFeedingJaw(ctx,e);
  ctx.restore();if(state==='game'&&waveState==='fighting'){paintEnemyCue(ctx,e,motion.cue);if(!boss&&!motion.cue&&(e.ambushCueUntil||0)>horrorTime){ctx.fillStyle='#160e18';ctx.fillRect(-6,-49,12,8);drawPixelText('!',0,-45,8,'#fbd2a0','center')}}
  if(boss){
@@ -9973,7 +10027,7 @@ function drawEnemy(e){
  }
  if(e.champion){const q=championProfiles[e.champion];drawPixelText(L(q.en,q.ru),0,-53,7,q.color,'center');ctx.fillStyle='#20141d';ctx.fillRect(-18,-45,36,4);ctx.fillStyle=q.color;ctx.fillRect(-17,-44,34*Math.max(0,e.hp/e.maxhp),2)}
  if(e.dimensionMob){const q=e.dimensionMob,y=q.guardian?-63:-39;drawPixelText(L(...q.name),0,y-6,7,q.color,'center');const w=q.guardian?42:28;ctx.fillStyle='#21131d';ctx.fillRect(-w/2,y,w,4);ctx.fillStyle=q.color;ctx.fillRect(-w/2+1,y+1,(w-2)*Math.max(0,e.hp/e.maxhp),2);if(q.guardian){drawPixelText('I'.repeat(q.phase||1),0,y+11,7,q.color,'center')}}
- if(e.mutation)paintMutantMark(ctx,e.mutation,e.mutantArmor,e.mutantWindup,e.mutantRush);
+ if(e.mutation)paintMutantMark(ctx,e.mutation,e.mutantArmor,e.mutantWindup,e.mutantRush);if(e.rareStrain)paintRareStrainLabel(ctx,e);
  if(!boss&&(e.hit>0||e.elite||e.mutation)&&e.maxhp>0){const w=e.elite?35:Math.max(12,Math.min(24,Math.round((e.r||9)*1.5))),y=e.elite?-40:-34;ctx.fillStyle='#1c111a';ctx.fillRect(-w/2,y,w,3);ctx.fillStyle=e.elite?eliteProfiles[e.elite].color:e.mutation?mutantProfiles[e.mutation].color:'#e56b67';ctx.fillRect(-w/2,y,w*Math.max(0,Math.min(1,e.hp/e.maxhp)),2)}
  if(soloRun){const active=[e.burnStatus?'fire':null,e.venomStatus?'poison':null,e.frozen>0?'frost':null,e.cursed>0?'curse':null,e.shockCooldown>0?'shock':null].filter(Boolean);active.forEach((k,i)=>{ctx.fillStyle=elements[k].color;ctx.fillRect(-active.length*2+i*4,10,3,3)})}
  ctx.restore();
@@ -10284,7 +10338,7 @@ function draw(){
  for(const h of hazards){
    if(!visibleWorld(h,view,h.radius+16))continue;
    const progress=clamp(h.remaining/h.duration,0,1);
-   const dread=dreadHazardFor(h.kind),feature=arenaFeatures[h.kind]||dread,col=feature?.color||'#ff6371';ctx.save();ctx.fillStyle=feature?col:'rgba(255,55,68,.12)';ctx.globalAlpha=feature?.color?.length===7 ? .13 : 1;ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(h.x,h.y,h.radius,0,TAU);ctx.fill();ctx.globalAlpha=1;ctx.stroke();
+   const dread=dreadHazardFor(h.kind),feature=arenaFeatures[h.kind]||dread||strainHazardFor(h.kind),col=feature?.color||'#ff6371';ctx.save();ctx.fillStyle=feature?col:'rgba(255,55,68,.12)';ctx.globalAlpha=feature?.color?.length===7 ? .13 : 1;ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(h.x,h.y,h.radius,0,TAU);ctx.fill();ctx.globalAlpha=1;ctx.stroke();
    ctx.strokeStyle='#ffd4a4';ctx.beginPath();ctx.arc(h.x,h.y,h.radius*progress,0,TAU);ctx.stroke();
    if(dread){ctx.strokeStyle=col;ctx.setLineDash([3,3]);ctx.beginPath();ctx.arc(h.x,h.y,h.radius+4,0,TAU);ctx.stroke();ctx.setLineDash([]);drawPixelText(dread.glyph,h.x,h.y-9,12,col,'center');drawPixelText('!',h.x,h.y+5,10,'#fff2ce','center')}else drawPixelText(h.kind==='foodcourt'?'+':'!',h.x,h.y,11,col,'center');ctx.restore();
  }
