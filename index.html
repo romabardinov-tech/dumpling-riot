@@ -2990,7 +2990,7 @@ const secretRouteThemes={
  forest:{en:'Hollow root',ru:'Полый корень',color:'#b7dd87',kind:5}
 };
 function routePointClear(q,area,avoid){
- return q.x>=area.l+34&&q.x<=area.r-34&&q.y>=area.t+34&&q.y<=area.b-34&&
+ return (!mazeActive()||mazePoint(q.x,q.y,18))&&q.x>=area.l+34&&q.x<=area.r-34&&q.y>=area.t+34&&q.y<=area.b-34&&
  !avoid.some(v=>v&&Math.hypot(q.x-v.x,q.y-v.y)<(v.pad??30)+24);
 }
 function makeSecretRoute(event,area,avoid){
@@ -3159,7 +3159,7 @@ function terrainHash(x,y,s=0){let n=Math.imul(x+317,374761393)^Math.imul(y+719,6
 // playable rectangle are flat: solid scenery sits outside the collision boundary.
 const arenaLights={
  kitchen:[[650,428],[1080,585],[1450,330],[300,755]],
- basement:[[830,405],[1140,670],[400,280],[1600,800]],
+ basement:[[384,304],[1120,272],[1280,720],[2112,1056]],
  foodcourt:[[790,456],[1130,620],[300,310],[1570,780]],
  slaughter:[[730,420],[1110,660],[380,830],[1530,280]],
  cemetery:[[760,440],[1160,625],[280,700],[1530,320]],
@@ -3168,7 +3168,7 @@ const arenaLights={
 // V40: distinct arena events. Coordinates are shared by terrain, preview and combat.
 const arenaFeatures={
  kitchen:{ru:'Паровые клапаны',en:'Steam vents',hint:'Клапаны выбрасывают горячий пар. Уходи за пределы круга.',hintEn:'Vents erupt in hot steam. Leave the marked circle.',color:'#f5c298',radius:34,damage:12,delay:1.55,interval:10,sites:[[875,465],[1045,615],[940,382],[960,698],[315,310],[1605,780]]},
- basement:{ru:'Электрические разряды',en:'Electrical surges',hint:'Повреждённые кабели дают два последовательных разряда.',hintEn:'Damaged cables discharge twice in succession.',color:'#a7d8ff',radius:27,damage:10,delay:1.5,interval:11,sites:[[835,475],[1075,610],[1090,425],[340,300],[1550,790]]},
+ basement:{ru:'Электрические разряды',en:'Electrical surges',hint:'Повреждённые кабели дают два последовательных разряда.',hintEn:'Damaged cables discharge twice in succession.',color:'#a7d8ff',radius:27,damage:10,delay:1.5,interval:11,sites:[[1072,688],[1488,816],[1120,272],[384,304],[2112,1056]]},
  foodcourt:{ru:'Аварийные припасы',en:'Emergency supplies',hint:'Автоматы периодически выдают аптечку. Она исчезнет через 12 секунд.',hintEn:'Vending machines occasionally dispense a medkit. Collect it within 12 seconds.',color:'#b3f1ae',radius:25,damage:0,delay:1.25,interval:16,sites:[[840,456],[1080,620],[715,540],[1210,545],[340,320],[1550,780]]},
  slaughter:{ru:'Режущая линия',en:'Cutting line',hint:'Три последовательные зоны разреза пересекают конвейер.',hintEn:'Three staggered cutting zones sweep the conveyor.',color:'#ff956b',radius:26,damage:13,delay:1.65,interval:12,sites:[[850,508],[1070,560],[960,685],[360,490],[1510,560]]},
  cemetery:{ru:'Проклятые могилы',en:'Cursed graves',hint:'После проклятого всплеска остаётся кристалл опыта. Не стой в круге.',hintEn:'A cursed burst leaves an XP crystal. Stay out of the circle.',color:'#d9b8ff',radius:35,damage:11,delay:1.65,interval:13,sites:[[875,485],[1045,610],[770,370],[1190,370],[730,750],[1210,750]]},
@@ -3177,7 +3177,7 @@ const arenaFeatures={
 // V60: walkable tactical stations. Once per station per wave, only in solo.
 const livingArenaSpecs={
  kitchen:{en:'Pressure valve',ru:'Клапан давления',hintEn:'Step on the valve to trigger a delayed steam blast against enemies.',hintRu:'Наступи на клапан: пар поразит врагов после задержки.',color:'#f6b17d',sites:[[710,540],[1210,540]],radius:72,delay:.85,damage:95,kind:'steam'},
- basement:{en:'Power relay',ru:'Силовое реле',hintEn:'A delayed pulse damages and slows nearby normal enemies.',hintRu:'Импульс с задержкой ранит и замедляет обычных врагов.',color:'#92d5ff',sites:[[960,315],[960,765]],radius:82,delay:.9,damage:55,kind:'shock'},
+ basement:{en:'Power relay',ru:'Силовое реле',hintEn:'A delayed pulse damages and slows nearby normal enemies.',hintRu:'Импульс с задержкой ранит и замедляет обычных врагов.',color:'#92d5ff',sites:[[1120,272],[1280,720]],radius:82,delay:.9,damage:55,kind:'shock'},
  foodcourt:{en:'First-aid cabinet',ru:'Аптечка',hintEn:'Recover 18 HP by approaching a cabinet while injured.',hintRu:'Подойди к аптечке, чтобы восстановить 18 HP при ранении.',color:'#b0e7a6',sites:[[690,470],[1230,610]],radius:0,delay:0,kind:'heal'},
  slaughter:{en:'Emergency cutter',ru:'Аварийный резак',hintEn:'Activate a blade strip; lure enemies into its marked area.',hintRu:'Запусти резак и заманивай врагов в отмеченную полосу.',color:'#f5a194',sites:[[730,610],[1190,470]],radius:92,delay:1.1,damage:125,kind:'blade'},
  cemetery:{en:'Memorial shrine',ru:'Поминальный алтарь',hintEn:'Approach the shrine to reduce fear by 28 points.',hintRu:'Подойди к алтарю, чтобы снизить страх на 28 пунктов.',color:'#d6b7ff',sites:[[660,540],[1260,540]],radius:0,delay:0,kind:'calm'},
@@ -3936,7 +3936,109 @@ function paintArchitectureDread(g,id,view,time,round,boss,less){
  g.restore();
 }
 
+
+// V75.38: real basement maze; connected 32px grid, swept movement and shared route fields.
+const mazeCols=80,mazeRows=45,mazeSize=32;
+const basementRooms=[[5,4,19,15],[28,4,43,13],[58,4,74,16],[30,17,50,29],[5,26,20,39],[28,34,43,42],[59,26,74,39],[52,19,59,24]];
+const basementPassages=[[16,8,31,14],[40,8,61,14],[10,13,16,29],[13,19,32,25],[48,19,61,25],[64,14,70,29],[17,31,31,37],[41,31,62,37],[36,11,42,19],[36,27,42,36],[56,23,62,34]];
+const mazeFloor=new Uint8Array(mazeCols*mazeRows);
+for(const [l,t,r,b] of [...basementRooms,...basementPassages])for(let y=t;y<b;y++)for(let x=l;x<r;x++)mazeFloor[y*mazeCols+x]=1;
+function mazeCell(x,y){return x>=0&&x<mazeCols&&y>=0&&y<mazeRows&&mazeFloor[y*mazeCols+x]===1}
+function mazePoint(x,y,r=0){
+ if(!Number.isFinite(x)||!Number.isFinite(y))return false;
+ for(let cy=Math.floor((y-r)/32);cy<=Math.floor((y+r)/32);cy++)for(let cx=Math.floor((x-r)/32);cx<=Math.floor((x+r)/32);cx++)if(!mazeCell(cx,cy)){const px=Math.max(cx*32,Math.min((cx+1)*32,x)),py=Math.max(cy*32,Math.min((cy+1)*32,y));if((px-x)**2+(py-y)**2<=r*r)return false}
+ return true;
+}
+function mazeCenter(i){return {x:(i%mazeCols+.5)*32,y:(Math.floor(i/mazeCols)+.5)*32}}
+const mazeNodes=[],mazeNav=new Uint8Array(mazeFloor.length);
+for(let i=0;i<mazeFloor.length;i++)if(mazeFloor[i]){const p=mazeCenter(i);if(mazePoint(p.x,p.y,34)){mazeNav[i]=1;mazeNodes.push(i)}}
+function mazeIndex(x,y){return Math.floor(y/32)*mazeCols+Math.floor(x/32)}
+function mazeClosest(x,y){let best=-1,dist=Infinity;for(const i of mazeNodes){const p=mazeCenter(i),d=(p.x-x)**2+(p.y-y)**2;if(d<dist){best=i;dist=d}}return best}
+function mazeNodeAt(x,y){const i=mazeIndex(x,y);return mazeNav[i]?i:mazeClosest(x,y)}
+function mazeNear(x,y,r=10){return mazePoint(x,y,r)?{x,y}:mazeCenter(mazeClosest(x,y))}
+function mazeActive(){return selectedMap==='basement'&&!dimension}
+function mazeLine(ax,ay,bx,by,r=0){const n=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/8));for(let i=0;i<=n;i++){const u=i/n;if(!mazePoint(ax+(bx-ax)*u,ay+(by-ay)*u,r))return false}return true}
+function mazeSweep(ax,ay,bx,by,r=10,slide=true){
+ if(!mazePoint(ax,ay,r)){const p=mazeNear(ax,ay,r);ax=p.x;ay=p.y;return {x:ax,y:ay}}
+ const dx=bx-ax,dy=by-ay,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/6));let x=ax,y=ay;
+ for(let i=0;i<n;i++){const xx=x+dx/n,yy=y+dy/n;if(mazePoint(xx,yy,r)){x=xx;y=yy;continue}if(!slide)break;if(mazePoint(xx,y,r))x=xx;if(mazePoint(x,yy,r))y=yy}return {x,y};
+}
+function mazeLimitActor(p,ox,oy,r=10,slide=true){if(mazeActive()){const q=mazeSweep(ox,oy,p.x,p.y,r,slide);p.x=q.x;p.y=q.y}}
+function mazeFix(q,r=12){if(q&&mazeActive()&&Number.isFinite(q.x)&&Number.isFinite(q.y)){const p=mazeNear(q.x,q.y,r);q.x=p.x;q.y=p.y}return q}
+const mazeFields=new Map();
+function mazeNeighbors(i){const x=i%mazeCols;return [x>0?i-1:-1,x<mazeCols-1?i+1:-1,i-mazeCols,i+mazeCols]}
+function mazeFlow(goal){
+ if(mazeFields.has(goal))return mazeFields.get(goal);
+ const d=new Int16Array(mazeFloor.length);d.fill(-1);const q=new Int16Array(mazeFloor.length);let a=0,b=0;q[b++]=goal;d[goal]=0;
+ while(a<b){const i=q[a++];for(const j of mazeNeighbors(i))if(j>=0&&j<mazeNav.length&&mazeNav[j]&&d[j]<0){d[j]=d[i]+1;q[b++]=j}}
+ if(mazeFields.size>=8)mazeFields.delete(mazeFields.keys().next().value);mazeFields.set(goal,d);return d;
+}
+function mazeWaypoint(x,y,tx,ty,r){
+ if(mazeLine(x,y,tx,ty,r))return {x:tx,y:ty};
+ const from=mazeNodeAt(x,y),goal=mazeNodeAt(tx,ty),field=mazeFlow(goal),c=mazeCenter(from);
+ if(!mazeNav[mazeIndex(x,y)]&&Math.hypot(c.x-x,c.y-y)>3)return c;
+ let best=from,v=field[from];for(const j of mazeNeighbors(from))if(j>=0&&j<field.length&&field[j]>=0&&field[j]<v){best=j;v=field[j]}
+ const q=mazeCenter(best);return best!==from&&!mazeLine(x,y,q.x,q.y,r)?c:q;
+}
+function mazePursue(e,ox,oy,target,dt,r){
+ if(!mazeActive())return;
+ if(!mazePoint(ox,oy,r)){const p=mazeNear(ox,oy,r);e.x=p.x;e.y=p.y;return}
+ if(!e.charge&&!e.volley&&!mazeLine(ox,oy,target.x,target.y,r)){
+  const q=mazeWaypoint(ox,oy,target.x,target.y,r),d=Math.hypot(q.x-ox,q.y-oy),step=Math.min(d,Math.max(15,e.speed||40)*dt);
+  e.x=ox+(d>0?(q.x-ox)*step/d:0);e.y=oy+(d>0?(q.y-oy)*step/d:0);
+ }
+ mazeLimitActor(e,ox,oy,r);
+}
+function mazeSpawn(focus,players,random){
+ let best=null,score=-Infinity;
+ for(let k=0;k<48;k++){const p=mazeCenter(mazeNodes[Math.min(mazeNodes.length-1,Math.floor(random()*mazeNodes.length))]),d=Math.min(...players.map(q=>Math.hypot(q.x-p.x,q.y-p.y))),cam=Math.hypot(focus.x-p.x,focus.y-p.y),off=Math.abs(p.x-focus.x)>W/2+15||Math.abs(p.y-focus.y)>H/2+15,v=(d>=190?1000:0)+(off?500:0)-Math.abs(cam-360);if(v>score){best=p;score=v}}
+ return best||mazeNear(focus.x,focus.y,34);
+}
+function mazeCanHit(ax,ay,bx,by){return !mazeActive()||mazeLine(ax,ay,bx,by,0)}
+function paintBasementMaze(g,left,top,width,height){
+ const R=(c,x,y,w,h)=>districtRect(g,c,x,y,w,h);g.save();R('#090d14',left,top,width,height);
+ for(let cy=Math.max(0,Math.floor(top/32)-1);cy<Math.min(mazeRows,Math.ceil((top+height)/32)+1);cy++)for(let cx=Math.max(0,Math.floor(left/32)-1);cx<Math.min(mazeCols,Math.ceil((left+width)/32)+1);cx++){
+  const x=cx*32,y=cy*32,z=terrainHash(cx,cy,901);
+  if(!mazeCell(cx,cy)){if(z>.82){R('#101621',x+3,y+3,26,2);R('#0d121b',x+6,y+9,2,19)}continue}
+  R(z>.77?'#33434a':z>.35?'#2a3940':'#26343c',x,y,32,32);R('#17242d',x,y+31,32,1);R('#1a2830',x+31,y,1,32);
+  if(z>.55){R('#46575b',x+3,y+3,24,1);R('#354a51',x+6,y+21,12,2)}
+  if(z>.91)districtLine(g,'#14232d',[x+4,y+6,x+12,y+9,x+11,y+18,x+24,y+23],1);
+  if(!mazeCell(cx,cy-1)){R('#0b1018',x,y,32,8);R('#54656a',x,y,32,3);R('#26353f',x,y+3,32,3)}
+  if(!mazeCell(cx,cy+1)){R('#101822',x,y+28,32,4);R('#50646c',x,y+28,32,2)}
+  if(!mazeCell(cx-1,cy)){R('#0c121b',x,y,5,32);R('#4b626b',x,y,2,32)}
+  if(!mazeCell(cx+1,cy)){R('#0c121b',x+27,y,5,32);R('#4b626b',x+29,y,2,32)}
+ }
+ for(let i=0;i<basementRooms.length;i++){
+  const [l,t,r,b]=basementRooms[i],x=(l+r)*16,y=(t+b)*16,ww=(r-l)*32,hh=(b-t)*32;
+  if(x+ww/2<left||x-ww/2>left+width||y+hh/2<top||y-hh/2>top+height)continue;
+  g.save();g.translate(x,y);
+  if(i===0||i===4){for(let k=0;k<4;k++){const xx=-ww/2+50+k*70;R('#14212a',xx,-hh/2+35,48,30);R('#52636b',xx+3,-hh/2+38,42,24);for(let j=0;j<5;j++)R('#22313b',xx+6+j*7,-hh/2+42,3,15)}}
+  else if(i===1||i===5){districtEllipse(g,'#192d38',0,0,ww*.32,hh*.31);districtEllipse(g,'#284852',-6,-4,ww*.27,hh*.25);for(let k=0;k<12;k++)R('#3d5b64',-ww*.23+(k%4)*25,-hh*.19+k*7,20+k%3*8,1)}
+  else if(i===2||i===6){for(const xx of [-ww*.32,ww*.20]){R('#14232c',xx,-hh*.31,60,hh*.62);R('#455961',xx+3,-hh*.31+3,54,hh*.62-6);for(let k=0;k<7;k++)R('#1e3039',xx+7,-hh*.29+k*hh*.08,46,5);R('#ba8469',xx+42,-hh*.26,5,3)}}
+  else{for(const yy of [-hh*.34,hh*.32]){R('#17252e',-ww*.40,yy,ww*.8,24);R('#485e66',-ww*.40+2,yy+2,ww*.8-4,20);for(let xx=-ww*.39;xx<ww*.38;xx+=11)R('#182831',xx,yy+5,4,15)}}
+  g.restore();
+ }
+ g.restore();
+}
+const basementFxLights=[[384,304],[1120,272],[2112,320],[1024,720],[1472,720],[400,1056],[1120,1216],[2112,1056],[1776,688],[416,704],[1216,480],[1216,1008],[2144,704]];
+function paintBasementMazeFX(g,view,time,round,boss,less,enabled){
+ g.save();const t=less?0:time,f=bossFuryLevel(boss),intensity=Math.min(1,Math.max(0,(round-1)/30));
+ for(let i=0;i<basementFxLights.length;i++){
+  const [x,y]=basementFxLights[i];if(!fixtureVisible(x,y,100,view))continue;
+  const c=f?'#d16a74':i%3===0?'#d6a078':'#7fc8ed',a=less||!enabled?1:.76+.24*Math.sin(t*1.15+i*2.4);
+  g.globalAlpha=.35*a;g.drawImage(lightSprite('maze:'+c,c),x-92,y-92,184,184);g.globalAlpha=.8;districtRect(g,c,x-3,y-2,6,3);
+  if(enabled&&!less)for(let k=0;k<5;k++){const age=((t*8+k*11+i*3)%44+44)%44,px=x+Math.sin(k*3+i)*13,py=y+age*.8;if(mazePoint(px,py,0)){g.globalAlpha=(1-age/44)*.5;districtRect(g,i%2?'#a8def4':'#f4c690',px,py,1,2)}}
+ }
+ if(enabled&&!less)for(let cy=Math.floor(view.y/96)*96;cy<view.y+view.h+40;cy+=96)for(let cx=Math.floor(view.x/112)*112;cx<view.x+view.w+40;cx+=112){
+  const z=terrainHash(cx,cy,92),x=cx+20+z*65+Math.sin(t*.5+z*6)*7,y=cy+20+z*55;if(!mazePoint(x,y,8))continue;
+  g.globalAlpha=.09+intensity*.09+f*.025;districtRect(g,'#a1b8c5',x-12,y,24,3);districtRect(g,'#709bab',x-5,y-3,26,2);
+  if(z>.7){const a=((t+z*20)%17+17)%17;if(a<3){g.globalAlpha=Math.sin(a/3*Math.PI)**2*.48;districtRect(g,'#b3dcf0',x-4,y-10,2,1);districtRect(g,'#b3dcf0',x+3,y-10,2,1)}}
+ }
+ g.restore();
+}
+
 function paintTerrain(g,id,left,top,width,height){
+ if(id==='basement'){paintBasementMaze(g,left,top,width,height);return;}
  const t=terrainThemes[id]||terrainThemes.kitchen,right=left+width,bottom=top+height,natural=id==='cemetery'||id==='forest';
  const R=(color,x,y,w,h)=>{if(w<=0||h<=0||x+w<left||x>right||y+h<top||y>bottom)return;g.fillStyle=color;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
  const P=(color,xy)=>{const xs=xy.filter((_,i)=>i%2===0),ys=xy.filter((_,i)=>i%2===1);if(Math.max(...xs)<left||Math.min(...xs)>right||Math.max(...ys)<top||Math.min(...ys)>bottom)return;g.fillStyle=color;g.beginPath();g.moveTo(xy[0],xy[1]);for(let i=2;i<xy.length;i+=2)g.lineTo(xy[i],xy[i+1]);g.closePath();g.fill()};
@@ -4032,7 +4134,7 @@ function getTerrain(id){
 function mapThumbnail(id){
  if(terrainThumbs.has(id))return terrainThumbs.get(id);
  const cv=document.createElement('canvas');cv.width=160;cv.height=90;
- const g=cv.getContext('2d',{alpha:false});g.imageSmoothingEnabled=false;g.scale(1/3,1/3);g.translate(-720,-405);paintTerrain(g,id,720,405,480,270);paintArenaLighting(g,{id},{x:720,y:405,w:480,h:270},false);paintArchitectureLights(g,id,{x:720,y:405,w:480,h:270},0,false);
+ const g=cv.getContext('2d',{alpha:false});g.imageSmoothingEnabled=false;g.scale(1/3,1/3);g.translate(-720,-405);paintTerrain(g,id,720,405,480,270);paintArenaLighting(g,{id},{x:720,y:405,w:480,h:270},false);if(id==='basement')paintBasementMazeFX(g,{x:720,y:405,w:480,h:270},0,1,null,true,false);else paintArchitectureLights(g,id,{x:720,y:405,w:480,h:270},0,false);
  terrainThumbs.set(id,cv);return cv;
 }
 
@@ -4758,7 +4860,7 @@ async function setupPeer(hostMode=false){
  return peerReadyPromise;
 }
 // V68: authoritative host, versioned runs, bounded input and connection watchdog.
-const NET_VERSION=69;
+const NET_VERSION=70;
 let netRun=0,netUpgrade=0,guestUpgrade=0,remoteInputAt=0,remoteSeenAt=0,lastHeartbeatAt=0,netClosing=false;
 function netInput(m){const axis=v=>Number.isFinite(v)?Math.max(-1,Math.min(1,v)):0;let x=axis(m.mx),y=axis(m.my),n=Math.max(1,Math.hypot(x,y));const ax=axis(m.ax),ay=axis(m.ay);return {x:x/n,y:y/n,ax,ay,aim:m.aa===true&&Math.hypot(ax,ay)>.01,weapon:Number.isInteger(m.weapon)&&m.weapon>=0&&m.weapon<=3?m.weapon:0}}
 function acceptNetSequence(m,run,last){return !!m&&m.v===NET_VERSION&&m.run===run&&Number.isSafeInteger(m.n)&&m.n>last&&m.s&&Array.isArray(m.s.enemies)&&Array.isArray(m.s.projectiles)&&Array.isArray(m.s.drops)&&Array.isArray(m.s.hazards)&&m.s.p1&&m.s.p2}
@@ -4798,7 +4900,7 @@ function wireNet(c){
  });
  c.on('data',m=>{
   if(c!==netConn||!m||typeof m.t!=='string')return;
-  if(m.v!==NET_VERSION){if(m.t==='hello'||m.t==='start')disconnectOnline(L('Both players need version 69.','Оба игрока должны обновить игру до V69.'),false);return}
+  if(m.v!==NET_VERSION){if(m.t==='hello'||m.t==='start')disconnectOnline(L('Both players need version 70.','Оба игрока должны обновить игру до V70.'),false);return}
   if(m.t==='hello'&&isOnlineHost){if(state==='menu'&&!netRun)startGame();return}
   if(m.t==='start'&&isOnlineGuest&&Number.isSafeInteger(m.run)&&m.run>netRun&&maps.some(x=>x.id===m.map)){netRun=m.run;lastNetSeq=0;guestUpgrade=0;remoteSeenAt=Date.now();selectedMap=m.map;startGame(true);return}
   if(m.run!==netRun||!netRun)return;
@@ -4930,7 +5032,7 @@ function dimensionGatePosition(p,bounds){
 function offerDimension(){
  if(coop||onlineMode||dimension||dimensionOffered===wave)return false;
  const spec=dimensionSpec(soloRun,wave,selectedMap);if(!spec)return false;
- dimensionOffered=wave;dimensionGate={...dimensionGatePosition(player,arena),spec,time:24};
+ dimensionOffered=wave;dimensionGate={...dimensionGatePosition(player,arena),spec,time:24};mazeFix(dimensionGate,20);
  between=Math.max(between,24);
  dimensionHud(metaLabel(spec),L('Walk into the marked gate, or skip.','Подойди к отмеченному входу или пропусти.'),true);
  toast(L('A SECRET PASSAGE HAS OPENED','ОТКРЫЛСЯ ТАЙНЫЙ ПРОХОД'));toastTimer=4;return true;
@@ -5134,6 +5236,7 @@ function paintExpandedTerrain(g,id,left,top,width,height){
 function beginWave(){
  resetSquadAttackPacing(squadAttackPacing);
  if(suspendAtBoundary())return;
+ if(mazeActive()){mazeFix(player,10);if(coop)mazeFix(player2,10);for(const d of drops)mazeFix(d,4)}
  questTargets=new WeakSet();
  spatialTimer=0;heartbeatTimer=0;ambientTimer=0;ambientIndex=0;warningAt=-Infinity;clearCombatPresentation();livingStations=makeLivingStations(selectedMap,soloRun,arena);
  secretEncounter=soloRun?createSecret(selectedMap,campaignRound(soloRun,wave),player,arena,arenaFeatures[selectedMap].sites):null;if(secretEncounter)secretEncounter.w=wave;
@@ -5145,6 +5248,7 @@ function beginWave(){
  if(!onlineMode&&!coop&&trialEligible(soloRun,wave,bossWave||!!hidden))arenaTrial=makeArenaTrial(selectedMap,wave,player,arena,[...livingStations.map(p=>({...p,pad:36})),nightmare?.zone?{...nightmare.zone,pad:FEAR_RULES.radius}:null,secretEncounter,...breakableProps.map(p=>({...p,pad:p.r})),...arenaFeatures[selectedMap].sites.map(([x,y])=>({x,y,pad:arenaFeatures[selectedMap].radius}))]);
  if(soloRun&&!coop&&!onlineMode&&!bossWave&&!hidden)fieldRecord=makeFieldRecord(selectedMap,campaignRound(soloRun,wave),player,arena,[secretEncounter,nightmare?.zone?{...nightmare.zone,pad:FEAR_RULES.radius}:null,...livingStations.map(p=>({...p,pad:36})),...breakableProps.map(p=>({...p,pad:p.r})),...arenaFeatures[selectedMap].sites.map(([x,y])=>({x,y,pad:arenaFeatures[selectedMap].radius})),arenaTrial],journal);
  if(soloRun?.campaign&&!coop&&!onlineMode)personalStoryEvent=makePersonalStory(soloRun,wave,player,arena,[secretEncounter,fieldRecord,arenaTrial,nightmare?.zone?{...nightmare.zone,pad:FEAR_RULES.radius}:null,...livingStations.map(p=>({...p,pad:36})),...breakableProps.map(p=>({...p,pad:p.r})),...arenaFeatures[selectedMap].sites.map(([x,y])=>({x,y,pad:arenaFeatures[selectedMap].radius}))],bossWave||!!hidden);
+ if(mazeActive()){for(const q of [secretEncounter,nightmare?.zone,fieldRecord,personalStoryEvent,...livingStations,...(arenaTrial?.points||[])])mazeFix(q,16);breakableProps=breakableProps.filter(q=>mazePoint(q.x,q.y,(q.r||12)+3));}
  activeOmen=applyRoomEffect(soloRun,nightmare,soloRun?chooseOmen(wave):waveOmens[0]);
  // In two-player mode the arena gets a real co-op population boost.
  targetCount=coop?coopWaveCount(wave):soloWaveCount(wave);
@@ -5166,6 +5270,7 @@ function makeBoss(w,hidden=null){
  return {type:'boss',bossId:p.id,name:p.ru||additionalRussian[p.name],enName:p.name,x:pos.x,y:pos.y,hp,maxhp:hp,speed:Math.min(115,(59+w*3.1)*p.speed),damageScale:enemyWaveDamage(w,true),r:25+(p.kind===5?7:0),hit:0,phase:rnd(0,TAU),attack:.48,kind:p.kind,lunge:0,stage:1,hitT:0,hitLean:0,dashTimer:rnd(.65,1.2),specialTimer:rnd(.9,1.6),nextTaunt:0};
 }
 function enemySpawnPoint(focus,players,area,random=Math.random){
+ if(mazeActive())return mazeSpawn(focus,players,random);
  let best=null,bestDistance=-1;
  for(let i=0;i<32;i++){
    const angle=random()*Math.PI*2,radius=285+random()*95;
@@ -5205,7 +5310,7 @@ function spawnEnemy(forcedType=null,position=null){
  const pool=arenaEnemyPool(selectedMap,wave);
  const type=forcedType&&arenaEnemyRoster[selectedMap]?.includes(forcedType)?forcedType:arenaEnemyType(selectedMap,wave);
  const pos=position||enemySpawnPoint(camera,alivePlayers().length?alivePlayers():[player],arena);
- const e=makeArenaEnemy(type,clamp(pos.x,arena.l+8,arena.r-8),clamp(pos.y,arena.t+8,arena.b-8),soloRun?soloStatRound(wave):wave);if(soloRun){const q=contractFor(soloRun.contract);const balance=soloEnemyScaling(wave);e.hp*=q.hp*activeOmen.hp*balance.hp*modifierValue(soloRun,'enemyHP');e.maxhp=e.hp;e.speed=Math.min(165,e.speed*q.speed*activeOmen.speed*balance.speed)}else{const balance=soloEnemyScaling(wave);e.hp*=balance.hp;e.maxhp=e.hp;e.speed=Math.min(165,e.speed*balance.speed)}e.damageScale=enemyWaveDamage(wave);e.artWave=wave;e.artSeed=Math.abs(Math.round(e.x*13+e.y*7))%97;enemies.push(e);return e;
+ const e=makeArenaEnemy(type,clamp(pos.x,arena.l+8,arena.r-8),clamp(pos.y,arena.t+8,arena.b-8),soloRun?soloStatRound(wave):wave);if(soloRun){const q=contractFor(soloRun.contract);const balance=soloEnemyScaling(wave);e.hp*=q.hp*activeOmen.hp*balance.hp*modifierValue(soloRun,'enemyHP');e.maxhp=e.hp;e.speed=Math.min(165,e.speed*q.speed*activeOmen.speed*balance.speed)}else{const balance=soloEnemyScaling(wave);e.hp*=balance.hp;e.maxhp=e.hp;e.speed=Math.min(165,e.speed*balance.speed)}e.damageScale=enemyWaveDamage(wave);e.artWave=wave;e.artSeed=Math.abs(Math.round(e.x*13+e.y*7))%97;mazeFix(e,34);enemies.push(e);return e;
 }
 
 // V61: presentation only; bounded effects never change collisions or damage.
@@ -6056,7 +6161,7 @@ function attackFor(p,weaponIndex,target=null){
   if(weaponIndex===1){for(let i=-2;i<=2;i++)proj(ang+i*.1,damage*.38,{speed:w.speed*1.05,pierce:w.pierce+1,poison:1.1,color:'#4fe0a0'});fx('#4fe0a0',9);return}
   if(weaponIndex===2){
    const dashLen=72,ox=p.x,oy=p.y;
-   p.x=clamp(p.x+Math.cos(ang)*dashLen,arena.l+22,arena.r-22);p.y=clamp(p.y+Math.sin(ang)*dashLen,arena.t+22,arena.b-22);addDashGhosts(p,ox,oy);
+   p.x=clamp(p.x+Math.cos(ang)*dashLen,arena.l+22,arena.r-22);p.y=clamp(p.y+Math.sin(ang)*dashLen,arena.t+22,arena.b-22);mazeLimitActor(p,ox,oy,10,false);addDashGhosts(p,ox,oy);
    p.inv=.52;
    ringHit(p.x,p.y,wide?72:58,'#4fe0a0',.34,damage*1.35);
    for(let i=-1;i<=1;i++)proj(ang+i*.18,damage*.38,{speed:w.speed*1.18,pierce:w.pierce+2,poison:1.5,r:2.5,color:'#8dffc2'});
@@ -6126,7 +6231,7 @@ function dashFor(p){
  const len=Math.hypot(p.vx,p.vy)||1;let dx=p.vx/len,dy=p.vy/len;
  if(Math.abs(dx)+Math.abs(dy)<.2){dx=Math.cos(p.aim);dy=Math.sin(p.aim)}
  const ox=p.x,oy=p.y;
- p.x=clamp(p.x+dx*ability.distance,arena.l+9,arena.r-9);p.y=clamp(p.y+dy*ability.distance,arena.t+13,arena.b-9);addDashGhosts(p,ox,oy);
+ p.x=clamp(p.x+dx*ability.distance,arena.l+9,arena.r-9);p.y=clamp(p.y+dy*ability.distance,arena.t+13,arena.b-9);mazeLimitActor(p,ox,oy,10,false);addDashGhosts(p,ox,oy);
  const damage=ability.damage*p.boost.dmg;
  for(let i=0;i<5;i++){const t=i/4;spawnParticles(lerp(ox,p.x,t),lerp(oy,p.y,t),3,ch.color,.55)}
  if(ability.radius){
@@ -6278,7 +6383,7 @@ function updateNightmare(dt){
   const p=enemySpawnPoint(camera,team,arena);n.summoned=true;n.hunter={x:p.x,y:p.y,warning:FEAR_RULES.warning,cooldown:1.1,speed:Math.min(70,43+wave*1.2),dead:false};
   toast(L('THE HOLLOW IS COMING · KEEP MOVING','ПУСТОЙ ИДЁТ · НЕ ОСТАНАВЛИВАЙСЯ'));toastTimer=4;nightmareAudio(theme,100);creatureCall('hollow');
  }
- if(n.hunter&&hunterStep(n.hunter,dt,focus,arena)){const h=n.hunter;creatureCall('hollow');scheduleHazard(focus.x,focus.y,27,12,1.15,h);ring(h.x,h.y,10,'#cfb4e8',.5,32)}
+ const hx=n.hunter?.x,hy=n.hunter?.y,hw=n.hunter?.warning;const hunterAttack=n.hunter&&hunterStep(n.hunter,dt,focus,arena);if(n.hunter&&!(hw>0))mazePursue(n.hunter,hx,hy,focus,dt,12);if(hunterAttack&&mazeCanHit(n.hunter.x,n.hunter.y,focus.x,focus.y)){const h=n.hunter;creatureCall('hollow');scheduleHazard(focus.x,focus.y,27,12,1.15,h);ring(h.x,h.y,10,'#cfb4e8',.5,32)}
 }
 function updateSecret(dt){
  const event=secretEncounter;if(!event||!soloRun||coop||onlineMode||event.w!==wave||state!=='game'||waveState!=='fighting'||player.dead)return;
@@ -6291,6 +6396,7 @@ function updateSecret(dt){
  toast(L('CACHE AMBUSH · DEFEAT TWO GUARDS','ЗАСАДА · ПОБЕДИ ДВУХ СТРАЖЕЙ'));toastTimer=3.5;
 }
 function scheduleHazard(x,y,radius,damage,delay=.75,source=null,kind=null){
+ if(mazeActive()&&!mazePoint(x,y,2))return;
  hazards.push({x,y,radius,damage:damage*(source?.damageScale||1),remaining:delay,duration:delay,source,kind});if(damage>0&&horrorTime-warningAt>.45&&spatialTone(x,y,source?.type==='boss'?155:240,.13,.06,'triangle'))warningAt=horrorTime;
 }
 function pendingDeathBlast(list){return list.some(h=>h.kind==='mutantDeath'&&h.remaining>0)}
@@ -6308,7 +6414,7 @@ function updateHazards(dt){
    const feature=arenaFeatures[h.kind],col=feature?.color||'#ff4055';
    if(h.kind==='foodcourt'){drops.push({x:h.x,y:h.y,type:'heal',value:18,life:12,pulse:0})}
    else{
-     for(const p of alivePlayers())if(Math.hypot(p.x-h.x,p.y-h.y)<=h.radius)hurtPlayer(p,h.damage,h.x,h.y);
+     for(const p of alivePlayers())if(Math.hypot(p.x-h.x,p.y-h.y)<=h.radius&&mazeCanHit(h.x,h.y,p.x,p.y))hurtPlayer(p,h.damage,h.x,h.y);
      if(h.kind==='forest')for(const e of enemies.slice()){if(!e.dead&&Math.hypot(e.x-h.x,e.y-h.y)<=h.radius)damageEnemy(e,e.type==='boss'?12:34)}
      if(h.kind==='cemetery'&&state==='game')drops.push({x:h.x,y:h.y,type:'xp',value:18,life:1,pulse:0});
    }
@@ -6664,7 +6770,7 @@ function updateEnemies(dt){
    else if(e.dashTimer<=0&&!comboBusy&&!hold&&!e.volley&&e.specialTimer>0){
     e.dashTimer=(1.2+Math.random()*.85)/rage+.48;
     const da=Math.atan2(dy,dx),length=e.stage===3?175:e.stage===2?145:120;
-    e.charge={x:clamp(e.x+Math.cos(da)*length,arena.l+35,arena.r-35),y:clamp(e.y+Math.sin(da)*length,arena.t+35,arena.b-35),left:.48};
+    e.charge={x:clamp(e.x+Math.cos(da)*length,arena.l+35,arena.r-35),y:clamp(e.y+Math.sin(da)*length,arena.t+35,arena.b-35),left:.48};if(mazeActive())Object.assign(e.charge,mazeSweep(e.x,e.y,e.charge.x,e.charge.y,32,false));
    }
    if(e.specialTimer<=0&&!comboBusy&&!hold&&!e.charge&&!e.volley&&!(e.lunge>0)){
     e.specialTimer=(2.9+Math.random()*.9)*fury.attack/Math.sqrt(rage);
@@ -6735,7 +6841,7 @@ function updateEnemies(dt){
   for(let k=firstShot;k<projectiles.length;k++)if(projectiles[k].enemy)projectiles[k].damage*=e.damageScale||1;
   if(e.type!=='boss'){const [sx,sy]=enemyTacticVector(e,tp,prevX,prevY,dt,wave,wasLunging),[gx,gy]=squadSteering(e,tp,prevX,prevY,sx,sy,wave,squadPlans.get(e),arena);const burst=mutantSpeed(e);e.x=prevX+gx*burst;e.y=prevY+gy*burst}
   if(frost<1){e.x=prevX+(e.x-prevX)*frost;e.y=prevY+(e.y-prevY)*frost}
-  e.x=clamp(e.x,arena.l+4,arena.r-4);e.y=clamp(e.y,arena.t+4,arena.b-4);e.animCue=enemyAnimationCue(e,Math.hypot(tp.x-e.x,tp.y-e.y));
+  e.x=clamp(e.x,arena.l+4,arena.r-4);e.y=clamp(e.y,arena.t+4,arena.b-4);mazePursue(e,prevX,prevY,tp,dt,Math.min(32,Math.max(8,e.r||10)));e.animCue=enemyAnimationCue(e,Math.hypot(tp.x-e.x,tp.y-e.y));
  }
 }
 
@@ -6743,6 +6849,7 @@ function updateProjectiles(dt){
  for(const p of projectiles){
   const oldX=p.x,oldY=p.y;p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;
   if(p.life<=0)continue;
+  if(mazeActive()&&!mazeLine(oldX,oldY,p.x,p.y,Math.min(3,p.r||0))){p.life=0;if(horrorFx)spawnParticles(oldX,oldY,4,'#98bbcf',.35);continue;}
   if(!onlineMode&&!p.enemy)hitBreakables(breakableProps,propImpactLedger,p,oldX,oldY,p.x,p.y);
   if(p.enemy){
    const tp=targetPlayer(p);
@@ -6783,7 +6890,7 @@ function updateRings(dt){
    for(const e of enemies){
     if(e.dead||r.hit.has(e))continue;
     const d=Math.hypot(r.x-e.x,r.y-e.y);
-    if(d<r.r+e.r){
+    if(d<r.r+e.r&&mazeCanHit(r.x,r.y,e.x,e.y)){
      const edge=Math.max(1,r.max);
      const fall=r.falloff===false?1:clamp(1-(d/edge)*.55,.45,1);
      if(r.artHero){const event=ringQuestEvent(r);if(event)recordHeroQuest(event,1,e)}
@@ -6840,7 +6947,7 @@ function nearbyPickupTarget(d,players){
   if(Math.abs(dx)>=limit||Math.abs(dy)>=limit)continue;
   const v=Math.hypot(dx,dy);if(v<dist){dist=v;cp=p}
  }
- return cp&&dist<limit?{cp,dist}:null;
+ return cp&&dist<limit&&mazeCanHit(d.x,d.y,cp.x,cp.y)?{cp,dist}:null;
 }
 function updateDrops(dt){
  const cps=alivePlayers();
@@ -6848,6 +6955,7 @@ function updateDrops(dt){
   if(state!=='game')break;
   if(d.type!=='xp'&&d.type!=='artifact'&&d.type!=='magnet'&&!d.magnetTarget)d.life-=dt;
   if(d.life<=0)continue;
+  if(mazeActive()&&!d.magnetTarget)mazeFix(d,3);
   d.pulse=(d.pulse||0)+dt;
   const nearby=magnetPickupTarget(d,cps,player,player2,dt)||nearbyPickupTarget(d,cps);if(!nearby)continue;const cp=nearby.cp;let dist=nearby.dist;
   if(d.magnetTarget&&dist<15&&d.type==='heal'&&cp.hp>=cp.maxhp){delete d.magnetTarget;d.life=Math.max(d.life,12);continue;}
@@ -6917,7 +7025,7 @@ function update(dt){
    const gmy=(Math.abs(touchInput.moveY)>0.001?touchInput.moveY:(keys.has('ArrowDown')||keys.has('KeyS')?1:0)-(keys.has('ArrowUp')||keys.has('KeyW')?1:0));
    const gl=Math.max(1,Math.hypot(gmx,gmy));
    player2.vx=gmx/gl*player2.speed*player2.boost.move;player2.vy=gmy/gl*player2.speed*player2.boost.move;
-   if(Math.abs(gmx)+Math.abs(gmy)>.001&&!player2.dead){player2.x+=player2.vx*dt;player2.y+=player2.vy*dt;player2.x=clamp(player2.x,arena.l+9,arena.r-9);player2.y=clamp(player2.y,arena.t+13,arena.b-9)}
+   if(Math.abs(gmx)+Math.abs(gmy)>.001&&!player2.dead){const ox=player2.x,oy=player2.y;player2.x+=player2.vx*dt;player2.y+=player2.vy*dt;player2.x=clamp(player2.x,arena.l+9,arena.r-9);player2.y=clamp(player2.y,arena.t+13,arena.b-9);mazeLimitActor(player2,ox,oy,10)}
    if(touchInput.aimActive){player2.aim=Math.atan2(touchInput.aimY,touchInput.aimX);player2.remoteAimActive=true}else player2.remoteAimActive=false;
    if(isOnlineGuest){player.x=lerp(player.x,player.serverX??player.x,.24);player.y=lerp(player.y,player.serverY??player.y,.24)}
    guestNetTimer-=dt;
@@ -6925,7 +7033,7 @@ function update(dt){
    if(!player2.dead){
      const corrX=(player2.serverX??player2.x)-player2.x,corrY=(player2.serverY??player2.y)-player2.y;
      if(Math.hypot(corrX,corrY)>110){player2.x=player2.serverX??player2.x;player2.y=player2.serverY??player2.y}else{player2.x+=corrX*(1-Math.exp(-dt*7));player2.y+=corrY*(1-Math.exp(-dt*7))}
-   }else{player2.vx=0;player2.vy=0;player2.x=player2.serverX??player2.x;player2.y=player2.serverY??player2.y}
+   }else{player2.vx=0;player2.vy=0;player2.x=player2.serverX??player2.x;player2.y=player2.serverY??player2.y}mazeFix(player2,10);
    for(const e of enemies){if(e.netX!=null){e.x=lerp(e.x,e.netX,smoothAlpha);e.y=lerp(e.y,e.netY,smoothAlpha);}}
    for(const p of projectiles){if(p.netX!=null){p.x=lerp(p.x,p.netX,smoothAlpha);p.y=lerp(p.y,p.netY,smoothAlpha);}}
    for(const d of drops){if(d.netX!=null){d.x=lerp(d.x,d.netX,smoothAlpha);d.y=lerp(d.y,d.netY,smoothAlpha);}}
@@ -6946,13 +7054,13 @@ function update(dt){
  }
  const kmx=(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0),kmy=(keys.has('KeyS')?1:0)-(keys.has('KeyW')?1:0);
  const mx=(Math.abs(touchInput.moveX)>0.001?touchInput.moveX:kmx),my=(Math.abs(touchInput.moveY)>0.001?touchInput.moveY:kmy),l=Math.max(1,Math.hypot(mx,my));
- if(!player.dead){const oldX=player.x,oldY=player.y;player.vx=mx/l*player.speed*player.boost.move;player.vy=my/l*player.speed*player.boost.move;player.x+=player.vx*dt;player.y+=player.vy*dt;player.x=clamp(player.x,arena.l+9,arena.r-9);player.y=clamp(player.y,arena.t+13,arena.b-9);tutorialEvent('move',Math.hypot(player.x-oldX,player.y-oldY));if(weapon!==0)tutorialEvent('switch');}else{player.vx=0;player.vy=0;}
+ if(!player.dead){const oldX=player.x,oldY=player.y;player.vx=mx/l*player.speed*player.boost.move;player.vy=my/l*player.speed*player.boost.move;player.x+=player.vx*dt;player.y+=player.vy*dt;player.x=clamp(player.x,arena.l+9,arena.r-9);player.y=clamp(player.y,arena.t+13,arena.b-9);mazeLimitActor(player,oldX,oldY,10);tutorialEvent('move',Math.hypot(player.x-oldX,player.y-oldY));if(weapon!==0)tutorialEvent('switch');}else{player.vx=0;player.vy=0;}
  if(coop){
   const p2mx=(Math.abs(touchInput.p2MoveX)>0.001?touchInput.p2MoveX:(keys.has('ArrowRight')?1:0)-(keys.has('ArrowLeft')?1:0));
   const p2my=(Math.abs(touchInput.p2MoveY)>0.001?touchInput.p2MoveY:(keys.has('ArrowDown')?1:0)-(keys.has('ArrowUp')?1:0));
   const p2l=Math.max(1,Math.hypot(p2mx,p2my));
   if(Math.abs(p2mx)+Math.abs(p2my)>.001){player2.vx=p2mx/p2l*player2.speed*player2.boost.move;player2.vy=p2my/p2l*player2.speed*player2.boost.move}else{player2.vx=player2.vy=0}
-  if(!player2.dead){player2.x+=player2.vx*dt;player2.y+=player2.vy*dt;player2.x=clamp(player2.x,arena.l+9,arena.r-9);player2.y=clamp(player2.y,arena.t+13,arena.b-9)}
+  if(!player2.dead){const ox=player2.x,oy=player2.y;player2.x+=player2.vx*dt;player2.y+=player2.vy*dt;player2.x=clamp(player2.x,arena.l+9,arena.r-9);player2.y=clamp(player2.y,arena.t+13,arena.b-9);mazeLimitActor(player2,ox,oy,10)}
   const ne=nearestEnemy(player2);if(!player2.dead){if(onlineMode&&isOnlineHost&&player2.remoteAimActive){const tx=player2.x+Math.cos(player2.aim)*120,ty=player2.y+Math.sin(player2.aim)*120;attackFor(player2,player2.weapon,{x:tx,y:ty})}else if(ne){player2.aim=Math.atan2(ne.y-player2.y,ne.x-player2.x);attackFor(player2,player2.weapon,ne)}}
  }
  const live=alivePlayers();
@@ -9226,7 +9334,7 @@ function draw(){
  ctx.save();
  ctx.translate(Math.round(W/2-camera.x),Math.round(H/2-camera.y));
  // Cached world scenery; actors and attack warnings are still rendered above it.
- const view={x:camera.x-W/2,y:camera.y-H/2,w:W,h:H};if(dimension){paintDimensionFloor(ctx,dimension,view);if(horrorFx)paintNightmareDimension(ctx,dimension,view,horrorTime,reduceMotion)}else{ctx.drawImage(getTerrain(m.id),0,0);paintArenaLighting(ctx,m,view);paintArchitectureLights(ctx,m.id,view,horrorTime,true);paintArenaAtmosphere(ctx,m.id,view,horrorTime);paintArenaSignature(ctx,m.id,view,horrorTime);paintDynamicHorror(ctx,m.id,view);if(horrorFx)paintArenaDreadTension(ctx,m.id,view,horrorTime,boss,reduceMotion);if(horrorFx){paintDistrictAtmosphere(ctx,m.id,view,horrorTime,wave,reduceMotion);paintArchitectureDread(ctx,m.id,view,horrorTime,wave,boss,reduceMotion)}paintBreakables(ctx,view)}
+ const view={x:camera.x-W/2,y:camera.y-H/2,w:W,h:H};if(dimension){paintDimensionFloor(ctx,dimension,view);if(horrorFx)paintNightmareDimension(ctx,dimension,view,horrorTime,reduceMotion)}else if(m.id==='basement'){ctx.drawImage(getTerrain(m.id),0,0);paintBasementMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else{ctx.drawImage(getTerrain(m.id),0,0);paintArenaLighting(ctx,m,view);paintArchitectureLights(ctx,m.id,view,horrorTime,true);paintArenaAtmosphere(ctx,m.id,view,horrorTime);paintArenaSignature(ctx,m.id,view,horrorTime);paintDynamicHorror(ctx,m.id,view);if(horrorFx)paintArenaDreadTension(ctx,m.id,view,horrorTime,boss,reduceMotion);if(horrorFx){paintDistrictAtmosphere(ctx,m.id,view,horrorTime,wave,reduceMotion);paintArchitectureDread(ctx,m.id,view,horrorTime,wave,boss,reduceMotion)}paintBreakables(ctx,view)}
  // Local light falloff is behind actors and warning rings, never over threat indicators.
  paintFloorVignette(ctx,m.id,view,soloRun&&state!=='death'?player:null,horrorFx);
  paintCombatGlows(ctx,rings,projectiles,view,horrorFx&&!reduceMotion&&state==='game'&&waveState==='fighting');
