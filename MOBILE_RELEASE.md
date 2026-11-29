@@ -1,6 +1,6 @@
 # Dumpling Riot — mobile release candidate preparation
 
-Status: **source preparation**, not an approved, signed or device-tested store release. V48 adds a solo roguelite progression loop; the web release and native candidate share the same source. Proposed first store release: 1.0.0; development source 0.76.5. Proposed bundle identifier com.dumplingriot.game must be confirmed before registration (changing it after publication creates a different app).
+Status: **source preparation**, not an approved, signed or device-tested store release. V48 adds a solo roguelite progression loop; the web release and native candidate share the same source. Proposed first store release: 1.0.0; development source 0.76.6. Proposed bundle identifier com.dumplingriot.game must be confirmed before registration (changing it after publication creates a different app).
 
 ## Build on Windows / Linux (Android)
 1. Install Node.js 22+, Android Studio, JDK 21 and Android SDK 36; verify the current Play target requirement.
@@ -332,3 +332,7 @@ At solo wave boundaries when 600 or more drops exist, combine stationary XP in t
 
 ## V76.5 — Save and recovery
 Backward-compatible optional shortcut snapshot in v1 checkpoints; validates visited map, unique site, and HP. Restores open collision geometry and partial barricade damage. Fix player/drop positions before writing boundary save. Return remaining live dimension loot to entrance, retain existing main-map loot; no auto-credit or duplicated rewards. Campaign map-transition loot policy unchanged. Manual boundary saving remains required, no mid-wave crash recovery. V76.4 CI passed. Browser storage failure and physical-device QA remain open.
+
+
+## V76.6 — Mobile stability
+Safe-area cinematic layout and 44px minimum controls, lifecycle clock reset including cinema, pagehide/pageshow handling, background score timer cancellation and closed audio context recovery, release captured pointers on input reset, guard zero-size pointer mapping. Offline combat stays paused after return; online pause semantics unchanged. V76.5 CI passed. Tests use deterministic DOM/audio doubles, not actual iOS/Android devices; visual viewport and native background/audio interruption QA remain open.
