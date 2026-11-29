@@ -8493,8 +8493,8 @@ function paintEnemyMaterialDetail(g,e,phase,less){
 }
 function roundNumber(n){return Number.isFinite(n)?n:1}
 function drawEvolvingEnemy(g,e,phase,round,less=false){
- pixelEnemy(g,e.type,phase,e.lunge||0,e.attack??1);
- paintWaveHorror(g,e.type,e.artWave??round,e.artSeed??0,phase,less);paintEnemyMaterialDetail(g,e,phase,less)
+ nightmareMobBack(g,e,phase,less);pixelEnemy(g,e.type,phase,e.lunge||0,e.attack??1);
+ paintWaveHorror(g,e.type,e.artWave??round,e.artSeed??0,phase,less);paintEnemyMaterialDetail(g,e,phase,less);nightmareMobFace(g,e,phase,less)
 }
 
 // V75.19 — health-driven boss anatomy, distinct material and anchors for each identity.
@@ -8553,12 +8553,108 @@ function paintBossAscension(g,e,phase=0,less=false){
  g.restore();return true
 }
 
+
+// V75.34 — Nightmare silhouettes and bounded, deterministic horror VFX.
+// Presentation only: no hitboxes, damage, network or gameplay RNG changes.
+const nightmareMorphStates=new WeakMap();
+function nightmarePolygon(g,col,p){g.fillStyle=col;g.beginPath();g.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.closePath();g.fill()}
+function nightmareRect(g,c,x,y,w,h){g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),Math.max(1,Math.round(w)),Math.max(1,Math.round(h)))}
+function nightmareMobBack(g,e,phase,less){
+ const art=waveHorrorArt[e.type];if(!art||e.dimensionMob)return;
+ const [map,ey,my,mw,side,v]=art,[dark,mid,hot,bone]=waveHorrorPalette[map],growth=waveHorrorLevel(e.artWave??wave),t=less?0:Math.round(Math.sin(phase*1.7+(e.artSeed||0))*2),seed=e.artSeed||0;
+ const ink='#100b14',n=growth>.55?3:2;
+ g.save();
+ for(let i=0;i<n;i++){
+  const sign=((i+seed)%2)?1:-1,base=sign*(side-5),y=-14+v*2+i*6,reach=side+5+Math.round(growth*7)+i*3,k=sign*reach,tip=y-10-i*3+t*sign;
+  let p;
+  if(map==='basement')p=[base,y-4,sign*(reach-7),y-10,k,tip+4,k+sign*3,tip+13,sign*(reach-5),y+3,base,y+6];
+  else if(map==='forest')p=[base,y+5,sign*(reach-8),y-8,k,tip,k-sign*3,tip+8,sign*(reach-1),y+5,base,y+9];
+  else if(map==='foodcourt')p=[base,y-3,sign*(reach-3),tip,k,tip+2,k,y+7,sign*(reach-7),y+10,base,y+5];
+  else if(map==='cemetery')p=[base,y-5,sign*(reach-6),tip,k,tip-3,k-sign*4,tip+9,sign*(reach-7),y+2,base,y+6];
+  else p=[base,y+4,sign*(reach-8),y-8,k,tip,k-sign*2,tip+10,sign*(reach-6),y+5,base,y+9];
+  nightmarePolygon(g,ink,p);
+  nightmarePolygon(g,mid,[base,y+1,sign*(reach-7),y-6,k-sign*2,tip+3,sign*(reach-6),y+4]);
+  nightmareRect(g,map==='cemetery'||map==='slaughter'?bone:hot,k-sign*3,tip+3,2,3);
+ }
+ g.restore();
+}
+function nightmareMobFace(g,e,phase,less){
+ const art=waveHorrorArt[e.type];if(!art||e.dimensionMob)return;
+ const [map,ey,my,mw,side,v]=art,[dark,mid,hot,bone]=waveHorrorPalette[map],growth=waveHorrorLevel(e.artWave??wave),seed=e.artSeed||0,flip=seed%2?1:-1,open=e.animCue===1?2:e.lunge>0?3:0;
+ const t=less?0:Math.round((Math.sin(phase*2.4+seed)+1)*growth),x=e.type==='chainHound'?19:e.type==='hands'?flip*14:0;
+ g.save();
+ if(!['eye','cableMite','siren','hands'].includes(e.type)){
+  const w=Math.max(5,Math.round(mw*.62+growth*4)),h=3+Math.round(growth*3)+open+t,left=x-Math.floor(w/2);
+  nightmareRect(g,dark,left-1,my-1,w+2,h+2);nightmareRect(g,'#0d0810',left,my,w,h);
+  for(let j=1;j<w-1;j+=3){nightmareRect(g,bone,left+j,my,1,2);if(h>=5)nightmareRect(g,bone,left+j+1,my+h-1,1,1)}
+  nightmareRect(g,mid,left+1,my+h,w-2,1);
+ }
+ const count=growth>.6?3:2;
+ for(let i=0;i<count;i++){
+  const ex=x+(i===2?flip*7:i===0?-4:2),yy=ey-(i===2?5:0);
+  nightmareRect(g,'#0d0810',ex-1,yy-1,4,4);nightmareRect(g,hot,ex,yy,2,2);nightmareRect(g,'#f5ded0',ex,yy,1,1);
+ }
+ if(growth>.35){for(let i=0;i<2;i++){const yy=my+4+i*3,xx=flip*(4+i*2);nightmareRect(g,dark,xx,yy,2,3);nightmareRect(g,mid,xx+flip,yy+1,1,2)}}
+ g.restore();
+}
+function nightmareBossBack(g,e,phase,less){
+ const id=e.bossId||0,[kind,ey,my,width,shoulder,mid,hot]=bossFuryArt[id]||bossFuryArt[0],f=bossFuryLevel(e),n=f===2?4:f===1?3:2,ink='#100916';
+ const family=['coil','pipe','bell','vent','cabinet'].includes(kind)?1:['veil','void','widow'].includes(kind)?2:['spore','root'].includes(kind)?3:0;
+ g.save();
+ for(let i=0;i<n;i++)for(const side of [-1,1]){
+  const reach=shoulder+12+f*10+i*4,y=-20+i*11,tip=-32-f*8-i*5+(less?0:Math.round(Math.sin(phase*(1.3+i*.2)+side+i)*4)),x=side*reach,base=side*(shoulder-5);
+  let p;
+  if(family===1)p=[base,y-6,side*(reach-12),tip,x,tip,x+side*4,tip+12,side*(reach-4),y+14,base,y+8];
+  else if(family===2)p=[base,y-6,side*(reach-14),tip,x,tip-7,x+side*5,tip+16,side*(reach-8),y+17,base,y+7];
+  else if(family===3)p=[base,y+6,side*(reach-15),tip+5,x,tip-8,x-side*4,tip+5,side*(reach-7),y+15,base,y+12];
+  else p=[base,y+6,side*(reach-13),tip,x,tip-4,x-side*2,tip+12,side*(reach-9),y+17,base,y+10];
+  nightmarePolygon(g,ink,p);nightmarePolygon(g,mid,[base,y+3,side*(reach-12),tip+5,x-side*3,tip+2,side*(reach-8),y+10,base,y+7]);
+  if(family===1){for(let j=0;j<3;j++)nightmareRect(g,hot,x-side*5,tip+5+j*5,3,2)}
+  else{nightmarePolygon(g,family===0?'#d0b9a4':hot,[side*(reach-11),tip+8,x-side*2,tip+1,side*(reach-7),tip+13]);}
+ }
+ g.restore();
+}
+function nightmareBossFace(g,e,phase,less){
+ const id=e.bossId||0,[kind,ey,my,width,shoulder,mid,hot]=bossFuryArt[id]||bossFuryArt[0],f=bossFuryLevel(e);
+ if(!f)return;
+ const metal=['coil','pipe','bell','vent','cabinet','blade'].includes(kind),spectral=['veil','void','widow'].includes(kind),y=my+2,h=5+f*3+(less?0:Math.round((Math.sin(phase*2.1)+1)*2)),w=Math.max(13,Math.round(width*.8)+f*3),left=-Math.floor(w/2);
+ g.save();
+ nightmarePolygon(g,'#120a15',[left-3,y-3,left+2,y-6,-left-2,y-6,-left+3,y-3,-left+4,y+h-2,-left-3,y+h+4,left+3,y+h+4,left-4,y+h-2]);
+ nightmareRect(g,mid,left,y-2,w,h+4);nightmareRect(g,'#0c0710',left+2,y,w-4,h);
+ for(let j=3;j<w-3;j+=4){nightmareRect(g,metal?hot:spectral?'#d9c1f1':'#e1cbb4',left+j,y,2,2+f);nightmareRect(g,metal?'#a9a8b0':'#a48a86',left+j+1,y+h-2,1,2)}
+ if(spectral)nightmareRect(g,hot,-2,y+2,4,Math.max(2,h-4));
+ if(f===2){for(let i=0;i<5;i++){const xx=-12+i*6,yy=ey-9-(i%2)*4;nightmareRect(g,'#100916',xx-1,yy-1,5,5);nightmareRect(g,hot,xx,yy,3,2)}}
+ g.restore();
+}
+function nightmareAura(g,e,phase,less){
+ if(!horrorFx)return;
+ const boss=e.type==='boss',f=boss?bossFuryLevel(e):0,cue=e.animCue||0;
+ if(!boss&&!cue&&!e.elite&&!e.champion&&!e.dimensionMob)return;
+ const art=boss?(bossFuryArt[e.bossId]||bossFuryArt[0]):waveHorrorArt[e.type];
+ const color=boss?art[5]:e.dimensionMob?.color|| (art?waveHorrorPalette[art[0]][2]:'#d5a1b3');
+ const radius=boss?29+f*7:Math.max(9,e.r||9)+3;
+ g.save();
+ if(boss&&!less){
+  g.globalAlpha=.18+f*.045;g.strokeStyle=color;g.lineWidth=2;g.beginPath();g.ellipse(0,5,radius+7,(radius+7)*.46,0,0,Math.PI*2);g.stroke();
+  for(let i=0;i<6+f*3;i++){const a=i*2.399+phase*.27,x=Math.cos(a)*(radius+4),y=Math.sin(a)*radius*.45-((phase*5+i*11)%30+30)%30;g.globalAlpha=.22+(i%3)*.10;nightmareRect(g,color,x,y,2+(i%2),2+(i%3))}
+ }
+ if(cue===1){g.globalAlpha=.65;g.strokeStyle='#ffc58a';g.lineWidth=1;g.beginPath();g.ellipse(0,5,radius+3,(radius+3)*.5,0,0,Math.PI*2);g.stroke();for(let i=0;i<4;i++){const a=i*Math.PI/2;nightmareRect(g,'#ffd7a5',Math.cos(a)*(radius+5),5+Math.sin(a)*(radius+5)*.5,2,2)}}
+ if(boss){
+  let st=nightmareMorphStates.get(e);
+  if(!st||f<st.f){st={f,at:-Infinity};nightmareMorphStates.set(e,st)}
+  if(f>st.f){st.f=f;st.at=horrorTime}
+  const age=horrorTime-st.at;
+  if(!less&&age>=0&&age<.85){const p=age/.85,rr=radius+8+p*35;g.globalAlpha=(1-p)*.75;g.strokeStyle=color;g.lineWidth=2;g.beginPath();g.ellipse(0,5,rr,rr*.55,0,0,Math.PI*2);g.stroke();for(let i=0;i<12;i++){const a=i*Math.PI/6;nightmareRect(g,i%2?color:'#e8c6a8',Math.cos(a)*rr,Math.sin(a)*rr*.55-p*25,3,3)}}
+ }
+ g.restore();
+}
+
 function drawEnemy(e){
  const motion=enemyMotionPose(e,reduceMotion||!horrorFx),phase=motion.phase,boss=e.type==='boss';
- ctx.save();ctx.translate(Math.round(e.x),Math.round(e.y));const shadow=boss?31:Math.max(9,e.r||9);paintActorContact(ctx,selectedMap,shadow,Math.round(shadow*.65));
+ ctx.save();ctx.translate(Math.round(e.x),Math.round(e.y));const shadow=boss?31:Math.max(9,e.r||9);paintActorContact(ctx,selectedMap,shadow,Math.round(shadow*.65));nightmareAura(ctx,e,phase,reduceMotion||!horrorFx);
  const fury=boss?bossFuryLevel(e):0,furyT=reduceMotion||!horrorFx?0:fury*Math.sin(phase*2.6);const feeding=state==='death'?feedingPose(e):null,chew=feeding&&!reduceMotion?feeding.open:0,corruption=boss||reduceMotion||!horrorFx?0:waveHorrorLevel(e.artWave??wave),strain=corruption*Math.sin(phase*2.1+(e.artSeed||0));
  ctx.save();ctx.translate(0,motion.bob+Math.round(chew*3));ctx.rotate(motion.lean+chew*.06+strain*.045+furyT*.035);ctx.scale(motion.sx*(1+furyT*.025),motion.sy*(1+chew*.045+strain*.025-furyT*.018));
- if(boss){paintBossAscension(ctx,e,phase,reduceMotion||!horrorFx);ctx.scale(fury===2?1.18:fury===1?1.08:1,fury===2?1.20:fury===1?1.09:1);if(e.bossId>=13)paintHiddenBoss(ctx,bossProfile(e),e.stage||1,phase,!!e.charge);else if(e.bossId===12)paintFinalBoss(ctx,e.stage||1,phase,!!e.charge);else paintRosterBoss(ctx,e,phase,!!e.charge);paintBossFury(ctx,e,phase,reduceMotion||!horrorFx)}else if(e.elite){const q=eliteProfiles[e.elite];ctx.save();ctx.scale(1.35,1.35);drawEvolvingEnemy(ctx,e,phase,wave,reduceMotion||!horrorFx);if(feeding)paintFeedingJaw(ctx,e);ctx.restore();ctx.fillStyle=q.color;ctx.fillRect(-10,-43,20,2);ctx.fillRect(-8,-47,4,4);ctx.fillRect(4,-47,4,4);ctx.fillRect(-2,-50,4,7);drawPixelText(metaLabel(q),0,-57,7,q.color,'center');}else if(e.champion){ctx.save();ctx.scale(1.24,1.24);drawEvolvingEnemy(ctx,e,phase,wave,reduceMotion||!horrorFx);if(feeding)paintFeedingJaw(ctx,e);paintChampion(ctx,e);ctx.restore()}else if(e.dimensionMob)paintDimensionCreature(ctx,e,phase);else drawEvolvingEnemy(ctx,e,phase,wave,reduceMotion||!horrorFx);
+ if(boss){nightmareBossBack(ctx,e,phase,reduceMotion||!horrorFx);paintBossAscension(ctx,e,phase,reduceMotion||!horrorFx);ctx.scale(fury===2?1.18:fury===1?1.08:1,fury===2?1.20:fury===1?1.09:1);if(e.bossId>=13)paintHiddenBoss(ctx,bossProfile(e),e.stage||1,phase,!!e.charge);else if(e.bossId===12)paintFinalBoss(ctx,e.stage||1,phase,!!e.charge);else paintRosterBoss(ctx,e,phase,!!e.charge);paintBossFury(ctx,e,phase,reduceMotion||!horrorFx);nightmareBossFace(ctx,e,phase,reduceMotion||!horrorFx)}else if(e.elite){const q=eliteProfiles[e.elite];ctx.save();ctx.scale(1.35,1.35);drawEvolvingEnemy(ctx,e,phase,wave,reduceMotion||!horrorFx);if(feeding)paintFeedingJaw(ctx,e);ctx.restore();ctx.fillStyle=q.color;ctx.fillRect(-10,-43,20,2);ctx.fillRect(-8,-47,4,4);ctx.fillRect(4,-47,4,4);ctx.fillRect(-2,-50,4,7);drawPixelText(metaLabel(q),0,-57,7,q.color,'center');}else if(e.champion){ctx.save();ctx.scale(1.24,1.24);drawEvolvingEnemy(ctx,e,phase,wave,reduceMotion||!horrorFx);if(feeding)paintFeedingJaw(ctx,e);paintChampion(ctx,e);ctx.restore()}else if(e.dimensionMob)paintDimensionCreature(ctx,e,phase);else drawEvolvingEnemy(ctx,e,phase,wave,reduceMotion||!horrorFx);
  if(feeding&&(boss||!e.elite&&!e.champion))paintFeedingJaw(ctx,e);
  ctx.restore();if(state==='game'&&waveState==='fighting')paintEnemyCue(ctx,e,motion.cue);
  if(boss){
@@ -8890,7 +8986,7 @@ function draw(){
  for(const r of rings){if(!visibleWorld(r,view,r.r+8))continue;ctx.strokeStyle=r.color;const fade=clamp(r.life/r.maxlife,0,1);ctx.globalAlpha=fade*.23;ctx.lineWidth=6;ctx.beginPath();ctx.arc(r.x,r.y,r.r,0,TAU);ctx.stroke();ctx.globalAlpha=fade;ctx.lineWidth=1.5;ctx.stroke();ctx.globalAlpha=1;paintWeaponRing(ctx,r,fade)}
  for(const p of projectiles)if(visibleWorld(p,view,20))paintCombatProjectile(ctx,p);
  paintCombatPresentation(ctx,view,'under');
- const actors=enemies.filter(e=>!e.dead&&visibleWorld(e,view,e.type==='boss'?90:e.elite?70:45)&&(state!=='game'||fearActorVisible(e,local,nightmare)));if(visibleWorld(player,view,60))actors.push(player);if(coop&&visibleWorld(player2,view,60))actors.push(player2);actors.sort((a,b)=>a.y-b.y);for(const a of actors){if(a===player||a===player2)drawHero(a,chars.find(x=>x.id===a.charId)||chars[0],a===player2);else drawEnemy(a)}paintCombatPresentation(ctx,view,'over');
+ const actors=enemies.filter(e=>!e.dead&&visibleWorld(e,view,e.type==='boss'?112:e.elite?78:55)&&(state!=='game'||fearActorVisible(e,local,nightmare)));if(visibleWorld(player,view,60))actors.push(player);if(coop&&visibleWorld(player2,view,60))actors.push(player2);actors.sort((a,b)=>a.y-b.y);for(const a of actors){if(a===player||a===player2)drawHero(a,chars.find(x=>x.id===a.charId)||chars[0],a===player2);else drawEnemy(a)}paintCombatPresentation(ctx,view,'over');
  for(const p of particles){if(!visibleWorld(p,view,p.size+2))continue;ctx.globalAlpha=clamp(p.life/p.max,0,1);ctx.fillStyle=p.color;ctx.fillRect(Math.round(p.x),Math.round(p.y),p.size,p.size)}ctx.globalAlpha=1;
  for(const t of texts){if(!visibleWorld(t,view,48))continue;ctx.globalAlpha=clamp(t.life/.7,0,1);drawPixelText(t.s,t.x,t.y,7,t.color,'center')}ctx.globalAlpha=1;
  // subtle pixel horror vignette/flicker over the world
