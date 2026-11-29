@@ -2764,10 +2764,45 @@ function spatialTone(x,y,hz,duration=.16,volume=.055,type='sine'){
  if(typeof ac.createStereoPanner==='function'){const pan=ac.createStereoPanner();pan.pan.value=mix.pan;g.connect(pan);pan.connect(effectsGain);o.onended=()=>{spatialVoices=Math.max(0,spatialVoices-1);try{o.disconnect();g.disconnect();pan.disconnect()}catch(_){}}}else{g.connect(effectsGain);o.onended=()=>{spatialVoices=Math.max(0,spatialVoices-1);try{o.disconnect();g.disconnect()}catch(_){}}}
  o.start(at);o.stop(at+duration+.015);return true;
 }
+// V75.63 — Nightmare Soundscape: occluded creature foley and phantom footsteps.
+const nightmareSoundProfiles={"kitchen":{"noise":340,"tone":76,"pattern":"breath","period":3.9},"basement":{"noise":850,"tone":53,"pattern":"static","period":4.5},"foodcourt":{"noise":1250,"tone":190,"pattern":"static","period":4.1},"slaughter":{"noise":510,"tone":91,"pattern":"steps","period":3.6},"cemetery":{"noise":690,"tone":116,"pattern":"breath","period":5},"forest":{"noise":970,"tone":83,"pattern":"steps","period":4.4}};
+function soundscapePlan(map,index,fear,hidden,phantom){const s=nightmareSoundProfiles[map];if(!s)return null;const f=Math.max(0,Math.min(1,(Number.isFinite(fear)?fear:0)/100));const i=Math.max(0,Math.floor(index)||0);const kind=phantom?"steps":i%3===1?"breath":s.pattern;const gain=(phantom?.032:.046)*(hidden?.52:1)*(1+f*.15);return {kind,frequency:s.tone,cutoff:Math.round(s.noise*(hidden?.43:1)),gain,period:s.period*(1-.18*f),duration:kind==="steps"?.59:kind==="static"?.37:.74}}
+function soundscapeSource(list,p,see,index){if(!p||p.dead)return null;let best=null,score=Infinity;for(const e of list){if(!e||e.dead||e.type==="boss"||e.pursuer||!Number.isFinite(e.x)||!Number.isFinite(e.y))continue;const d=Math.hypot(e.x-p.x,e.y-p.y);if(d<65||d>235)continue;const hidden=!see(p.x,p.y,e.x,e.y),value=d+(hidden?-40:25)+((index+(e.artSeed||0))%4)*8;if(value<score){score=value;best={x:e.x,y:e.y,hidden,phantom:false}}}return best}
+function soundscapePhantom(p,index,walkable,see,list){if(!p||p.dead)return null;for(let i=0;i<8;i++){const a=((index*3+i)%8)*Math.PI/4,d=i%2?158:123,x=p.x+Math.cos(a)*d,y=p.y+Math.sin(a)*d;if(!walkable(x,y)||see(p.x,p.y,x,y)||list.some(e=>!e.dead&&Math.hypot(e.x-x,e.y-y)<55))continue;return {x,y,hidden:true,phantom:true}}return null}
+function soundscapeEnvelope(kind){return kind==="steps"?[[0,.0001],[.05,1],[.16,.0001],[.31,.0001],[.36,.72],[.55,.0001]]:kind==="static"?[[0,.0001],[.04,.7],[.12,.17],[.19,1],[.34,.0001]]:[[0,.0001],[.15,.25],[.32,1],[.53,.38],[.72,.0001]]}
+function soundscapeClock(q,dt,blocked,period){if(!Number.isFinite(dt)||dt<=0)return false;if(blocked){q.wait=Math.max(.8,q.wait);return false}q.wait-=Math.min(.1,dt);if(q.wait>0)return false;q.wait=period;return true}
+let nightmareSound=null;
+function resetNightmareSound(){nightmareSound=null}
+function playNightmareFoley(source,plan,p){
+ if(!audioReady()||!musicNoise||!source||!plan||spatialVoices>=2)return false;
+ const mix=spatialMix(source.x,source.y,p),volume=plan.gain*mix.gain;if(volume<.001)return false;
+ const ac=audioCtx,t=ac.currentTime,src=ac.createBufferSource(),filter=ac.createBiquadFilter(),gain=ac.createGain(),pan=typeof ac.createStereoPanner==='function'?ac.createStereoPanner():null;
+ src.buffer=musicNoise;src.loop=true;src.playbackRate.value=plan.kind==='steps'?.72:plan.kind==='static'?1.4:.55;
+ filter.type='lowpass';filter.frequency.value=plan.cutoff;filter.Q.value=plan.kind==='static'?2:.8;
+ src.connect(filter);filter.connect(gain);if(pan){pan.pan.value=mix.pan;gain.connect(pan);pan.connect(effectsGain)}else gain.connect(effectsGain);
+ for(const [at,v] of soundscapeEnvelope(plan.kind)){const level=Math.max(.0001,v*volume);if(at===0)gain.gain.setValueAtTime(level,t);else gain.gain.linearRampToValueAtTime(level,t+at)}
+ gain.gain.linearRampToValueAtTime(.0001,t+plan.duration);
+ spatialVoices++;src.onended=()=>{spatialVoices=Math.max(0,spatialVoices-1);try{src.disconnect();filter.disconnect();gain.disconnect();pan?.disconnect()}catch(_){}};
+ src.start(t);src.stop(t+plan.duration+.015);return true;
+}
+function tickNightmareSound(dt,p){
+ if(!soloRun||coop||onlineMode||dimension||!horrorFx||!audioReady()||!p||p.dead||!nightmareSoundProfiles[selectedMap]){resetNightmareSound();return}
+ if(!nightmareSound||nightmareSound.map!==selectedMap||nightmareSound.wave!==wave)nightmareSound={map:selectedMap,wave,index:0,wait:2.6};
+ const q=nightmareSound,b=horrorDirector?.behavior,fear=nightmare?.fear||0;
+ const blocked=!!boss||horrorTime-warningAt<1.1||p.hp/p.maxhp<.30||horrorDirector?.phase!=='build'||b?.mode==='protected'||b?.mode==='recovery'||b?.mode==='fighting'||!!nightmare?.inside||!!nightmare?.hunter||!!nightmare?.anomaly||!!nightmare?.echo||!!corridorOmen.active||hazards.some(h=>h.damage>0&&h.remaining>0)||spatialVoices>=2;
+ const period=soundscapePlan(selectedMap,q.index,fear,false,false).period;
+ if(!soundscapeClock(q,dt,blocked,period))return;
+ const i=q.index++,phantom=fear>=45&&i%4===3&&mazeActive();
+ const source=(phantom?soundscapePhantom(p,i,(x,y)=>mazePoint(x,y,10),mazeCanHit,enemies):null)||soundscapeSource(enemies,p,mazeCanHit,i);
+ if(!source){q.wait=1.5;return}
+ const plan=soundscapePlan(selectedMap,i,fear,source.hidden,source.phantom);
+ if(playNightmareFoley(source,plan,p)&&!source.phantom&&npcVoiceEnabled&&i%3===0&&spatialVoices<2)spatialTone(source.x,source.y,plan.frequency,.30,source.hidden?.014:.025,'triangle');
+}
+
 function updateSpatialAudio(dt){
  if(state!=='game'||waveState!=='fighting'||!horrorFx)return;
  const p=onlineMode&&isOnlineGuest?player2:player;if(p.dead)return;
- spatialTimer-=dt;if(spatialTimer<=0){spatialTimer=1.8;const threat=nearestEnemy(p);if(threat&&!threat.dead){const t=arenaScores[selectedMap]||arenaScores.kitchen;spatialTone(threat.x,threat.y,threat.type==='boss'?43:t.tone,.19,.045,'triangle')}}
+ if(soloRun&&!coop&&!onlineMode&&!dimension){tickNightmareSound(dt,p)}else {spatialTimer-=dt;if(spatialTimer<=0){spatialTimer=1.8;const threat=nearestEnemy(p);if(threat&&!threat.dead){const t=arenaScores[selectedMap]||arenaScores.kitchen;spatialTone(threat.x,threat.y,threat.type==='boss'?43:t.tone,.19,.045,'triangle')}}}
  const tension=tensionLevel(p.hp/Math.max(1,p.maxhp),nightmare?.fear||0,!!boss);heartbeatTimer-=dt;if(tension>0&&heartbeatTimer<=0){heartbeatTimer=tension===2?.62:1.15;spatialTone(p.x,p.y,58,.12,.04,'sine')}else if(!tension)heartbeatTimer=0;
  ambientTimer-=dt;if(ambientTimer<=0){const q=directorAmbient(horrorDirector,soundscapeEvent(selectedMap,ambientIndex++,tension));ambientTimer=q.period;const fixtures=arenaLights[selectedMap]||arenaLights.kitchen;let source=fixtures[0],best=Infinity;for(const f of fixtures){const d=(f[0]-p.x)**2+(f[1]-p.y)**2;if(d<best){best=d;source=f}}if(source)spatialTone(source[0],source[1],q.hz,q.duration,q.volume,q.type)}
 }
@@ -6782,7 +6817,7 @@ function paintTrialDirection(g,q,view){
  const dx=x-view.w/2,dy=y-view.h/2,k=Math.min((view.w/2-25)/Math.max(1,Math.abs(dx)),(view.h/2-36)/Math.max(1,Math.abs(dy)));
  g.save();g.translate(Math.round(view.w/2+dx*k),Math.round(view.h/2+dy*k));g.rotate(Math.atan2(dy,dx));g.strokeStyle=trialThemes[q.map].color;g.lineWidth=1;g.strokeRect(-4,-4,8,8);g.beginPath();g.moveTo(5,-4);g.lineTo(10,0);g.lineTo(5,4);g.stroke();g.restore();
 }
-function clearCombatPresentation(){resetMonsterEcosystem();resetNightmareWeather();resetHeroBarks();resetDimensions();clearPersonalStory();impactMarks=[];dashGhosts=[];deathSprites=[];breakableProps=[];propImpactLedger=new WeakMap();dynamicHorror=null;horrorDirector=null;fieldRecord=null;arenaTrial=null;shake=0}
+function clearCombatPresentation(){resetNightmareSound();resetMonsterEcosystem();resetNightmareWeather();resetHeroBarks();resetDimensions();clearPersonalStory();impactMarks=[];dashGhosts=[];deathSprites=[];breakableProps=[];propImpactLedger=new WeakMap();dynamicHorror=null;horrorDirector=null;fieldRecord=null;arenaTrial=null;shake=0}
 function addImpact(e,d,owner){if(!horrorFx||reduceMotion)return;const q=impactProfile(d,e.type==='boss'),source=owner==='p1'?player:owner==='p2'?player2:null;pushFx(impactMarks,{x:e.x,y:e.y-8,...q,material:enemyImpactMaterial(e),heavy:e.type==='boss'||d>=60,angle:source?Math.atan2(e.y-source.y,e.x-source.x):0,scar:source?.charId==='scar',vesa:source?.charId==='vesa',nyx:source?.charId==='nyx',mage:source?.charId==='pelmage',shiv:source?.charId==='assassin',golem:source?.charId==='golem',warden:source?.charId==='warden',voidArt:source?.charId==='revenant',max:q.life},COMBAT_FX.marks)}
 // V71.2 — Individual death choreography, visual only.
 const enemyDeathArt={
