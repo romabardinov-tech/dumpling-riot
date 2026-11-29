@@ -6853,7 +6853,7 @@ function paintBossDeath(g,q,t){
  if(q.bossId>=13)paintHiddenBoss(g,bossProfile(q),q.stage||1,0,false);
  else if(q.bossId===12)paintFinalBoss(g,q.stage||1,0,false);
  else paintRosterBoss(g,q,0,false,false);
- paintBossFury(g,q,0,true,2);
+ paintBossFury(g,q,0,true,2);paintBossEvolution(g,q,0,true,true);
  g.restore();
  g.save();ring(12+reach*u,primary,.38*fade);
  if(mode==='bell'||mode==='void'||mode==='furnace')ring(8+reach*.78*u,accent,.26*fade);
@@ -10214,6 +10214,83 @@ function paintBossFury(g,e,phase=0,less=false,forced=null){
 }
 
 // Large second form uses a distinct silhouette behind the original recognizable core.
+// V75.58 — Boss Evolution: 15 identity-specific silhouettes, synchronized to existing attack state.
+const bossEvolutionForms=[["cleaver","#57313a","#a66c62","#f6b9a0",35,3],["furnace","#492726","#a4613d","#ffd095",38,4],["circuit","#223949","#4987a0","#afefff",30,3],["pipe","#253d44","#588c85","#b6e9d4",35,3],["neon","#49233e","#92577d","#ffb3e2",32,3],["cabinet","#453a30","#8e7950","#ffe2a0",39,4],["blade","#38323d","#86747a","#f5e1c0",33,3],["conveyor","#45282c","#9e6358","#ff9a80",42,4],["veil","#352744","#776084","#e1c7ff",31,3],["ossuary","#413a36","#93846c","#f3e3c6",34,4],["spores","#2f422d","#718a54","#d2eea5",38,4],["roots","#2d392a","#687e45","#b7e49a",32,3],["halo","#35223f","#866091","#f0c2ff",39,4],["bell","#46362c","#a48151","#ffe0a5",36,4],["widow","#243e3d","#50867c","#bbf1dc",33,4]];
+function bossEvolutionLevel(e){if(!e||!(e.maxhp>0)||!Number.isFinite(e.hp))return 0;return e.hp/e.maxhp<=.30?2:e.hp/e.maxhp<=.60?1:0}
+function bossEvolutionMotion(e,phase,less){
+ const n=bossEvolutionLevel(e),charge=!!e.charge,volley=!!e.volley,combo=(e.comboWindup||0)>0,shift=(e.phaseShift||0)>0,recover=(e.chargeRecover||0)>0||((e.comboRecover||0)>0&&!combo);
+ const mode=shift?'morph':charge?'charge':volley?'volley':combo?'combo':recover?'recover':'idle';
+ const flex=mode==='charge'?1:mode==='volley'?.8:mode==='combo'?.65:mode==='morph'?.35:mode==='recover'?-.35:0;
+ const drift=less?0:Math.round(Math.sin(phase*1.25)*2);
+ return {n,mode,flex,drift,spread:Math.round(n*7+flex*8),lift:Math.round(flex*7)+drift};
+}
+function renderBossEvolution(g,spec,pose,front=false){
+ const [kind,dark,mid,hot,base,count]=spec,{n,mode,spread,lift,drift}=pose;if(n<=0)return;
+ const ink='#100a15',bone='#ded3bd',w=base+spread;
+ const R=(c,x,y,a,b)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),Math.max(1,Math.round(a)),Math.max(1,Math.round(b)))};
+ const P=(c,p)=>{g.fillStyle=c;g.beginPath();g.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.closePath();g.fill()};
+ const L=(c,p,l=1)=>{g.strokeStyle=c;g.lineWidth=l;g.beginPath();g.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.stroke()};
+ const disc=(c,x,y,r)=>{g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill()};
+ const plate=(s,x,y,wide,h)=>{R(ink,x-wide/2,y,wide,h);R(mid,x-wide/2+2,y+2,wide-4,h-4);R(hot,x-wide/2+2,y+2,wide-4,2)};
+ if(front){
+  // Attacks open the appropriate core, with an unmistakable silhouette; no new damage cue.
+  const a=mode==='volley'||mode==='combo'||mode==='charge',c=a?hot:mid;
+  if(['furnace','circuit','pipe','cabinet','conveyor','bell'].includes(kind)){
+   const r=8+n*2;R(ink,-r,0,r*2,12);R(dark,-r+2,2,r*2-4,8);for(let i=0;i<count;i++)R(c,-r+3+i*4,3,2,a?6:3);
+  }else if(['halo','veil','widow','neon'].includes(kind)){
+   const y=-9;P(ink,[-11,y,0,y-10,11,y,0,y+12]);P(c,[-7,y,0,y-6,7,y,0,y+7]);R(ink,-2,y-3,4,6);
+  }else{
+   // Ribbed collar or segmented shell, not a replacement for the existing eyes/mouth.
+   for(const s of [-1,1])for(let i=0;i<n+1;i++){R(ink,s*(9+i*4)-2,11+i*3,5,4);R(c,s*(9+i*4)-1,11+i*3,3,1)}
+  }
+  return;
+ }
+ for(const s of [-1,1]){
+  const x=s*w;
+  switch(kind){
+  case 'cleaver':
+   P(ink,[s*17,-17,s*30,-34-lift,x+s*13,-30-lift,x+s*8,7,x-4*s,14,s*22,1]);
+   P(mid,[s*25,-18,s*32,-29-lift,x+s*9,-26-lift,x+s*4,4,x-3*s,9,s*25,-1]);L(hot,[x+s*8,-24-lift,x+s*4,4,x-3*s,9],2);
+   if(n===2)P(bone,[s*20,10,x,15,x+s*8,24,s*27,24]);break;
+  case 'furnace':
+   for(let i=0;i<count;i++){let xx=s*(21+i*9),y=-30-i*4-lift,h=19+n*6;plate(s,xx,y,9,h);R(hot,xx-2,y+4,4,5);R(dark,xx-1,y+10,2,h-13)}
+   if(n===2){P(ink,[s*18,4,x+s*10,10,x+s*10,29,s*23,22]);R(hot,s*31-3,15,6,3)}break;
+  case 'circuit':
+   for(let i=0;i<n+2;i++){let y=-35+i*17,xx=s*(w+i*3);L(ink,[s*16,y,s*25,y-12-lift,xx,y-12-lift,xx,y+9],5);L(mid,[s*16,y,s*25,y-12-lift,xx,y-12-lift,xx,y+9],3);R(hot,xx-3,y+6,6,4);L(hot,[xx-2,y-9-lift,xx+2,y-5-lift,xx-1,y],1)}break;
+  case 'pipe':
+   for(let i=0;i<n+1;i++){let y=-24+i*19,xx=s*(w+4*i);L(ink,[s*14,y,xx,y-8-lift,xx,y+9,s*(w-10),y+9],10);L(mid,[s*14,y,xx,y-8-lift,xx,y+9,s*(w-10),y+9],6);R(hot,xx-3,y-3,6,3);R(dark,xx-5,y+7,10,4)}break;
+  case 'neon':
+   for(let i=0;i<n+2;i++){const y=-28+i*18,xx=s*(w+5);P(ink,[s*17,y,xx,y-15-lift,xx+s*5,y-5-lift,s*27,y+12]);L(mid,[s*18,y,xx,y-14-lift,xx+s*5,y-5-lift,s*27,y+12],3);L(hot,[s*23,y,xx-s*4,y-10-lift],1)}break;
+  case 'cabinet':
+   for(let i=0;i<n+1;i++){const xx=s*(w-4),y=-35+i*23;plate(s,xx,y,25,21);for(let j=0;j<3;j++){R(dark,xx-9+j*7,y+5,5,10);R(hot,xx-8+j*7,y+6,3,2)}}break;
+  case 'blade':
+   for(let i=0;i<count+(n===2?1:0);i++){const y=-36+i*17,xx=s*(w+7);P(ink,[s*18,y,xx,y-14-lift,xx+s*7,y-11-lift,xx-s*7,y+14,s*20,y+7]);P(mid,[s*22,y+1,xx,y-10-lift,xx+s*4,y-9-lift,xx-s*8,y+10]);L(hot,[xx+s*4,y-9-lift,xx-s*8,y+10],2)}break;
+  case 'conveyor':
+   for(let i=0;i<n+1;i++){const xx=s*(w-4),y=-32+i*26;plate(s,xx,y,29,21);for(let j=-10;j<=10;j+=5){R(dark,xx+j,y+4,3,13);R(hot,xx+j,y+4,2,3)}}
+   if(n===2)P(mid,[s*16,12,x+s*9,18,x+s*5,32,s*19,26]);break;
+  case 'veil':
+   for(let i=0;i<n+2;i++){let y=-34+i*18;P(ink,[s*14,y,s*28,y-9,x+s*7,y+12+lift,x-s*6,y+24,s*25,y+10]);P(mid,[s*20,y,s*29,y-5,x+s*2,y+12+lift,x-s*8,y+19,s*26,y+6]);L(hot,[x-s*5,y+11+lift,x-s*8,y+18],1)}break;
+  case 'ossuary':
+   for(let i=0;i<count+n-1;i++){let y=-33+i*14,xx=s*(w-3+i%2*5);L(ink,[s*16,y,s*27,y-9,xx,y-12-lift,xx+s*7,y-3-lift],7);L(mid,[s*16,y,s*27,y-9,xx,y-12-lift,xx+s*7,y-3-lift],4);R(bone,xx-3,y-13-lift,6,5);R(bone,xx+s*7-2,y-4-lift,4,4)}break;
+  case 'spores':
+   for(let i=0;i<n+2;i++){const xx=s*(w-2+i%2*8),y=-30+i*20-lift;L(dark,[s*18,y+12,xx,y],5);disc(ink,xx,y,12+i%2);disc(mid,xx,y,9+i%2);R(hot,xx-5,y-4,3,3);R(hot,xx+3,y-2,2,2);R(hot,xx-1,y+4,2,2)}break;
+  case 'roots':
+   for(let i=0;i<n+2;i++){const y=-30+i*18,xx=s*(w+7);L(ink,[s*14,y,s*26,y+8,xx,y-5-lift,xx+s*6,y+14],7);L(mid,[s*14,y,s*26,y+8,xx,y-5-lift,xx+s*6,y+14],4);L(hot,[xx,y-5-lift,xx+s*5,y-16-lift],2);L(hot,[xx,y-5-lift,xx-s*7,y-10-lift],1)}break;
+  case 'halo':
+   for(let i=0;i<count+n-1;i++){const a=(i+1)*Math.PI/(count+n),xx=s*Math.round(Math.sin(a)*(w+5)),y=Math.round(-Math.cos(a)*(w+5)-13-lift);P(ink,[xx,y-9,xx+9,y,xx,y+9,xx-9,y]);P(mid,[xx,y-6,xx+6,y,xx,y+6,xx-6,y]);R(hot,xx-1,y-1,2,2)}break;
+  case 'bell':
+   for(let i=0;i<n+2;i++){const xx=s*(w-5+i%2*8),y=-34+i*20-lift;L(ink,[s*17,y-9,xx,y-9,xx,y+4],5);L(mid,[s*17,y-9,xx,y-9,xx,y+4],3);P(ink,[xx-7,y-4,xx+7,y-4,xx+11,y+10,xx-11,y+10]);P(mid,[xx-5,y-2,xx+5,y-2,xx+8,y+8,xx-8,y+8]);R(hot,xx-7,y+7,14,2)}break;
+  case 'widow':
+   for(let i=0;i<count+n-1;i++){const y=-30+i*13,xx=s*(w+i%2*8);L(ink,[s*16,y,s*29,y-14-lift,xx,y-7-lift,xx+s*6,y+18],6);L(mid,[s*16,y,s*29,y-14-lift,xx,y-7-lift,xx+s*6,y+18],3);L(hot,[xx,y-7-lift,xx+s*6,y+18],1)}break;
+  }
+ }
+}
+function paintBossEvolution(g,e,phase,less,front=false){
+ const spec=bossEvolutionForms[e.bossId];if(!spec||!horrorFx)return;
+ const pose=bossEvolutionMotion(e,phase,less);if(!pose.n)return;
+ g.save();renderBossEvolution(g,spec,pose,front);g.restore();
+}
+
 function paintBossAscension(g,e,phase=0,less=false){
  const f=bossFuryLevel(e);if(!f)return false;
  const id=e.bossId||0,[kind,ey,my,width,shoulder,mid,hot]=bossFuryArt[id]||bossFuryArt[0],ink='#130b18',t=less?0:Math.round(Math.sin(phase*2.4)*3),reach=f===2?64:49,height=f===2?63:49;
@@ -10332,7 +10409,7 @@ function drawEnemy(e){
  ctx.save();ctx.translate(Math.round(e.x),Math.round(e.y));const shadow=boss?31:Math.max(9,e.r||9);paintActorContact(ctx,selectedMap,shadow,Math.round(shadow*.65));nightmareAura(ctx,e,phase,reduceMotion||!horrorFx);
  const fury=boss?bossFuryLevel(e):0,furyT=reduceMotion||!horrorFx?0:fury*Math.sin(phase*2.6);const feeding=state==='death'?feedingPose(e):null,chew=feeding&&!reduceMotion?feeding.open:0,corruption=boss||reduceMotion||!horrorFx?0:waveHorrorLevel(e.artWave??wave),strain=corruption*Math.sin(phase*2.1+(e.artSeed||0));
  ctx.save();ctx.translate(0,motion.bob+Math.round(chew*3));ctx.rotate(motion.lean+chew*.06+strain*.045+furyT*.035+(horrorFx?anatomyPose(e,anatomyDamageStage(e),phase,reduceMotion).lean:0));ctx.scale(motion.sx*(1+furyT*.025),motion.sy*(1+chew*.045+strain*.025-furyT*.018));
- if(boss){nightmareBossBack(ctx,e,phase,reduceMotion||!horrorFx);paintBossAscension(ctx,e,phase,reduceMotion||!horrorFx);ctx.scale(fury===2?1.18:fury===1?1.08:1,fury===2?1.20:fury===1?1.09:1);if(e.bossId>=13)paintHiddenBoss(ctx,bossProfile(e),e.stage||1,phase,!!e.charge);else if(e.bossId===12)paintFinalBoss(ctx,e.stage||1,phase,!!e.charge);else paintRosterBoss(ctx,e,phase,!!e.charge);paintBossFury(ctx,e,phase,reduceMotion||!horrorFx);nightmareBossFace(ctx,e,phase,reduceMotion||!horrorFx)}else if(e.pursuer){paintNightmarePursuer(ctx,e,phase)}else if(e.elite){const q=eliteProfiles[e.elite];ctx.save();ctx.scale(1.35,1.35);drawEvolvingEnemy(ctx,e,phase,wave,reduceMotion||!horrorFx);if(feeding)paintFeedingJaw(ctx,e);ctx.restore();ctx.fillStyle=q.color;ctx.fillRect(-10,-43,20,2);ctx.fillRect(-8,-47,4,4);ctx.fillRect(4,-47,4,4);ctx.fillRect(-2,-50,4,7);drawPixelText(metaLabel(q),0,-57,7,q.color,'center');}else if(e.champion){ctx.save();ctx.scale(1.24,1.24);drawEvolvingEnemy(ctx,e,phase,wave,reduceMotion||!horrorFx);if(feeding)paintFeedingJaw(ctx,e);paintChampion(ctx,e);ctx.restore()}else if(e.dimensionMob)paintDimensionCreature(ctx,e,phase);else drawEvolvingEnemy(ctx,e,phase,wave,reduceMotion||!horrorFx);
+ if(boss){if(fury&&horrorFx)paintBossEvolution(ctx,e,phase,reduceMotion);else nightmareBossBack(ctx,e,phase,reduceMotion||!horrorFx);ctx.scale(fury===2?1.18:fury===1?1.08:1,fury===2?1.20:fury===1?1.09:1);if(e.bossId>=13)paintHiddenBoss(ctx,bossProfile(e),e.stage||1,phase,!!e.charge);else if(e.bossId===12)paintFinalBoss(ctx,e.stage||1,phase,!!e.charge);else paintRosterBoss(ctx,e,phase,!!e.charge);paintBossFury(ctx,e,phase,reduceMotion||!horrorFx);nightmareBossFace(ctx,e,phase,reduceMotion||!horrorFx);paintBossEvolution(ctx,e,phase,reduceMotion,true)}else if(e.pursuer){paintNightmarePursuer(ctx,e,phase)}else if(e.elite){const q=eliteProfiles[e.elite];ctx.save();ctx.scale(1.35,1.35);drawEvolvingEnemy(ctx,e,phase,wave,reduceMotion||!horrorFx);if(feeding)paintFeedingJaw(ctx,e);ctx.restore();ctx.fillStyle=q.color;ctx.fillRect(-10,-43,20,2);ctx.fillRect(-8,-47,4,4);ctx.fillRect(4,-47,4,4);ctx.fillRect(-2,-50,4,7);drawPixelText(metaLabel(q),0,-57,7,q.color,'center');}else if(e.champion){ctx.save();ctx.scale(1.24,1.24);drawEvolvingEnemy(ctx,e,phase,wave,reduceMotion||!horrorFx);if(feeding)paintFeedingJaw(ctx,e);paintChampion(ctx,e);ctx.restore()}else if(e.dimensionMob)paintDimensionCreature(ctx,e,phase);else drawEvolvingEnemy(ctx,e,phase,wave,reduceMotion||!horrorFx);
  if(e.rareStrain)paintRareStrain(ctx,e);
  if(feeding&&(boss||!e.elite&&!e.champion))paintFeedingJaw(ctx,e);
  ctx.restore();if(state==='game'&&waveState==='fighting'){paintEnemyCue(ctx,e,motion.cue);if(!boss&&!motion.cue&&(e.ambushCueUntil||0)>horrorTime){ctx.fillStyle='#160e18';ctx.fillRect(-6,-49,12,8);drawPixelText('!',0,-45,8,'#fbd2a0','center')}}
