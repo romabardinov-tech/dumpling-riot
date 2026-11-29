@@ -6147,6 +6147,7 @@ function paintExpandedTerrain(g,id,left,top,width,height){
 
 function beginWave(){
  resetBossCinema();armPursuer();resetCursedRoom();armCorridorOmen();strainCount=0;resetAmbushPlans();resetDreadHazards();resetSquadAttackPacing(squadAttackPacing);
+ if(soloRun&&!coop&&!onlineMode&&drops.length>=600){if(mazeActive())for(const d of drops)if(d.type==='xp'&&d.life>0&&!d.magnetTarget)mazeFix(d,4);compactXPBacklog(drops);}
  if(suspendAtBoundary())return;
  if(mazeActive()){mazeFix(player,10);if(coop)mazeFix(player2,10);for(const d of drops)mazeFix(d,4)}
  questTargets=new WeakSet();
@@ -8220,6 +8221,29 @@ function updateRings(dt){
  }
  retainInPlace(rings,r=>r.life>0)
 }
+// V76.4 — compact old XP only at a safe wave boundary, retaining its credited integer value.
+function xpPickupValue(d){return Math.max(1,Math.floor(d.value||15))}
+function compactXPBacklog(list,threshold=600){
+ if(list.length<threshold)return 0;
+ const cells=new Map();let write=0,merged=0;
+ for(let read=0;read<list.length;read++){
+  const d=list[read];
+  if(d.type==='xp'&&d.life>0&&!d.magnetTarget&&Number.isFinite(d.x)&&Number.isFinite(d.y)){
+   const key=Math.floor(d.x/32)+':'+Math.floor(d.y/32),first=cells.get(key);
+   if(first){first.value=xpPickupValue(first)+xpPickupValue(d);merged++;continue}
+   cells.set(key,d);
+  }
+  if(write!==read)list[write]=d;write++;
+ }
+ list.length=write;return merged;
+}
+// Cache stationary pickup validation; a moved drop or replaced maze mask is checked again.
+const dropGeometryChecks=new WeakMap();
+function validateDropGeometry(d,mask,fix){
+ const cached=dropGeometryChecks.get(d);
+ if(cached&&cached.mask===mask&&cached.x===d.x&&cached.y===d.y)return false;
+ fix(d,3);dropGeometryChecks.set(d,{mask,x:d.x,y:d.y});return true;
+}
 function enemyXPValue(type){return type==='boss'?150:[34,42,50][enemyTier(type)]}
 function dropEnemyXP(e){
  const value=(e.champion?95:e.elite?120:e.pursuer?100:e.rareStrain?75:e.type==='boss'&&soloRun?250:enemyXPValue(e.type))*(soloRun&&e.type!=='boss'&&!e.elite?soloXPScale(wave)*modifierValue(soloRun,'xp')*(activeCampaignPath(soloRun).xp??1):1),count=e.type==='boss'?5:e.elite?3:1;
@@ -8271,7 +8295,7 @@ function updateDrops(dt){
   if(state!=='game')break;
   if(d.type!=='xp'&&d.type!=='artifact'&&d.type!=='magnet'&&!d.magnetTarget)d.life-=dt;
   if(d.life<=0)continue;
-  if(mazeActive()&&!d.magnetTarget)mazeFix(d,3);
+  if(mazeActive()&&!d.magnetTarget)validateDropGeometry(d,mazeFloor,mazeFix);
   d.pulse=(d.pulse||0)+dt;
   const nearby=magnetPickupTarget(d,cps,player,player2,dt)||nearbyPickupTarget(d,cps);if(!nearby)continue;const cp=nearby.cp;let dist=nearby.dist;
   if(d.magnetTarget&&dist<15&&d.type==='heal'&&cp.hp>=cp.maxhp){delete d.magnetTarget;d.life=Math.max(d.life,12);continue;}
@@ -8279,7 +8303,7 @@ function updateDrops(dt){
   if(d.type==='xp'){
    // A small local attraction helps collection on touch screens; no remote XP credit.
    if(dist>10&&dist<(cp.artifacts?.includes('void')?64:32)){const s=Math.min(dist-9,100*dt);d.x+=(cp.x-d.x)/dist*s;d.y+=(cp.y-d.y)/dist*s;dist=Math.hypot(cp.x-d.x,cp.y-d.y)}
-   if(dist<13){d.life=0;const value=Math.max(1,Math.floor(d.value||15));spawnParticles(d.x,d.y,10,'#85f0bd',.65);sfx('pickup');floatText(d.x,d.y-15,'+'+value+' XP','#a5f2c9');if(cp===player)tutorialEvent('xp');gainXPFor(cp,value,true)}
+   if(dist<13){d.life=0;const value=xpPickupValue(d);spawnParticles(d.x,d.y,10,'#85f0bd',.65);sfx('pickup');floatText(d.x,d.y-15,'+'+value+' XP','#a5f2c9');if(cp===player)tutorialEvent('xp');gainXPFor(cp,value,true)}
   }else if(d.type==='artifact'&&dist<20){const a=artifactById(d.artifact);d.life=0;const before=activeCombos(cp).map(q=>q.id);if(a&&applyArtifact(cp,a.id)){const unlocked=activeCombos(cp).find(q=>!before.includes(q.id));const rarity=lootRarities[a.rarity];spawnParticles(d.x,d.y,24,rarity.color,1.2);ring(d.x,d.y,12,rarity.color,.5,40);sfx('pickup');toast(unlocked?L('SYNERGY','СИНЕРГИЯ')+' · '+metaLabel(unlocked)+' · '+metaDesc(unlocked):metaLabel(rarity)+' · '+metaLabel(a)+' · '+metaDesc(a));toastTimer=4;}}
   else if(d.type==='relic'&&dist<18){
    relicOwned=false;for(const p of coopPlayers())if(!p.dead)soloRelic(p);

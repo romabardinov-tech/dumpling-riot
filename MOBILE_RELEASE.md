@@ -1,6 +1,6 @@
 # Dumpling Riot — mobile release candidate preparation
 
-Status: **source preparation**, not an approved, signed or device-tested store release. V48 adds a solo roguelite progression loop; the web release and native candidate share the same source. Proposed first store release: 1.0.0; development source 0.76.3. Proposed bundle identifier com.dumplingriot.game must be confirmed before registration (changing it after publication creates a different app).
+Status: **source preparation**, not an approved, signed or device-tested store release. V48 adds a solo roguelite progression loop; the web release and native candidate share the same source. Proposed first store release: 1.0.0; development source 0.76.4. Proposed bundle identifier com.dumplingriot.game must be confirmed before registration (changing it after publication creates a different app).
 
 ## Build on Windows / Linux (Android)
 1. Install Node.js 22+, Android Studio, JDK 21 and Android SDK 36; verify the current Play target requirement.
@@ -324,3 +324,7 @@ V76.1 CI baseline 53/57 suites (up from 48/57); wall-aware pickup eligibility an
 
 ## V76.3 — Performance audit
 Remove duplicate blocked-ray checks in maze pursuit and pursuer movement, avoid temporary center objects and per-node BFS neighbor arrays, fast-path zero-radius point checks, avoid per-target player arrays and distant ring distance calculations. Ten-map deterministic parity test covers original navigation results, 100-wave synthetic workloads and co-op target ties. No enemy count or rendering reductions. Prior V76.2 CI: 57/57, offline bundle build and asset verification passed. No measured phone FPS, memory or heat yet.
+
+
+## V76.4 — Loot memory and stress
+At solo wave boundaries when 600 or more drops exist, combine stationary XP in the same 32px cell at the first valid pickup's position, summing the exact previously credited integer XP per drop. Do not merge artifacts, magnet tokens, magnet-targeted XP or other supplies. This changes pickup granularity/location within the cell, not total credited XP. No automatic XP award. Compact before checkpoint validation. WeakMap avoids repeated geometry checks for stationary drops; positions and maze mask identity invalidate the entry. Existing FX budgets and co-op loot granularity preserved. Synthetic 100-wave loot workload verified; phone memory/FPS and real full runs unmeasured. V76.3 CI passed.
