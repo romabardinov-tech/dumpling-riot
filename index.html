@@ -4096,6 +4096,74 @@ function mazePursue(e,ox,oy,target,dt,r){
  }
  mazeLimitActor(e,ox,oy,r);
 }
+// V75.51 — Corridor Hunters: bounded tactical detours in the actual maze graph.
+const corridorHunterTypes=new Set(["fork","pepper","crawler","neonGhost","chainHound","hands","sporeBeetle","parasite"]);
+function ambushChoice(candidates,direct,used){
+ let best=null,score=-Infinity;
+ for(const c of candidates){
+  if(!c.valid||c.visible||c.heroSteps<2||c.heroSteps>7||c.enemySteps<1||c.enemySteps>direct+3||used.some(p=>Math.hypot(c.x-p.x,c.y-p.y)<90))continue;
+  const value=c.side*3-Math.abs(c.heroSteps-4)*.7-c.enemySteps*.6+c.forward*.8;
+  if(value>score){best=c;score=value}
+ }
+ return best;
+}
+function ambushPhase(plan,e,p,dt,visible){
+ plan.age+=dt;
+ if(e.dead||e.lunge>0||visible||plan.age>=4||Math.hypot(p.x-plan.px,p.y-plan.py)>95||Math.hypot(p.x-e.x,p.y-e.y)<55)return 'release';
+ if(Math.hypot(e.x-plan.x,e.y-plan.y)<=8){plan.wait+=dt;return plan.wait>=.8?'release':'hold'}
+ return 'route';
+}
+function ambushTravel(x,y,tx,ty,speed,dt,frost){
+ const d=Math.hypot(tx-x,ty-y),step=Math.min(d,Math.max(0,speed)*dt*Math.max(0,Math.min(1,frost)));
+ return d>0?{x:x+(tx-x)*step/d,y:y+(ty-y)*step/d}:{x,y};
+}
+let ambushPlans=new Map(),ambushSpent=new WeakSet(),ambushScan=0,ambushWaveKey='';
+function resetAmbushPlans(){ambushPlans.clear();ambushSpent=new WeakSet();ambushScan=0;ambushWaveKey=''}
+function planCorridorAmbush(e,p,used){
+ const from=mazeNodeAt(e.x,e.y),hero=mazeNodeAt(p.x,p.y);
+ if(from<0||hero<0)return null;
+ const heroField=mazeFlow(hero),direct=heroField[from];if(direct<2||direct>15)return null;
+ const enemyField=mazeFlow(from),hx=hero%mazeCols,hy=Math.floor(hero/mazeCols);
+ const dx=e.x-p.x,dy=e.y-p.y,d=Math.hypot(dx,dy)||1,velocity=Math.hypot(p.vx||0,p.vy||0);
+ const candidates=[];
+ for(let oy=-4;oy<=4;oy++)for(let ox=-4;ox<=4;ox++){
+  if(Math.abs(ox)+Math.abs(oy)<2||Math.abs(ox)+Math.abs(oy)>5)continue;
+  const x=hx+ox,y=hy+oy;if(x<0||x>=mazeCols||y<0||y>=mazeRows)continue;
+  const i=y*mazeCols+x;if(!mazeNav[i]||heroField[i]<2||heroField[i]>7||enemyField[i]<1||enemyField[i]>direct+3)continue;
+  const q=mazeCenter(i),rx=q.x-p.x,ry=q.y-p.y,dist=Math.hypot(rx,ry);
+  if(dist<70||dist>155)continue;
+  candidates.push({...q,valid:true,visible:mazeLine(p.x,p.y,q.x,q.y,0),heroSteps:heroField[i],enemySteps:enemyField[i],side:Math.abs((dx*ry-dy*rx)/(d*dist)),forward:velocity>10?((p.vx||0)*rx+(p.vy||0)*ry)/(velocity*dist):0});
+ }
+ return ambushChoice(candidates,direct,used);
+}
+function updateCorridorAmbushes(dt,targets){
+ if(!soloRun||coop||onlineMode||dimension||state!=='game'||waveState!=='fighting'||wave<7||!targets[0]||!mazeActive()){if(ambushPlans.size||ambushWaveKey)resetAmbushPlans();return}
+ const key=selectedMap+':'+wave;if(key!==ambushWaveKey){resetAmbushPlans();ambushWaveKey=key}
+ for(const [e] of ambushPlans)if(e.dead||!enemies.includes(e))ambushPlans.delete(e);
+ ambushScan-=dt;if(ambushScan>0)return;ambushScan=.85;
+ const p=targets[0],cap=wave>=30?3:2;if(ambushPlans.size>=cap)return;
+ const near=enemies.filter(e=>!e.dead&&e.type!=='boss'&&Math.hypot(e.x-p.x,e.y-p.y)<250);
+ if(near.length<3||!near.some(e=>!ambushPlans.has(e)&&Math.hypot(e.x-p.x,e.y-p.y)<160&&mazeLine(e.x,e.y,p.x,p.y,0)))return;
+ const candidates=near.filter(e=>corridorHunterTypes.has(e.type)&&!e.elite&&!e.mutation&&!e.champion&&!e.dimensionMob&&!e.lunge&&!ambushSpent.has(e)&&Math.hypot(e.x-p.x,e.y-p.y)>100&&!mazeLine(e.x,e.y,p.x,p.y,0));
+ candidates.sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y));
+ for(const e of candidates.slice(0,2)){
+  const q=planCorridorAmbush(e,p,[...ambushPlans.values()]);if(!q)continue;
+  ambushSpent.add(e);ambushPlans.set(e,{x:q.x,y:q.y,px:p.x,py:p.y,age:0,wait:0});
+  if(horrorFx)spatialTone(e.x,e.y,72,.25,.033,'triangle');
+  break;
+ }
+}
+function corridorAmbushMove(e,ox,oy,p,dt,r,frost){
+ const q=ambushPlans.get(e);if(!q)return false;
+ if(!mazeActive()||!mazePoint(q.x,q.y,r)||!mazePoint(ox,oy,r)){ambushPlans.delete(e);return false}
+ // Evaluate from the last collision-safe position, not the uncorrected tentative step.
+ const phase=ambushPhase(q,{x:ox,y:oy,dead:e.dead,lunge:e.lunge},p,dt,mazeLine(ox,oy,p.x,p.y,0));
+ if(phase==='release'){ambushPlans.delete(e);if(mazeLine(ox,oy,p.x,p.y,0)){e.ambushCueUntil=horrorTime+.65;if(horrorFx&&horrorTime-warningAt>.5)spatialTone(ox,oy,110,.18,.04,'triangle')}return false}
+ if(phase==='hold'){e.x=ox;e.y=oy;return true}
+ const waypoint=mazeWaypoint(ox,oy,q.x,q.y,r),next=ambushTravel(ox,oy,waypoint.x,waypoint.y,e.speed||40,dt,frost);
+ e.x=next.x;e.y=next.y;mazeLimitActor(e,ox,oy,r);return true;
+}
+
 function mazeSpawn(focus,players,random){
  let best=null,score=-Infinity;
  for(let k=0;k<48;k++){const p=mazeCenter(mazeNodes[Math.min(mazeNodes.length-1,Math.floor(random()*mazeNodes.length))]),d=Math.min(...players.map(q=>Math.hypot(q.x-p.x,q.y-p.y))),cam=Math.hypot(focus.x-p.x,focus.y-p.y),off=Math.abs(p.x-focus.x)>W/2+15||Math.abs(p.y-focus.y)>H/2+15,v=(d>=190?1000:0)+(off?500:0)-Math.abs(cam-360);if(v>score){best=p;score=v}}
@@ -5509,7 +5577,7 @@ function wireStateNet(c){
 function startOnlineHost(){if(!ONLINE_COOP_ENABLED)return false;if(!netConn?.open){setOnlineStatus(L('Create or join a room first.','Сначала создай комнату и дождись игрока.'));return false}netRun++;netSeq=0;netUpgrade=0;remoteSeenAt=remoteInputAt=Date.now();sendNet({t:'start',map:selectedMap});return true}
 function startGame(fromNetwork=false,checkpoint=null,date=null,rank=null){
  if(!ONLINE_COOP_ENABLED&&(onlineMode||fromNetwork))return;
- touchAimMode=false;hudElapsed=1;if(savedCheckpoint&&!coop&&!onlineMode&&!checkpoint)return;resetShortcuts();resetDimensions();saveAtBoundary=false;encounter=null;
+ touchAimMode=false;hudElapsed=1;if(savedCheckpoint&&!coop&&!onlineMode&&!checkpoint)return;resetAmbushPlans();resetShortcuts();resetDimensions();saveAtBoundary=false;encounter=null;
  if(onlineMode&&!fromNetwork&&(!isOnlineHost||!startOnlineHost()))return;
  const dailyRun=!coop&&!onlineMode?dailyPreset(checkpoint?.run.daily??date??(state!=='menu'?soloRun?.daily:null)):null;
  const abyssRun=!coop&&!onlineMode&&!dailyRun?abyssRank(checkpoint?.run.abyss??rank??(state!=='menu'?soloRun?.abyss:null)):null;
@@ -5525,7 +5593,7 @@ function startGame(fromNetwork=false,checkpoint=null,date=null,rank=null){
  player.weapon=0;player2.weapon=coop?1:0;
  weapon=0;weaponLevels[0]=weaponLevels[1]=weaponLevels[2]=weaponLevels[3]=1;player.weaponLevels=[1,1,1,1];player2.weaponLevels=[1,1,1,1];wave=1;score=0;combo=1;boss=null;enemies=[];projectiles=[];particles=[];rings=[];texts=[];drops=[];blood=[];hazards=[];deathTimer=0;deathPhase=0;relicOwned=false;horrorTime=0;arenaEventTimer=8;arenaEventIndex=0;camera.x=(player.x+player2.x)/2;camera.y=(player.y+player2.y)/2;waveState='fighting';waveTime=0;spawned=0;state='game';document.getElementById('menu').style.display='none';document.getElementById('gameover').style.display='none';document.getElementById('levelup').style.display='none';document.getElementById('pauseOverlay').style.display='none';tutorial=makeTutorial(tutorialEnabled,!!soloRun);tutorialSignature='';if(checkpoint){soloRun=checkpoint.run;if(soloRun.quest===undefined)soloRun.quest=newHeroQuest(soloRun.hero);soloRun.curse=soloRun.curse??null;soloRun.curseClears=soloRun.curseClears??0;selectedMap=checkpoint.map;selectedChar=soloRun.hero;Object.assign(player,cpPick(checkpoint.player,checkpointPlayerFields));player.legendarySlot=player.legendarySlot??null;player.mastery=player.mastery??null;player.legendaryReadyAt=0;player.charId=selectedChar;player.weapon=weapon=checkpoint.weapon;player.dead=false;player.vx=player.vy=0;player.serverX=player.x;player.serverY=player.y;wave=checkpoint.wave;score=checkpoint.score;combo=checkpoint.combo;nightmare=newNightmare();nightmare.fear=checkpoint.fear;relicOwned=checkpoint.relic;drops=checkpoint.drops;camera.x=clamp(player.x,W/2,world.w-W/2);camera.y=clamp(player.y,H/2,world.h-H/2)}setHud(true);beginWave();updateFearHud(nightmare);updateHud();if(!checkpoint){const q=modifierFor(soloRun?.modifier);toast(q.id==='classic'?(coop?T('twoPlayers')+' · ':'')+T('wave')+' 1':metaLabel(q)+' · '+metaDesc(q));if(q.id!=='classic')toastTimer=5;}else{toast(L('RUN RESUMED','ЗАБЕГ ВОССТАНОВЛЕН')+' · '+T('wave')+' '+wave);toastTimer=3;}if(location.protocol!=='file:')requestMobileFullscreen();
 }
-function goMenu(){resetShortcuts();if(onlineMode&&(netConn||peer)&&!netClosing){disconnectOnline(L('Left the room','Выход из комнаты'));return}saveAtBoundary=false;tutorial=null;renderTutorial();clearCombatPresentation();livingStations=[];encounter=null;if(soloRun?.campaign)selectedMap=soloRun.campaign.start;secretEncounter=null;nightmare=null;merchant=null;document.getElementById('merchantOverlay').hidden=true;closeSoloRun();if(soloRun?.daily||soloRun?.abyss)restoreSpecialMenu();soloRun=null;document.getElementById('ritualOverlay').hidden=true;clearNpc();clearLocalInput();upgradeQueue.length=0;levelupBusy=false;pendingUpgradePlayer=null;pendingUpgradeOptions=[];state='menu';startMenuMusic();document.getElementById('menu').style.display='grid';document.getElementById('gameover').style.display='none';document.getElementById('levelup').style.display='none';document.getElementById('pauseOverlay').style.display='none';touchInput.moveX=touchInput.moveY=touchInput.aimX=touchInput.aimY=touchInput.p2MoveX=touchInput.p2MoveY=0;touchInput.aimActive=false;touchInput.attack=false;fireBtnHeld=false;setHud(false);makeMenu();setMenuTab('home');drawRemoteArrow()}
+function goMenu(){resetAmbushPlans();resetShortcuts();if(onlineMode&&(netConn||peer)&&!netClosing){disconnectOnline(L('Left the room','Выход из комнаты'));return}saveAtBoundary=false;tutorial=null;renderTutorial();clearCombatPresentation();livingStations=[];encounter=null;if(soloRun?.campaign)selectedMap=soloRun.campaign.start;secretEncounter=null;nightmare=null;merchant=null;document.getElementById('merchantOverlay').hidden=true;closeSoloRun();if(soloRun?.daily||soloRun?.abyss)restoreSpecialMenu();soloRun=null;document.getElementById('ritualOverlay').hidden=true;clearNpc();clearLocalInput();upgradeQueue.length=0;levelupBusy=false;pendingUpgradePlayer=null;pendingUpgradeOptions=[];state='menu';startMenuMusic();document.getElementById('menu').style.display='grid';document.getElementById('gameover').style.display='none';document.getElementById('levelup').style.display='none';document.getElementById('pauseOverlay').style.display='none';touchInput.moveX=touchInput.moveY=touchInput.aimX=touchInput.aimY=touchInput.p2MoveX=touchInput.p2MoveY=0;touchInput.aimActive=false;touchInput.attack=false;fireBtnHeld=false;setHud(false);makeMenu();setMenuTab('home');drawRemoteArrow()}
 function waveSpawnBudget(round,twoPlayers,total){return Math.min(total,(twoPlayers?9:6)+Math.floor(round*.8))}
 
 /* V75.25 — optional side spaces; main wave is settled exactly once. */
@@ -6042,7 +6110,7 @@ function paintExpandedTerrain(g,id,left,top,width,height){
 }
 
 function beginWave(){
- resetDreadHazards();resetSquadAttackPacing(squadAttackPacing);
+ resetAmbushPlans();resetDreadHazards();resetSquadAttackPacing(squadAttackPacing);
  if(suspendAtBoundary())return;
  if(mazeActive()){mazeFix(player,10);if(coop)mazeFix(player2,10);for(const d of drops)mazeFix(d,4)}
  questTargets=new WeakSet();
@@ -7550,6 +7618,7 @@ function updateEnemies(dt){
  const targets=alivePlayers();
  paceSquadAttacks(enemies,targets[0],wave,dt,squadAttackPacing,!!soloRun&&!coop&&!onlineMode);
  const squadPlans=buildEnemySquadPlans(enemies,targets,wave,arena);
+ updateCorridorAmbushes(dt,targets);
  for(const e of enemies){
   if(e.dead)continue;
   if(e.bleed>0){e.bleed-=dt;e._bleedTick=(e._bleedTick||0)-dt;if(e._bleedTick<=0){e._bleedTick=.32;damageEnemy(e,3.5)}}
@@ -7650,7 +7719,7 @@ function updateEnemies(dt){
   for(let k=firstShot;k<projectiles.length;k++)if(projectiles[k].enemy)projectiles[k].damage*=e.damageScale||1;
   if(e.type!=='boss'){const [sx,sy]=enemyTacticVector(e,tp,prevX,prevY,dt,wave,wasLunging),[gx,gy]=squadSteering(e,tp,prevX,prevY,sx,sy,wave,squadPlans.get(e),arena);const burst=mutantSpeed(e);e.x=prevX+gx*burst;e.y=prevY+gy*burst}
   if(frost<1){e.x=prevX+(e.x-prevX)*frost;e.y=prevY+(e.y-prevY)*frost}
-  e.x=clamp(e.x,arena.l+4,arena.r-4);e.y=clamp(e.y,arena.t+4,arena.b-4);mazePursue(e,prevX,prevY,tp,dt,Math.min(32,Math.max(8,e.r||10)));e.animCue=enemyAnimationCue(e,Math.hypot(tp.x-e.x,tp.y-e.y));
+  e.x=clamp(e.x,arena.l+4,arena.r-4);e.y=clamp(e.y,arena.t+4,arena.b-4);const radius=Math.min(32,Math.max(8,e.r||10));if(!corridorAmbushMove(e,prevX,prevY,tp,dt,radius,frost))mazePursue(e,prevX,prevY,tp,dt,radius);e.animCue=enemyAnimationCue(e,Math.hypot(tp.x-e.x,tp.y-e.y));
  }
 }
 
@@ -9892,7 +9961,7 @@ function drawEnemy(e){
  ctx.save();ctx.translate(0,motion.bob+Math.round(chew*3));ctx.rotate(motion.lean+chew*.06+strain*.045+furyT*.035);ctx.scale(motion.sx*(1+furyT*.025),motion.sy*(1+chew*.045+strain*.025-furyT*.018));
  if(boss){nightmareBossBack(ctx,e,phase,reduceMotion||!horrorFx);paintBossAscension(ctx,e,phase,reduceMotion||!horrorFx);ctx.scale(fury===2?1.18:fury===1?1.08:1,fury===2?1.20:fury===1?1.09:1);if(e.bossId>=13)paintHiddenBoss(ctx,bossProfile(e),e.stage||1,phase,!!e.charge);else if(e.bossId===12)paintFinalBoss(ctx,e.stage||1,phase,!!e.charge);else paintRosterBoss(ctx,e,phase,!!e.charge);paintBossFury(ctx,e,phase,reduceMotion||!horrorFx);nightmareBossFace(ctx,e,phase,reduceMotion||!horrorFx)}else if(e.elite){const q=eliteProfiles[e.elite];ctx.save();ctx.scale(1.35,1.35);drawEvolvingEnemy(ctx,e,phase,wave,reduceMotion||!horrorFx);if(feeding)paintFeedingJaw(ctx,e);ctx.restore();ctx.fillStyle=q.color;ctx.fillRect(-10,-43,20,2);ctx.fillRect(-8,-47,4,4);ctx.fillRect(4,-47,4,4);ctx.fillRect(-2,-50,4,7);drawPixelText(metaLabel(q),0,-57,7,q.color,'center');}else if(e.champion){ctx.save();ctx.scale(1.24,1.24);drawEvolvingEnemy(ctx,e,phase,wave,reduceMotion||!horrorFx);if(feeding)paintFeedingJaw(ctx,e);paintChampion(ctx,e);ctx.restore()}else if(e.dimensionMob)paintDimensionCreature(ctx,e,phase);else drawEvolvingEnemy(ctx,e,phase,wave,reduceMotion||!horrorFx);
  if(feeding&&(boss||!e.elite&&!e.champion))paintFeedingJaw(ctx,e);
- ctx.restore();if(state==='game'&&waveState==='fighting')paintEnemyCue(ctx,e,motion.cue);
+ ctx.restore();if(state==='game'&&waveState==='fighting'){paintEnemyCue(ctx,e,motion.cue);if(!boss&&!motion.cue&&(e.ambushCueUntil||0)>horrorTime){ctx.fillStyle='#160e18';ctx.fillRect(-6,-49,12,8);drawPixelText('!',0,-45,8,'#fbd2a0','center')}}
  if(boss){
   const encounter=bossEncounterState(e,!!soloRun&&!coop&&!onlineMode);
   if(encounter==='phase'||encounter==='exposed'){
