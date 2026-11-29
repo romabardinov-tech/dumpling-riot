@@ -11,7 +11,10 @@ for(let k=0;k<1000;k++){
 let calls=0;const nativeHypot=Math.hypot;const old=(d,players)=>{let cp=null,dist=Infinity;for(const p of players){const v=nativeHypot(p.x-d.x,p.y-d.y);if(v<dist){dist=v;cp=p}}return {cp,dist}};
 const MathProxy=Object.create(Math);MathProxy.hypot=(...v)=>{calls++;return nativeHypot(...v)};
 // Exercise actual helper with an instrumented Math without mutating the real global.
-const tracked=new Function('Math','return '+nearbyPickupTarget.toString())(MathProxy);
+const tracked=new Function('Math','mazeCanHit','return '+nearbyPickupTarget.toString())(MathProxy,()=>true);
+const blocked=new Function('mazeCanHit','return '+nearbyPickupTarget.toString())((ax,ay,bx,by)=>bx>=0);
+const item={type:'xp',x:0,y:0},near={x:-5,y:0},far={x:12,y:0};check(blocked(item,[near,far]).cp===far);check(blocked(item,[near])===null);check(blocked(item,[far,near]).cp===far);
+const heal={type:'heal',x:0,y:0},full={x:2,y:0,hp:100,maxhp:100},hurt={x:9,y:0,hp:40,maxhp:100};check(tracked(heal,[full,hurt]).cp===hurt);check(tracked(heal,[full])===null);
 const limits={xp:64,artifact:20,relic:18,heal:15,bomb:13};
 for(const [type,limit] of Object.entries(limits)){
  for(let k=0;k<4000;k++){
@@ -30,5 +33,5 @@ for(let step=0;step<3600;step++){if(step%60===0)long.push({life:1,id:5000+step})
 check(long.every(q=>q.life>0));check(new Set(long.map(q=>q.id)).size===long.length);check(long.length===3260);
 `)(check);
 check(c.includes('retainInPlace(projectiles,'));check(c.includes('retainInPlace(rings,'));check(c.includes('retainInPlace(drops,'));check(c.includes('retainInPlace(enemies,'));check(c.includes('retainInPlace(particles,'));check(c.includes('retainInPlace(texts,'));
-check(c.includes("const nearby=nearbyPickupTarget(d,cps)"));check(c.includes("if(dist>10&&dist<(cp.artifacts?.includes('void')?64:32))"));
+check(c.includes('magnetPickupTarget(d,cps,player,player2,dt)||nearbyPickupTarget(d,cps)'));check(c.includes("if(dist>10&&dist<(cp.artifacts?.includes('void')?64:32))"));
 console.log('Hot loop: '+count+' assertions passed; stable compaction, exact pickup parity, 5000 distant pickups, synthetic long-loop stress.');

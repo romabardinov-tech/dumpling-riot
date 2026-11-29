@@ -1,5 +1,5 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),c=fs.readFileSync('index.html','utf8');let count=0;const check=x=>{assert(x);count++};const section=(a,b)=>{const i=c.indexOf(a),j=c.indexOf(b,i+a.length);assert(i>=0&&j>i);return c.slice(i,j)};
-new Function('check',section('function heroIsLimping','function heroRecoilPose')+`
+new Function('check',section('const heroPersonas=','let heroBark=')+section('function heroIsLimping','function heroRecoilPose')+`
 const motionProfile=()=>({stride:1,bob:2,lean:.08,cadence:8,settle:.15});
 for(const charId of ['scar','vesa','nyx','pelmage','assassin','golem','warden','revenant']){
  const p={charId,hp:20,maxhp:100,x:3,y:4,vx:90,vy:0,speed:90,animMotion:1,animPhase:1};check(!heroIsLimping(p));check(!heroMotionPose(p).limp);

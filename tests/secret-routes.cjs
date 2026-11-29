@@ -7,7 +7,7 @@ let count=0;
 const check=x=>{assert(x);count++};
 for(const m of code.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g))if(m[1].trim())new Function(m[1]);
 new Function('check',code.slice(start,end)+`
-const area={l:52,r:1868,t:58,b:1022};
+let mazeEnabled=false;const mazeActive=()=>mazeEnabled,mazePoint=(x,y,r)=>x-r>=500;const area={l:52,r:1868,t:58,b:1022};
 for(const map of Object.keys(secretRouteThemes))for(const x of [110,315,960,1600,1810])for(const y of [110,315,540,780,960]){
  const event={map,x,y,stage:'done'};
  const avoid=[{x,y,pad:26},{x:x+70,y,pad:22}];
@@ -20,6 +20,7 @@ for(const map of Object.keys(secretRouteThemes))for(const x of [110,315,960,1600
  for(let i=0;i<6;i++)check(!secretRouteStep(route,p,.1,false));
  check(secretRouteStep(route,p,.1,false));check(route.status==='used');check(!secretRouteStep(route,p,.1,false));
 }
+mazeEnabled=true;check(!routePointClear({x:490,y:500},area,[]));check(routePointClear({x:540,y:500},area,[]));mazeEnabled=false;
 check(makeSecretRoute({map:'forest',stage:'sealed',x:100,y:100},area,[])===null);
 check(makeSecretRoute({map:'forest',stage:'done',x:960,y:540},area,[{x:960,y:540,pad:5000}])===null);
 `)(check);

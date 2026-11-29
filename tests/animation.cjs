@@ -1,7 +1,7 @@
 // Run from repository root: node tests/animation.cjs
 const fs=require('node:fs'),assert=require('node:assert/strict');const c=fs.readFileSync('index.html','utf8');let count=0;const check=x=>{assert(x);count++};
 const a=c.indexOf('function recoilPose('),b=c.indexOf('function impactProfile(',a);assert(a>=0&&b>a);
-new Function('check',c.slice(a,b)+`
+new Function('check',c.slice(c.indexOf('const heroPersonas='),c.indexOf('let heroBark='))+c.slice(a,b)+`
 const ids=Object.keys(heroMotionProfiles);check(ids.length===8);
 for(const id of ids){
  const p={charId:id,vx:100,vy:0,speed:100,animMotion:0,animPhase:0,x:5,y:6};

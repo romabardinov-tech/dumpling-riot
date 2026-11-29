@@ -8259,9 +8259,9 @@ function nearbyPickupTarget(d,players){
  for(const p of players){
   const dx=p.x-d.x,dy=p.y-d.y;
   if(Math.abs(dx)>=limit||Math.abs(dy)>=limit)continue;
-  const v=Math.hypot(dx,dy);if(v<dist){dist=v;cp=p}
+  const v=Math.hypot(dx,dy);if(v<dist&&v<limit&&!(d.type==='heal'&&p.hp>=p.maxhp)&&mazeCanHit(d.x,d.y,p.x,p.y)){dist=v;cp=p}
  }
- return cp&&dist<limit&&mazeCanHit(d.x,d.y,cp.x,cp.y)?{cp,dist}:null;
+ return cp?{cp,dist}:null;
 }
 function updateDrops(dt){
  const cps=alivePlayers();
