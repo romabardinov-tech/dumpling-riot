@@ -75,9 +75,9 @@ async function main(){
     if(!immersiveExpected){mark('legacy-apk-no-immersive-assertion',{phase,version:profile.version});return;}
     const metrics=await until(async()=>{
       const m=await ev('({width:innerWidth,height:innerHeight,dpr:devicePixelRatio,screenWidth:screen.width,screenHeight:screen.height})');
-      const match=adb('shell','wm','size').match(/(?:Override|Physical) size: (\\d+)x(\\d+)/g);
+      const match=adb('shell','wm','size').match(/(?:Override|Physical) size: (\d+)x(\d+)/g);
       if(!match||!match.length)throw Error('missing emulator display size');
-      const dimensions=match.at(-1).match(/(\\d+)x(\\d+)/).slice(1).map(Number).sort((a,b)=>b-a);
+      const dimensions=match.at(-1).match(/(\d+)x(\d+)/).slice(1).map(Number).sort((a,b)=>b-a);
       const fillW=m.width*m.dpr/dimensions[0],fillH=m.height*m.dpr/dimensions[1];
       return fillW>=.95&&fillH>=.95?{...m,fillW,fillH}:false;
     },'immersive display coverage '+phase,15000);

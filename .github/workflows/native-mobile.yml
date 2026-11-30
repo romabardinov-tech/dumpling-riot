@@ -103,50 +103,7 @@ jobs:
           unzip -Z1 "$aab" > native-results/release/bundle-entries.txt
           grep -Fx 'base/manifest/AndroidManifest.xml' native-results/release/bundle-entries.txt
           grep -Fx 'base/dex/classes.dex' native-results/release/bundle-entries.txt
-          if grep -Ei '^META-INF/[^/]+\.(SF|RSA|DSA|EC)    runs-on: macos-26
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: xcodebuild -version
-      - name: Install JS dependencies
-        run: if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
-      - run: npm run ios:init
-      - run: npm run check:mobile
-      - run: npx cap sync ios
-      - name: Apply native branding and orientation
-        run: |
-          python3 -m venv "$RUNNER_TEMP/dr-art"
-          "$RUNNER_TEMP/dr-art/bin/python" -m pip install --disable-pip-version-check Pillow==12.1.1
-          "$RUNNER_TEMP/dr-art/bin/python" scripts/brand-native.py ios
-      - name: Compile iOS Simulator app (not a signed IPA)
-        run: |
-          node scripts/native-version.mjs ios > "$RUNNER_TEMP/dr-version.env"
-          source "$RUNNER_TEMP/dr-version.env"
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dr-ios" CODE_SIGNING_ALLOWED=NO MARKETING_VERSION="$MARKETING_VERSION" CURRENT_PROJECT_VERSION="$CURRENT_PROJECT_VERSION" build
-      - name: Verify packaged offline resources
-        run: |
-          app="$RUNNER_TEMP/dr-ios/Build/Products/Debug-iphonesimulator/App.app"
-          test -d "$app"
-          version="$(node -p 'require("./package.json").version')"
-          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app/Info.plist" | grep -Fx "$version"
-          /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$app/Info.plist" | grep -Fx "Dumpling Riot"
-          /usr/libexec/PlistBuddy -c "Print :UISupportedInterfaceOrientations:0" "$app/Info.plist" | grep -Fx UIInterfaceOrientationLandscapeLeft
-          node scripts/check-native-assets.mjs "$app/public"
-          mkdir -p native-results/ios
-          ditto -c -k --sequesterRsrc --keepParent "$app" native-results/ios/dumpling-riot-ios-simulator.zip
-          cp package-lock.json native-results/ios/package-lock.json
-          cp www/build-profile.json native-results/ios/build-profile.json
-          shasum -a 256 native-results/ios/dumpling-riot-ios-simulator.zip > native-results/ios/SHA256SUMS.txt
-      - uses: actions/upload-artifact@v4
-        with:
-          name: dumpling-riot-ios-simulator
-          path: native-results/ios/
-          if-no-files-found: error
-          retention-days: 14
- native-results/release/bundle-entries.txt; then
+          if grep -Ei '^META-INF/[^/]+\.(SF|RSA|DSA|EC)$' native-results/release/bundle-entries.txt; then
             echo 'Unexpected release signature; this workflow must not sign'
             exit 1
           fi
@@ -155,7 +112,7 @@ jobs:
           cp "$aab" native-results/release/dumpling-riot-release-unsigned.aab
           cp www/build-profile.json native-results/release/build-profile.json
           (cd native-results/release && sha256sum dumpling-riot-release-unsigned.aab > SHA256SUMS.txt)
-          printf '%s\n' 'UNSIGNED: requires the owner-controlled upload key before Google Play submission.' > native-results/release/README.txt
+          echo 'UNSIGNED: requires the owner-controlled upload key before Google Play submission.' > native-results/release/README.txt
       - uses: actions/upload-artifact@v4
         with:
           name: dumpling-riot-android-release-unsigned
@@ -169,7 +126,7 @@ jobs:
           retention-days: 14
   ios-simulator:
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -209,5 +166,32 @@ jobs:
         with:
           name: dumpling-riot-ios-simulator
           path: native-results/ios/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Compile unsigned iOS device release archive
+        run: |
+          source "$RUNNER_TEMP/dr-version.env"
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/DumplingRiot.xcarchive" -derivedDataPath "$RUNNER_TEMP/dr-ios-device" CODE_SIGNING_ALLOWED=NO MARKETING_VERSION="$MARKETING_VERSION" CURRENT_PROJECT_VERSION="$CURRENT_PROJECT_VERSION" archive
+      - name: Verify unsigned iOS device archive
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/DumplingRiot.xcarchive"
+          app="$archive/Products/Applications/App.app"
+          test -d "$app"
+          test -f "$archive/Info.plist"
+          version="$(node -p 'require("./package.json").version')"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app/Info.plist" | grep -Fx "$version"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/Info.plist" | grep -Fx com.dumplingriot.game
+          xcrun lipo -archs "$app/App" | grep -w arm64
+          node scripts/check-native-assets.mjs "$app/public"
+          mkdir -p native-results/ios-device
+          ditto -c -k --sequesterRsrc --keepParent "$archive" native-results/ios-device/dumpling-riot-device-unsigned.xcarchive.zip
+          cp www/build-profile.json native-results/ios-device/build-profile.json
+          (cd native-results/ios-device && shasum -a 256 dumpling-riot-device-unsigned.xcarchive.zip > SHA256SUMS.txt)
+          echo 'UNSIGNED: Xcode archive only; not an installable or App Store-ready IPA.' > native-results/ios-device/README.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dumpling-riot-ios-device-unsigned
+          path: native-results/ios-device/
           if-no-files-found: error
           retention-days: 14
