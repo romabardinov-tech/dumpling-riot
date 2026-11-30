@@ -61,8 +61,13 @@ async function main(){
   const tap=async selector=>{
    const p=await ev('(()=>{const e=document.querySelector('+JSON.stringify(selector)+');if(!e)throw Error("missing target");const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,w:r.width,h:r.height}})()');
    assert.ok(p.w>0&&p.h>0,selector);
-   await c.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:p.x,y:p.y}]});
-   await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   if(immersiveExpected){
+    const dpr=await ev('devicePixelRatio');
+    adb('shell','input','tap',String(Math.round(p.x*dpr)),String(Math.round(p.y*dpr)));
+   }else{
+    await c.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:p.x,y:p.y}]});
+    await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   }
   };
   await stateIs('menu');
   const menu=await ev('({url:location.href,native:nativeMobile(),online:ONLINE_COOP_ENABLED,width:innerWidth,height:innerHeight,hero:document.querySelector("#homeHeroName").textContent,map:document.querySelector("#homeMapName").textContent})');
@@ -84,12 +89,39 @@ async function main(){
     mark('immersive-viewport',{phase,...metrics});
   };
   await verifyImmersive('menu');
+  if(immersiveExpected){
+   // A first-run SystemUI coach mark covers real pixels but CDP can bypass it.
+   // Confirm it via Android input, not a WebView click or a secure-setting override.
+   const setting=()=>adb('shell','settings','get','secure','immersive_mode_confirmations');
+   if(setting()!=='confirmed'){
+    shot('system-immersive-hint');
+    const button=await until(()=>{
+     adb('shell','uiautomator','dump','/sdcard/dr-immersive-ui.xml');
+     const xml=adb('shell','cat','/sdcard/dr-immersive-ui.xml');
+     fs.writeFileSync(path.join(out,'immersive-ui.xml'),xml);
+     const node=(xml.match(/<node\b[^>]*>/g)||[]).find(n=>/package="com\.android\.systemui"/.test(n)&&/text="Got it"/i.test(n));
+     const b=node?.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+     return b?b.slice(1).map(Number):false;
+    },'Android fullscreen system confirmation button',20000);
+    adb('shell','input','tap',String(Math.round((button[0]+button[2])/2)),String(Math.round((button[1]+button[3])/2)));
+    await until(()=>setting()==='confirmed','Android fullscreen hint dismissed',10000);
+    mark('system-immersive-hint-dismissed');
+   }else mark('system-immersive-hint-already-confirmed');
+   await delay(500);
+   await verifyImmersive('after-system-hint');
+  }
   assert.equal(await fatal(),false);
   rows.push({scenario:'fresh-install-airplane-mode',...menu});report();shot('menu');
   await tap('#startBtn');await stateIs('game');
   const controls=await ev('(()=>{const ids=["movePad","aimPad","dashBtn","bombBtn","pauseBtn","mobileWeapons"];return ids.map(id=>{const r=document.getElementById(id).getBoundingClientRect();return {id,x:r.x,y:r.y,w:r.width,h:r.height,fit:r.width>0&&r.height>0&&r.x>=-2&&r.y>=-2&&r.right<=innerWidth+2&&r.bottom<=innerHeight+2}})})()');
   assert.ok(controls.every(x=>x.fit),JSON.stringify(controls));
-  assert.equal(await fatal(),false);shot('combat');
+  assert.equal(await fatal(),false);
+  if(await ev('!document.getElementById("tutorialHud").hidden')){
+   await tap('#tutorialSkip');
+   await until(()=>ev('document.getElementById("tutorialHud").hidden'),'tutorial dismissal');
+  }
+  await delay(1000);
+  shot('combat');
   await tap('.mw[data-weapon="1"]');await until(()=>ev('weapon===1'),'touch weapon switch');
   await tap('#pauseBtn');await stateIs('pause');
   const tick=await ev('waveTime');await delay(500);assert.equal(await ev('waveTime'),tick);

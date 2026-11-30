@@ -1,0 +1,37 @@
+{
+  "candidate": {
+    "version": "0.81.0",
+    "nativeRunId": "46417968016",
+    "runtimeRunId": "46418390240",
+    "profile": "offline-release"
+  },
+  "categorySuggestion": "Action",
+  "googlePlay": {
+    "en": {
+      "name": "Dumpling Riot",
+      "short": "Survive the night in a pixel horror roguelike. Fight, evolve and face your fear.",
+      "description": "The night shift has gone horribly wrong. Enter Dumpling Riot, a pixel-art horror roguelike where every wave pushes you deeper into the nightmare.\n\nUnlock eight distinct heroes. Master four weapons per hero, gather experience, evolve your arsenal and discover powerful artifacts. Explore six haunted arenas, from an abandoned kitchen to a black forest. Learn enemy patterns, survive boss encounters and uncover secret dimensions through portals at waves 25, 50, 75 and 100.\n\nFear changes the battlefield. Seek refuge, keep moving and decide when to risk a darker path. Explore personal campaign stories, earn shards for permanent upgrades and challenge yourself with survival runs.\n\nPlay solo offline with landscape touch controls."
+    },
+    "ru": {
+      "name": "Dumpling Riot",
+      "short": "Пиксельный хоррор-рогалик: выживай, развивай героя и сражайся со страхом.",
+      "description": "Ночная смена обернулась кошмаром. Dumpling Riot — пиксельный хоррор-рогалик, где каждая новая волна погружает тебя глубже во тьму.\n\nОткрой восемь уникальных героев, освой четыре вида оружия каждого персонажа, собирай опыт, развивай вооружение и находи артефакты. Исследуй шесть мрачных арен — от заброшенной кухни до чёрного леса. Изучай поведение противников, сражайся с боссами и открывай тайные измерения через порталы на волнах 25, 50, 75 и 100.\n\nСтрах меняет поле боя. Ищи укрытия, двигайся и выбирай, когда рискнуть. Проходи индивидуальные сюжеты героев, собирай осколки для постоянных улучшений и испытывай себя в режиме выживания.\n\nОдиночная игра без интернета с сенсорным управлением в альбомной ориентации."
+    }
+  },
+  "appStore": {
+    "en": {
+      "name": "Dumpling Riot",
+      "subtitle": "Pixel horror survival",
+      "keywords": "roguelike,action,survival,horror,pixel,boss,offline,arena,nightmare,shards"
+    },
+    "ru": {
+      "name": "Dumpling Riot",
+      "subtitle": "Хоррор-рогалик: выживание",
+      "keywords": "рогалик,хоррор,выживание,экшен,боссы,офлайн,арена"
+    }
+  },
+  "privacyPolicyDraft": "https://romabardinov-tech.github.io/dumpling-riot/privacy.html",
+  "publisherIdentity": null,
+  "supportEmail": null,
+  "ageRating": null
+}

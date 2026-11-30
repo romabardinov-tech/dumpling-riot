@@ -1,5 +1,9 @@
 name: Android Runtime QA
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'store/metadata.json'
   workflow_run:
     workflows: ['Native Mobile Build']
     types: [completed]
@@ -18,7 +22,7 @@ permissions:
   actions: read
 jobs:
   emulator:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -42,6 +46,9 @@ jobs:
             gh api "repos/$repo/actions/runs/$id/jobs?per_page=100" | jq -e '.jobs | any(.name=="android-debug" and .status=="completed" and .conclusion=="success")' >/dev/null || return 1
             gh api "repos/$repo/actions/runs/$id/artifacts?per_page=100" | jq -e '.artifacts | any(.name=="dumpling-riot-android-debug" and .expired==false)' >/dev/null || return 1
           }
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            REQUESTED_RUN="$(node -p 'require("./store/metadata.json").candidate.nativeRunId')"
+          fi
           [[ -n "$REQUESTED_RUN" ]] || { echo "An exact native run ID is required"; exit 1; }
           verify_run "$REQUESTED_RUN" || { echo "Requested Android artifact is not verified"; exit 1; }
           selected="$REQUESTED_RUN"
@@ -66,6 +73,10 @@ jobs:
         run: |
           gh api "repos/$GITHUB_REPOSITORY/contents/package.json?ref=$NATIVE_SHA" --jq '.content' | base64 -d > native-apk/source-package.json
           node -e 'const a=require("./native-apk/build-profile.json"), p=require("./native-apk/source-package.json"); if(a.version!==p.version) throw Error("APK version mismatch: "+a.version+" vs "+p.version); console.log("Verified native source version "+p.version)'
+      - name: Confirm store capture uses exact current candidate
+        if: github.event_name == 'push'
+        run: |
+          node -e 'const fs=require("node:fs"), c=require("node:crypto"), m=require("./store/metadata.json").candidate, p=require("./native-apk/build-profile.json"), v=require("./package.json").version; if(p.version!==v||p.version!==m.version||p.profile!==m.profile||p.sourceSha256!==c.createHash("sha256").update(fs.readFileSync("index.html")).digest("hex")) throw Error("Store capture APK does not match current source"); console.log("Store capture candidate verified")'
       - name: Enable KVM access
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
