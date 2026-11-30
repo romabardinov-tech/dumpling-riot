@@ -13,6 +13,7 @@ on:
       - 'scripts/check-native-assets.mjs'
       - 'scripts/brand-native.py'
       - 'scripts/native-version.mjs'
+      - 'scripts/android-lifecycle.mjs'
       - 'index.html'
       - 'manifest.webmanifest'
       - 'privacy.html'
@@ -59,6 +60,7 @@ jobs:
           "$RUNNER_TEMP/dr-art/bin/python" -m pip install --disable-pip-version-check Pillow==12.1.1
           "$RUNNER_TEMP/dr-art/bin/python" scripts/brand-native.py android
       - run: node scripts/native-version.mjs android
+      - run: node scripts/android-lifecycle.mjs
       - name: Compile debug APK
         working-directory: android
         run: bash gradlew --no-daemon :app:assembleDebug

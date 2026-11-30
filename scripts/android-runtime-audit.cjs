@@ -70,9 +70,21 @@ async function main(){
   const tick=await ev('waveTime');await delay(500);assert.equal(await ev('waveTime'),tick);
   await tap('#resumeBtn');await stateIs('game');
   rows.push({scenario:'combat-touch-pause-resume',controls});report();
-  adb('shell','input','keyevent','KEYCODE_HOME');await delay(1200);
+  const beforeHome=await ev('({state,hp:player.hp,waveTime,hidden:document.hidden,lifecycleAway})');
+  assert.equal(beforeHome.state,'game');
+  mark('before-os-home',beforeHome);
+  adb('shell','input','keyevent','KEYCODE_HOME');
+  const resumed=()=>adb('shell','dumpsys','activity','activities').split('\n').filter(l=>/topResumedActivity|mResumedActivity/.test(l)).join('\n');
+  await until(()=>{const r=resumed();return r&&!r.includes(pkg)},'Android HOME foreground changed',12000);
+  mark('os-home-confirmed');
+  await delay(1200);
   adb('shell','am','start','-W','-n',activity);
+  await until(()=>resumed().includes(pkg),'Android app foreground changed',12000);
+  const afterHome=await ev('({state,hp:player.hp,waveTime,hidden:document.hidden,lifecycleAway})');
+  mark('after-os-home',afterHome);shot('after-os-home');
+  // A foreground session must not silently restart or resume combat.
   await stateIs('pause');
+  const foregroundTick=await ev('waveTime');await delay(500);assert.equal(await ev('waveTime'),foregroundTick);
   assert.equal(await ev('keys.size===0&&!touchInput.attack&&touchInput.moveX===0'),true);
   shot('foreground-pause');await tap('#resumeBtn');await stateIs('game');
   assert.equal(await fatal(),false);
