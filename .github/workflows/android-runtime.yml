@@ -1,10 +1,5 @@
 name: Android Runtime QA
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/android-runtime.yml'
-      - 'scripts/android-runtime-audit.cjs'
   workflow_run:
     workflows: ['Native Mobile Build']
     types: [completed]
@@ -23,7 +18,7 @@ permissions:
   actions: read
 jobs:
   emulator:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -47,17 +42,9 @@ jobs:
             gh api "repos/$repo/actions/runs/$id/jobs?per_page=100" | jq -e '.jobs | any(.name=="android-debug" and .status=="completed" and .conclusion=="success")' >/dev/null || return 1
             gh api "repos/$repo/actions/runs/$id/artifacts?per_page=100" | jq -e '.artifacts | any(.name=="dumpling-riot-android-debug" and .expired==false)' >/dev/null || return 1
           }
-          if [[ -n "$REQUESTED_RUN" ]]; then
-            verify_run "$REQUESTED_RUN" || { echo "Requested Android artifact is not verified"; exit 1; }
-            selected="$REQUESTED_RUN"
-          else
-            candidates="$(gh api "repos/$repo/actions/artifacts?name=dumpling-riot-android-debug&per_page=30" | jq -r '.artifacts | map(select(.expired==false and .workflow_run.head_branch=="main")) | sort_by(.created_at) | reverse | .[].workflow_run.id')"
-            selected=""
-            for id in $candidates; do
-              if verify_run "$id"; then selected="$id"; break; fi
-            done
-            [[ -n "$selected" ]] || { echo "No successful Android artifact available"; exit 1; }
-          fi
+          [[ -n "$REQUESTED_RUN" ]] || { echo "An exact native run ID is required"; exit 1; }
+          verify_run "$REQUESTED_RUN" || { echo "Requested Android artifact is not verified"; exit 1; }
+          selected="$REQUESTED_RUN"
           echo "Native build run: $selected"
           echo "id=$selected" >> "$GITHUB_OUTPUT"
       - name: Download compiled APK from native run
@@ -71,6 +58,14 @@ jobs:
         run: |
           cd native-apk
           sed 's|native-results/android/||' SHA256SUMS.txt | sha256sum -c -
+      - name: Confirm APK version for automatic native runs
+        if: github.event_name == 'workflow_run'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NATIVE_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/contents/package.json?ref=$NATIVE_SHA" --jq '.content' | base64 -d > native-apk/source-package.json
+          node -e 'const a=require("./native-apk/build-profile.json"), p=require("./native-apk/source-package.json"); if(a.version!==p.version) throw Error("APK version mismatch: "+a.version+" vs "+p.version); console.log("Verified native source version "+p.version)'
       - name: Enable KVM access
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
