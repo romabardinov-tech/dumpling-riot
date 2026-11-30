@@ -7,7 +7,7 @@ function section(start,end){const a=c.indexOf(start),b=c.indexOf(end,a+start.len
 for(const m of c.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g))if(m[1].trim())new Function(m[1]);
 new Function(fs.readFileSync('sw.js','utf8'));
 const check=ok=>{assert(ok);count++};
-new Function('check',section('function scheduleHazard','function summonMinions')+`
+new Function('check',section('const bossArenaSpecs=','function bossArenaEligible(')+section('function scheduleHazard','function summonMinions')+`
 let horrorTime=0,warningAt=0;const spatialTone=()=>false,arenaFeatures={},enemies=[],drops=[];let hazards=[],p=[{x:0,y:0,hp:100},{x:100,y:0,hp:100}],hits=0,shake=0;
 let walls=false;const mazeActive=()=>walls,mazePoint=(x,y)=>x>=0,mazeCanHit=(ax,ay,bx,by)=>!walls||by>=0;const dreadHazardFor=()=>null,strainHazardFor=()=>null,cursedRoomHazardFor=()=>null,pursuerHazardFor=()=>null,horrorFx=false;const damageEnemy=(e,d)=>e.hp-=d;
 const alivePlayers=()=>p;

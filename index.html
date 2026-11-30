@@ -7825,6 +7825,58 @@ function squadSteering(e,tp,oldX,oldY,sx,sy,round,plan,area){
  const pull=Math.min(1,d/20),mx=sx*(1-blend)+dx/d*len*blend*pull,my=sy*(1-blend)+dy/d*len*blend*pull;
  const cap=Math.max(1,Math.hypot(mx,my)/len);return [mx/cap,my/cap];
 }
+// V77.7: time-limited boss orders, recruit existing ordinary enemies only.
+function bossOrderEligible(e){return !!e&&!e.dead&&e.hp>0&&e.type!=='boss'&&!e.elite&&!e.mutation&&!e.rareStrain&&!e.champion&&!e.pursuer&&!e.dimensionMob&&!e.cursedGuard&&!e.secretGuard}
+function bossOrderRecruit(b,p,list,see){
+ if(!b||!p||b.dead||p.dead)return [];
+ const pool=list.filter(e=>bossOrderEligible(e)&&Math.hypot(e.x-b.x,e.y-b.y)<=180&&Math.hypot(e.x-p.x,e.y-p.y)>=48&&see(b.x,b.y,e.x,e.y));
+ pool.sort((a,z)=>Math.hypot(a.x-b.x,a.y-b.y)-Math.hypot(z.x-b.x,z.y-b.y));
+ const guard=pool.find(e=>enemySquadRoles[e.type]==='guard')||pool[0];
+ if(!guard)return [];
+ const result=[{e:guard,role:'guard',side:0}];
+ const a=Math.atan2(p.y-b.y,p.x-b.x),cross=e=>(e.y-p.y)*Math.cos(a)-(e.x-p.x)*Math.sin(a);
+ for(const side of [-1,1]){
+  const candidate=pool.find(e=>e!==guard&&!result.some(q=>q.e===e)&&enemySquadRoles[e.type]==='flank'&&cross(e)*side>=0);
+  if(candidate)result.push({e:candidate,role:'flank',side});
+ }
+ return result;
+}
+function bossOrderStep(b,p,list,dt,w,enabled,see){
+ if(!enabled||w<20||!b||b.dead||!p||p.dead){if(b)delete b.command;return null}
+ const q=b.command;
+ if(q){
+  q.left=Math.max(0,q.left-Math.max(0,Math.min(.1,dt)));
+  q.members=q.members.filter(m=>bossOrderEligible(m.e)&&list.includes(m.e));
+  if(q.left<=0||!q.members.length||q.stage!==b.stage){delete b.command;return null}
+  return q;
+ }
+ if(b.stage<2||(b.commandStage||0)>=b.stage||!see(b.x,b.y,p.x,p.y))return null;
+ const members=bossOrderRecruit(b,p,list,see);
+ if(members.length<2)return null;
+ b.commandStage=b.stage;
+ return b.command={stage:b.stage,left:5.8,members};
+}
+function bossOrderSteer(e,p,b,q,ox,oy,sx,sy,walk){
+ if(!q||q.left>5||!b||b.dead||!bossOrderEligible(e)||e.lunge>0||e.tacticRecovery>0)return [sx,sy];
+ const m=q.members.find(m=>m.e===e);if(!m)return [sx,sy];
+ const dx=p.x-b.x,dy=p.y-b.y,d=Math.hypot(dx,dy),len=Math.hypot(sx,sy);
+ if(d<65||len<.001||Math.hypot(p.x-ox,p.y-oy)<34)return [sx,sy];
+ const nx=dx/d,ny=dy/d;
+ const tx=m.role==='guard'?b.x+nx*48:p.x-nx*34-ny*m.side*76;
+ const ty=m.role==='guard'?b.y+ny*48:p.y-ny*34+nx*m.side*76;
+ const vx=tx-ox,vy=ty-oy,dist=Math.hypot(vx,vy);
+ if(dist<1||!walk(ox,oy,tx,ty,e))return [sx,sy];
+ const k=m.role==='guard'?.48:.40;
+ const mx=sx*(1-k)+vx/dist*len*k,my=sy*(1-k)+vy/dist*len*k,cap=Math.max(1,Math.hypot(mx,my)/len);
+ return [mx/cap,my/cap];
+}
+function paintBossOrderCue(g,e,b){
+ const q=b?.command,m=q?.members.find(m=>m.e===e);
+ if(!m||b.dead||e.dead||q.left<=0)return;
+ const col=q.left>5?'#f7c988':m.role==='guard'?'#b8d9ee':'#ef9c9c';
+ g.save();g.fillStyle='#1d131b';g.fillRect(-8,-48,16,10);
+ drawPixelText(q.left>5?'!':m.role==='guard'?'G':'→',0,-43,8,col,'center');g.restore();
+}
 // V72.3 — Boss Intelligence: individual alternate combinations and recovery windows.
 const bossComboArt=[
  ['Cleaver sweep',.78,25,1.12,38],
@@ -8204,6 +8256,8 @@ function updateEnemies(dt){
  const targets=alivePlayers();
  paceSquadAttacks(enemies,targets[0],wave,dt,squadAttackPacing,!!soloRun&&!coop&&!onlineMode);
  const squadPlans=buildEnemySquadPlans(enemies,targets,wave,arena);
+ const priorCommand=boss?.command,command=bossOrderStep(boss,targets[0],enemies,dt,wave,!!soloRun&&!coop&&!onlineMode&&!dimension,mazeCanHit);
+ if(command&&command!==priorCommand){toast(L('BOSS COMMAND','ПРИКАЗ БОССА'));toastTimer=2;ring(boss.x,boss.y,5,'#f7c988',.8,58);}
  const ecosystem=tickMonsterEcosystem(dt,targets[0]);
  updateCorridorAmbushes(dt,targets);
  for(const e of enemies){
@@ -8309,7 +8363,7 @@ function updateEnemies(dt){
   }
   if(e.champion)championTick(e,tp,dt);if(e.rareStrain)tickRareStrain(e,tp,dt);
   for(let k=firstShot;k<projectiles.length;k++)if(projectiles[k].enemy)projectiles[k].damage*=e.damageScale||1;
-  if(e.type!=='boss'){const [sx,sy]=enemyTacticVector(e,tp,prevX,prevY,dt,wave,wasLunging),[gx,gy]=squadSteering(e,tp,prevX,prevY,sx,sy,wave,squadPlans.get(e),arena);const [ex,ey]=ecosystemSteer(e,tp,prevX,prevY,gx,gy,ecosystem,(ax,ay,bx,by,m)=>mazeCanHit(ax,ay,bx,by)&&(!mazeActive()||mazePoint(bx,by,Math.min(32,Math.max(8,m.r||10)))));const burst=mutantSpeed(e);e.x=prevX+ex*burst;e.y=prevY+ey*burst}
+  if(e.type!=='boss'){const [sx,sy]=enemyTacticVector(e,tp,prevX,prevY,dt,wave,wasLunging),[gx,gy]=squadSteering(e,tp,prevX,prevY,sx,sy,wave,squadPlans.get(e),arena);const [ex,ey]=ecosystemSteer(e,tp,prevX,prevY,gx,gy,ecosystem,(ax,ay,bx,by,m)=>mazeCanHit(ax,ay,bx,by)&&(!mazeActive()||mazePoint(bx,by,Math.min(32,Math.max(8,m.r||10)))));const [cx,cy]=bossOrderSteer(e,tp,boss,command,prevX,prevY,ex,ey,(ax,ay,bx,by,m)=>!mazeActive()||mazeLine(ax,ay,bx,by,Math.min(32,Math.max(8,m.r||10))));const burst=mutantSpeed(e);e.x=prevX+cx*burst;e.y=prevY+cy*burst}
   if(frost<1){e.x=prevX+(e.x-prevX)*frost;e.y=prevY+(e.y-prevY)*frost}
   e.x=clamp(e.x,arena.l+4,arena.r-4);e.y=clamp(e.y,arena.t+4,arena.b-4);const radius=Math.min(32,Math.max(8,e.r||10));if(!corridorAmbushMove(e,prevX,prevY,tp,dt,radius,frost))mazePursue(e,prevX,prevY,tp,dt,radius);e.animCue=enemyAnimationCue(e,Math.hypot(tp.x-e.x,tp.y-e.y));
  }
@@ -10756,7 +10810,7 @@ function drawEnemy(e){
  if(boss){if(fury&&horrorFx)paintBossEvolution(ctx,e,phase,reduceMotion);else nightmareBossBack(ctx,e,phase,reduceMotion||!horrorFx);ctx.scale(fury===2?1.18:fury===1?1.08:1,fury===2?1.20:fury===1?1.09:1);if(e.bossId>=13)paintHiddenBoss(ctx,bossProfile(e),e.stage||1,phase,!!e.charge);else if(e.bossId===12)paintFinalBoss(ctx,e.stage||1,phase,!!e.charge);else paintRosterBoss(ctx,e,phase,!!e.charge);paintBossFury(ctx,e,phase,reduceMotion||!horrorFx);nightmareBossFace(ctx,e,phase,reduceMotion||!horrorFx);paintBossEvolution(ctx,e,phase,reduceMotion,true)}else if(e.pursuer){paintNightmarePursuer(ctx,e,phase)}else if(e.elite){const q=eliteProfiles[e.elite];ctx.save();ctx.scale(1.35,1.35);drawEvolvingEnemy(ctx,e,phase,wave,reduceMotion||!horrorFx);if(feeding)paintFeedingJaw(ctx,e);ctx.restore();ctx.fillStyle=q.color;ctx.fillRect(-10,-43,20,2);ctx.fillRect(-8,-47,4,4);ctx.fillRect(4,-47,4,4);ctx.fillRect(-2,-50,4,7);drawPixelText(metaLabel(q),0,-57,7,q.color,'center');}else if(e.champion){ctx.save();ctx.scale(1.24,1.24);drawEvolvingEnemy(ctx,e,phase,wave,reduceMotion||!horrorFx);if(feeding)paintFeedingJaw(ctx,e);paintChampion(ctx,e);ctx.restore()}else if(e.dimensionMob)paintDimensionCreature(ctx,e,phase);else drawEvolvingEnemy(ctx,e,phase,wave,reduceMotion||!horrorFx);
  if(e.rareStrain)paintRareStrain(ctx,e);
  if(feeding&&(boss||!e.elite&&!e.champion))paintFeedingJaw(ctx,e);
- ctx.restore();if(state==='game'&&waveState==='fighting'){paintEcosystemCue(ctx,e);paintEnemyCue(ctx,e,motion.cue);if(!boss&&!motion.cue&&(e.ambushCueUntil||0)>horrorTime){ctx.fillStyle='#160e18';ctx.fillRect(-6,-49,12,8);drawPixelText('!',0,-45,8,'#fbd2a0','center')}}
+ ctx.restore();if(state==='game'&&waveState==='fighting'){paintEcosystemCue(ctx,e);paintEnemyCue(ctx,e,motion.cue);paintBossOrderCue(ctx,e,enemies.find(q=>q.type==='boss'&&q.command&&!q.dead));if(!boss&&!motion.cue&&(e.ambushCueUntil||0)>horrorTime){ctx.fillStyle='#160e18';ctx.fillRect(-6,-49,12,8);drawPixelText('!',0,-45,8,'#fbd2a0','center')}}
  if(boss){
   const encounter=bossEncounterState(e,!!soloRun&&!coop&&!onlineMode);
    if(nightmareBossArmored(e,!!soloRun&&!coop&&!onlineMode)){ctx.strokeStyle='#80b9da';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,-12,e.r+9,0,TAU);ctx.stroke();}
