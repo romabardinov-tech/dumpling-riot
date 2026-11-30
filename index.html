@@ -3319,6 +3319,7 @@ function dreadHazardFor(kind){return typeof kind==='string'&&kind.startsWith('dr
 
 function updateArenaEvent(dt){
  if(state!=='game'||waveState!=='fighting'||(onlineMode&&isOnlineGuest))return;
+ if(hazards.some(h=>bossArenaHazardFor(h.kind)&&h.remaining>0))return;
  arenaEventTimer-=dt;if(arenaEventTimer>0)return;
  const f=arenaFeatures[selectedMap];if(!f)return;
  const live=alivePlayers();if(!live.length)return;
@@ -7672,7 +7673,7 @@ function updateHazards(dt){
    if(h.source?.dead){h.remaining=-1;continue}
    h.remaining-=dt;
    if(h.remaining>0)continue;
-   const dread=dreadHazardFor(h.kind),feature=arenaFeatures[h.kind]||dread||strainHazardFor(h.kind)||cursedRoomHazardFor(h.kind)||pursuerHazardFor(h.kind),col=feature?.color||'#ff4055';
+   const dread=dreadHazardFor(h.kind)||bossArenaHazardFor(h.kind),feature=arenaFeatures[h.kind]||dread||strainHazardFor(h.kind)||cursedRoomHazardFor(h.kind)||pursuerHazardFor(h.kind),col=feature?.color||'#ff4055';
    if(h.kind==='foodcourt'){drops.push({x:h.x,y:h.y,type:'heal',value:18,life:12,pulse:0})}
    else{
      for(const p of alivePlayers())if(Math.hypot(p.x-h.x,p.y-h.y)<=h.radius&&mazeCanHit(h.x,h.y,p.x,p.y))hurtPlayer(p,h.damage,h.x,h.y);
@@ -7958,6 +7959,48 @@ function adaptiveBossTactics(e,enabled,visible){
  const m=q.mode;
  return {mode:m,dash:m==='kite'?.84:m==='close'?1.12:1,area:m==='close'?.82:1,volley:m==='strafe'?.90:1,lead:m==='strafe'?(q.right>q.left?1:-1)*.14:0};
 }
+// V77.6: boss-controlled corridor traps. They never mutate maze collision.
+const bossArenaSpecs={
+ kitchen:{en:'Furnace vent',ru:'Выброс печи',glyph:'≋',color:'#ffad70',radius:28,damage:12,delay:2.10},
+ basement:{en:'Electrical lockdown',ru:'Замыкание контура',glyph:'ϟ',color:'#8bd9ff',radius:25,damage:13,delay:2.05},
+ foodcourt:{en:'Neon discharge',ru:'Неоновый разряд',glyph:'×',color:'#ef9be8',radius:27,damage:12,delay:2.15},
+ slaughter:{en:'Saw gate',ru:'Затвор пил',glyph:'✣',color:'#ff877b',radius:29,damage:15,delay:2.20},
+ cemetery:{en:'Grave seal',ru:'Печать могилы',glyph:'+',color:'#c4d6bb',radius:30,damage:13,delay:2.30},
+ forest:{en:'Root snare',ru:'Корневой капкан',glyph:'Y',color:'#bedb88',radius:28,damage:14,delay:2.25}
+};
+function bossArenaHazardFor(kind){return typeof kind==='string'&&kind.startsWith('bossArena:')?bossArenaSpecs[kind.slice(10)]:null}
+function bossArenaEligible(e,p,w,enabled,active){
+ return !!enabled&&!active&&!!e&&!e.dead&&e.type==='boss'&&!!p&&!p.dead&&w>=20&&e.stage>=2&&e.stage<=3&&(e.arenaTrapStage||0)<e.stage;
+}
+function bossArenaPlan(spec,e,p,valid,escape){
+ if(!spec||!e||!p||![e.x,e.y,p.x,p.y].every(Number.isFinite))return null;
+ const a=Math.atan2(p.y-e.y,p.x-e.x);
+ const headings=[0,Math.PI/4,-Math.PI/4,Math.PI/2,-Math.PI/2,Math.PI,-3*Math.PI/4,3*Math.PI/4];
+ const exits=headings.map(off=>({x:p.x+Math.cos(a+off)*96,y:p.y+Math.sin(a+off)*96})).filter(q=>escape(p.x,p.y,q.x,q.y));
+ for(const off of headings){
+  for(const dist of [72,96]){
+   const x=p.x+Math.cos(a+off)*dist,y=p.y+Math.sin(a+off)*dist;
+   if(!valid(x,y,spec.radius))continue;
+   // At least one straight, walkable 96px retreat must stay outside the warning circle.
+   const safe=exits.some(q=>{
+    const dx=q.x-p.x,dy=q.y-p.y,t=Math.max(0,Math.min(1,((x-p.x)*dx+(y-p.y)*dy)/(dx*dx+dy*dy)));
+    return Math.hypot(p.x+dx*t-x,p.y+dy*t-y)>spec.radius+14;
+   });
+   if(safe)return {x,y,radius:spec.radius,damage:spec.damage,delay:spec.delay};
+  }
+ }
+ return null;
+}
+function tryBossArenaTrap(e,p){
+ const enabled=!!soloRun&&!coop&&!onlineMode&&!dimension&&mazeActive(),busy=hazards.some(h=>h.damage>0&&h.remaining>0);
+ if(!bossArenaEligible(e,p,wave,enabled,busy)||!mazeCanHit(e.x,e.y,p.x,p.y))return false;
+ const spec=bossArenaSpecs[selectedMap];
+ const h=bossArenaPlan(spec,e,p,(x,y,r)=>mazePoint(x,y,r+2)&&mazeCanHit(p.x,p.y,x,y)&&Math.abs(x-camera.x)+r<W/2-8&&Math.abs(y-camera.y)+r<H/2-8,(ax,ay,bx,by)=>mazeLine(ax,ay,bx,by,10));
+ if(!h)return false;
+ e.arenaTrapStage=e.stage;e.comboWindup=h.delay;e.comboRecover=h.delay+.55;
+ scheduleHazard(h.x,h.y,h.radius,h.damage,h.delay,e,'bossArena:'+selectedMap);
+ toast(L(spec.en,spec.ru));toastTimer=2.5;return true;
+}
 function bossComboTick(e,dt){
  e.comboWindup=Math.max(0,(e.comboWindup||0)-dt);
  e.comboRecover=Math.max(0,(e.comboRecover||0)-dt);
@@ -8201,7 +8244,7 @@ function updateEnemies(dt){
    }
    if(e.specialTimer<=0&&!comboBusy&&!hold&&!e.charge&&!e.volley&&!(e.lunge>0)){
     e.specialTimer=(2.9+Math.random()*.9)*fury.attack/Math.sqrt(rage);e.specialTimer*=tactic.area;
-    for(const h of startBossCombo(e,tp,arena,bossSpecialPattern))scheduleHazard(h.x,h.y,h.radius,h.damage,h.delay,e);
+    if(!tryBossArenaTrap(e,tp))for(const h of startBossCombo(e,tp,arena,bossSpecialPattern))scheduleHazard(h.x,h.y,h.radius,h.damage,h.delay,e);
     e.specialTimer=Math.max(e.specialTimer,(e.comboRecover||0)+.45);
 
    }
@@ -11105,7 +11148,7 @@ function draw(){
  for(const h of hazards){
    if(!visibleWorld(h,view,h.radius+16))continue;
    const progress=clamp(h.remaining/h.duration,0,1);
-   const dread=dreadHazardFor(h.kind),feature=arenaFeatures[h.kind]||dread||strainHazardFor(h.kind)||cursedRoomHazardFor(h.kind)||pursuerHazardFor(h.kind),col=feature?.color||'#ff6371';ctx.save();ctx.fillStyle=feature?col:'rgba(255,55,68,.12)';ctx.globalAlpha=feature?.color?.length===7 ? .13 : 1;ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(h.x,h.y,h.radius,0,TAU);ctx.fill();ctx.globalAlpha=1;ctx.stroke();
+   const dread=dreadHazardFor(h.kind)||bossArenaHazardFor(h.kind),feature=arenaFeatures[h.kind]||dread||strainHazardFor(h.kind)||cursedRoomHazardFor(h.kind)||pursuerHazardFor(h.kind),col=feature?.color||'#ff6371';ctx.save();ctx.fillStyle=feature?col:'rgba(255,55,68,.12)';ctx.globalAlpha=feature?.color?.length===7 ? .13 : 1;ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(h.x,h.y,h.radius,0,TAU);ctx.fill();ctx.globalAlpha=1;ctx.stroke();
    ctx.strokeStyle='#ffd4a4';ctx.beginPath();ctx.arc(h.x,h.y,h.radius*progress,0,TAU);ctx.stroke();
    if(dread){ctx.strokeStyle=col;ctx.setLineDash([3,3]);ctx.beginPath();ctx.arc(h.x,h.y,h.radius+4,0,TAU);ctx.stroke();ctx.setLineDash([]);drawPixelText(dread.glyph,h.x,h.y-9,12,col,'center');drawPixelText('!',h.x,h.y+5,10,'#fff2ce','center')}else drawPixelText(h.kind==='foodcourt'?'+':'!',h.x,h.y,11,col,'center');ctx.restore();
  }
