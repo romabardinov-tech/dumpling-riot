@@ -10,10 +10,25 @@ assert.match(old,/public class MainActivity extends BridgeActivity\s*\{\s*\}/,'U
 const java=`package ${config.appId};
 
 import com.getcapacitor.BridgeActivity;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 /** Android lifecycle explicitly drives the game's existing local pause handler. */
 public class MainActivity extends BridgeActivity {
     private boolean returningFromPause = false;
+
+    private void enterImmersiveMode() {
+        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        controller.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        controller.hide(WindowInsetsCompat.Type.systemBars());
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) enterImmersiveMode();
+    }
 
     private void sendToGame(String js) {
         if (getBridge() != null && getBridge().getWebView() != null) {
@@ -32,6 +47,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onResume() {
         super.onResume();
+        enterImmersiveMode();
         if (returningFromPause) {
             returningFromPause = false;
             // Some WebViews do not deliver visibilitychange for HOME. If the
@@ -42,4 +58,4 @@ public class MainActivity extends BridgeActivity {
 }
 `;
 await writeFile(file,java);
-console.log('Android Activity lifecycle bridge installed: '+config.appId);
+console.log('Android Activity lifecycle and immersive mode installed: '+config.appId);

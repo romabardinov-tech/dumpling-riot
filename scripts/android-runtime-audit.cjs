@@ -68,6 +68,22 @@ async function main(){
   const menu=await ev('({url:location.href,native:nativeMobile(),online:ONLINE_COOP_ENABLED,width:innerWidth,height:innerHeight,hero:document.querySelector("#homeHeroName").textContent,map:document.querySelector("#homeMapName").textContent})');
   assert.ok(menu.native&&!menu.online&&menu.hero&&menu.map,JSON.stringify(menu));
   assert.ok(menu.width>menu.height,'expected landscape phone viewport');
+  const profile=JSON.parse(fs.readFileSync('native-apk/build-profile.json','utf8'));
+  const versionParts=profile.version.split('.').map(Number);
+  const immersiveExpected=versionParts[0]>0||versionParts[1]>80||(versionParts[1]===80&&versionParts[2]>=9);
+  const verifyImmersive=async phase=>{
+    if(!immersiveExpected){mark('legacy-apk-no-immersive-assertion',{phase,version:profile.version});return;}
+    const metrics=await until(async()=>{
+      const m=await ev('({width:innerWidth,height:innerHeight,dpr:devicePixelRatio,screenWidth:screen.width,screenHeight:screen.height})');
+      const match=adb('shell','wm','size').match(/(?:Override|Physical) size: (\\d+)x(\\d+)/g);
+      if(!match||!match.length)throw Error('missing emulator display size');
+      const dimensions=match.at(-1).match(/(\\d+)x(\\d+)/).slice(1).map(Number).sort((a,b)=>b-a);
+      const fillW=m.width*m.dpr/dimensions[0],fillH=m.height*m.dpr/dimensions[1];
+      return fillW>=.95&&fillH>=.95?{...m,fillW,fillH}:false;
+    },'immersive display coverage '+phase,15000);
+    mark('immersive-viewport',{phase,...metrics});
+  };
+  await verifyImmersive('menu');
   assert.equal(await fatal(),false);
   rows.push({scenario:'fresh-install-airplane-mode',...menu});report();shot('menu');
   await tap('#startBtn');await stateIs('game');
@@ -91,6 +107,7 @@ async function main(){
   await until(()=>resumed().includes(pkg),'Android app foreground changed',12000);
   const afterHome=await ev('({state,hp:player.hp,waveTime,hidden:document.hidden,lifecycleAway})');
   mark('after-os-home',afterHome);shot('after-os-home');
+  await verifyImmersive('foreground');
   // A foreground session must not silently restart or resume combat.
   await stateIs('pause');
   const foregroundTick=await ev('waveTime');await delay(500);assert.equal(await ev('waveTime'),foregroundTick);
