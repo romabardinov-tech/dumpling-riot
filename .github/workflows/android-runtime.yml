@@ -1,5 +1,10 @@
 name: Android Runtime QA
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/android-runtime.yml'
+      - 'scripts/android-runtime-audit.cjs'
   workflow_run:
     workflows: ['Native Mobile Build']
     types: [completed]
@@ -7,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       native_run_id:
-        description: Successful Native Mobile Build run ID
+        description: Native Mobile Build run ID with successful Android job
         required: true
         type: string
 permissions:
@@ -15,7 +20,7 @@ permissions:
   actions: read
 jobs:
   emulator:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -23,11 +28,40 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Select verified Android artifact independently of iOS
+        id: android-run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REQUESTED_RUN: ${{ github.event.workflow_run.id || inputs.native_run_id || '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          verify_run() {
+            local id="$1"
+            [[ "$id" =~ ^[0-9]+$ ]] || return 1
+            gh api "repos/$repo/actions/runs/$id" | jq -e --arg repo "$repo" '.name=="Native Mobile Build" and .head_branch=="main" and .head_repository.full_name==$repo' >/dev/null || return 1
+            gh api "repos/$repo/actions/runs/$id/jobs?per_page=100" | jq -e '.jobs | any(.name=="android-debug" and .status=="completed" and .conclusion=="success")' >/dev/null || return 1
+            gh api "repos/$repo/actions/runs/$id/artifacts?per_page=100" | jq -e '.artifacts | any(.name=="dumpling-riot-android-debug" and .expired==false)' >/dev/null || return 1
+          }
+          if [[ -n "$REQUESTED_RUN" ]]; then
+            verify_run "$REQUESTED_RUN" || { echo "Requested Android artifact is not verified"; exit 1; }
+            selected="$REQUESTED_RUN"
+          else
+            candidates="$(gh api "repos/$repo/actions/artifacts?name=dumpling-riot-android-debug&per_page=30" | jq -r '.artifacts | map(select(.expired==false and .workflow_run.head_branch=="main")) | sort_by(.created_at) | reverse | .[].workflow_run.id')"
+            selected=""
+            for id in $candidates; do
+              if verify_run "$id"; then selected="$id"; break; fi
+            done
+            [[ -n "$selected" ]] || { echo "No successful Android artifact available"; exit 1; }
+          fi
+          echo "Native build run: $selected"
+          echo "id=$selected" >> "$GITHUB_OUTPUT"
       - name: Download compiled APK from native run
         uses: actions/download-artifact@v4
         with:
           name: dumpling-riot-android-debug
-          run-id: ${{ github.event.workflow_run.id || inputs.native_run_id }}
+          run-id: ${{ steps.android-run.outputs.id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: native-apk
       - name: Verify artifact checksum
