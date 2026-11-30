@@ -6229,7 +6229,7 @@ function beginWave(){
 }
 function makeBoss(w,hidden=null){
  const p=hidden||((soloRun?.campaign&&w===FINAL_WAVE||soloRun?.abyss&&w===ABYSS_GOAL)?finalBossProfile:bossForMap(selectedMap,w)),hp=Math.round(soloBossBase(w)*p.hp*(coop?1.55:1)*bossBuildFactor(alivePlayers())*(soloRun&&!coop&&!onlineMode?lateSoloBossFactor(alivePlayers(),w):1)),pos=enemySpawnPoint(camera,alivePlayers().length?alivePlayers():[player],arena);
- return {type:'boss',bossId:p.id,name:p.ru||additionalRussian[p.name],enName:p.name,x:pos.x,y:pos.y,hp,maxhp:hp,speed:Math.min(115,(59+w*3.1)*p.speed),damageScale:enemyWaveDamage(w,true),r:25+(p.kind===5?7:0),hit:0,phase:rnd(0,TAU),attack:.48,kind:p.kind,lunge:0,stage:1,hitT:0,hitLean:0,dashTimer:rnd(.65,1.2),specialTimer:rnd(.9,1.6),nextTaunt:0};
+ return {type:'boss',bossId:p.id,name:p.ru||additionalRussian[p.name],enName:p.name,x:pos.x,y:pos.y,hp,maxhp:hp,speed:Math.min(115,(59+w*3.1)*p.speed),damageScale:enemyWaveDamage(w,true),r:25+(p.kind===5?7:0),hit:0,phase:rnd(0,TAU),attack:.48,kind:p.kind,lunge:0,stage:1,hitT:0,hitLean:0,dashTimer:rnd(.65,1.2),specialTimer:rnd(.9,1.6),nextTaunt:0,armorWave:w};
 }
 function enemySpawnPoint(focus,players,area,random=Math.random){
  if(mazeActive())return mazeSpawn(focus,players,random);
@@ -7445,6 +7445,7 @@ function damageEnemy(e,d,owner){
  if(!e||e.dead)return;
  if(owner)e.lastOwner=owner;
  if(e.mutation)d=mutantDamage(e,d);if(e.rareStrain)d=strainDamage(e,d,rareStrainProfiles[e.rareStrain]);
+ d=nightmareBossDamage(e,d,!!soloRun&&!coop&&!onlineMode);if(!(d>0))return;
  e.hp-=d;addImpact(e,d,owner);e.hit=.08;e.hitT=Math.max(e.hitT||0,.22);e.hitLean=(Math.random()<.5?-1:1)*(.14+Math.random()*.18);initAudio();sfx('hit');floatText(e.x,e.y-10,''+Math.max(1,Math.round(d)));
  const hitParticleStart=particles.length,material=enemyImpactMaterial(e),oldBloodLength=blood.length,oldestBlood=blood[0];
  spawnParticles(e.x,e.y,4,e.type==='boss'?'#ff5c5e':'#f0b870',.7);
@@ -7904,6 +7905,27 @@ function bossEncounterHold(e){
  if(e.phaseShift>0)return e.phaseShift;
  return Math.max(0,e.chargeRecover||0,(e.comboWindup||0)<=0?e.comboRecover||0:0);
 }
+// V77.4: bounded late-solo burst armor. No healing, no permanent immunity.
+function nightmareBossArmor(e,enabled){return !!enabled&&e?.type==='boss'&&!e.dead&&e.armorWave>=25&&Number.isFinite(e.maxhp)&&e.maxhp>0}
+function nightmareBossRates(e){
+ const mode=bossEncounterState(e,true);
+ return mode==='phase'?[.035,.35]:mode==='exposed'?[.16,1]:mode==='charge'||mode==='attack'?[.095,1]:[.075,.85];
+}
+function tickNightmareBossArmor(e,dt,enabled){
+ if(!nightmareBossArmor(e,enabled)||!Number.isFinite(dt)||dt<=0)return;
+ const cap=e.maxhp*.08;
+ e.armorBudget=Math.min(cap,(e.armorBudget??cap)+e.maxhp*nightmareBossRates(e)[0]*dt);
+}
+function nightmareBossDamage(e,d,enabled){
+ if(!nightmareBossArmor(e,enabled))return d;
+ if(!Number.isFinite(d)||d<=0)return 0;
+ const cap=e.maxhp*.08;
+ const budget=Math.max(0,Math.min(cap,e.armorBudget??cap));
+ const actual=Math.min(budget,d*nightmareBossRates(e)[1]);
+ e.armorBudget=budget-actual;
+ return actual;
+}
+function nightmareBossArmored(e,enabled){return nightmareBossArmor(e,enabled)&&(e.armorBudget??e.maxhp*.08)<e.maxhp*.01}
 function bossComboTick(e,dt){
  e.comboWindup=Math.max(0,(e.comboWindup||0)-dt);
  e.comboRecover=Math.max(0,(e.comboRecover||0)-dt);
@@ -8126,6 +8148,7 @@ function updateEnemies(dt){
   if(e.type==='boss'){
    const stage=bossStageFor(e),encounters=!!soloRun&&!coop&&!onlineMode;
    tickBossEncounter(e,dt,encounters);
+   tickNightmareBossArmor(e,dt,encounters);
    if(stage>e.stage){e.volley=null;e.stage=stage;if(encounters)e.phaseShift=bossEncounterFor(e.bossId)[0];emitNpc('Now you will see.',e.bossId);toast((L("BOSS PHASE ","ФАЗА БОССА "))+stage);ring(e.x,e.y,4,'#ff8c4c',.65,65);e.specialTimer=Math.max(.7,e.specialTimer)}
    const recovering=bossComboTick(e,dt),comboBusy=(e.comboRecover||0)>0;
    if(e.volley){e.volley.left-=dt;if(e.volley.left<=0){fireBossVolley(e,bossVolleyPattern(e.bossId,e.volley.stage,e.volley.angle,e.volley.cycle));e.volley=null;e.attack=Math.max(e.attack,.23);if((e.bossId===4||e.bossId===8||e.bossId===10)&&e.stage>=2&&(e.volleyCycle||0)%4===0)summonMinions(1)}}
@@ -10658,6 +10681,7 @@ function drawEnemy(e){
  ctx.restore();if(state==='game'&&waveState==='fighting'){paintEcosystemCue(ctx,e);paintEnemyCue(ctx,e,motion.cue);if(!boss&&!motion.cue&&(e.ambushCueUntil||0)>horrorTime){ctx.fillStyle='#160e18';ctx.fillRect(-6,-49,12,8);drawPixelText('!',0,-45,8,'#fbd2a0','center')}}
  if(boss){
   const encounter=bossEncounterState(e,!!soloRun&&!coop&&!onlineMode);
+   if(nightmareBossArmored(e,!!soloRun&&!coop&&!onlineMode)){ctx.strokeStyle='#80b9da';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,-12,e.r+9,0,TAU);ctx.stroke();}
   if(encounter==='phase'||encounter==='exposed'){
    const total=encounter==='phase'?bossEncounterFor(e.bossId)[0]:Math.max(bossComboFor(e.bossId)[1],bossEncounterFor(e.bossId)[1]);
    const w=24*Math.min(1,bossEncounterHold(e)/total),col=encounter==='phase'?'#ffd28c':'#b3e1b1';
@@ -11121,7 +11145,7 @@ function updateHud(){const localP=onlineMode&&isOnlineGuest?player2:player;updat
   const label=document.getElementById('bossState'),enabled=!!soloRun&&!coop&&!onlineMode,mode=bossEncounterState(boss,enabled);
   label.hidden=!enabled;label.dataset.mode=mode;
   const status=mode==='phase'?L('Phase shift','Смена фазы'):mode==='charge'?L('Charge','Рывок'):mode==='attack'?(boss.volley?L(bossVolleyFor(boss.bossId)[5],bossVolleyFor(boss.bossId)[6]):L('Attack','Атака')):mode==='exposed'?L('Counter window','Контратака')+' +'+Math.round((bossEncounterFor(boss.bossId)[2]-1)*100)+'%':L('Hunting','Охота');
-  label.textContent=L('Phase','Фаза')+' '+(boss.stage||1)+'/3 · '+status;
+  label.textContent=L('Phase','Фаза')+' '+(boss.stage||1)+'/3 · '+status+(nightmareBossArmored(boss,enabled)?' · '+L('Armor','Броня'):'');
  }else document.getElementById('bossHud').style.display='none';
  const selectedWeapon=onlineMode&&isOnlineGuest?player2.weapon:weapon;const eh=document.getElementById('elementHud');eh.hidden=!soloRun;if(soloRun){const el=elements[weaponElement(localP.charId,selectedWeapon)],count=activeCombos(localP).length;const label=metaLabel(el)+(count?' · '+L('Combos','Связки')+' '+count:'')+(localP.legendarySlot===selectedWeapon?' · ✧ '+metaLabel(legendaryPaths[selectedWeapon]):'')+(masteryFor(localP,selectedWeapon,true)!==neutralMastery?' · ◇ '+metaLabel(masteryFor(localP,selectedWeapon,true)):'');if(eh.textContent!==label)eh.textContent=label;eh.style.color=el.color}updateTouchHud(localP,selectedWeapon,ability);const wh=document.getElementById('weaponHud');if(!wh.childNodes.length){weapons.forEach((w,i)=>{const d=document.createElement('div');d.className='weapon';d.dataset.weapon=String(i);d.innerHTML=`<b>${w.key}</b> <span class="wn">${chars.find(c=>c.id===player.charId)?.weaponNames?.[i]||locName(w)}</span><span class="wlv">УР. ${weaponLevels[i]} · ${Math.round(heroWeaponStats(player,i).dmg)} DMG</span><span class="weaponCharge"><i></i></span><i class="cd"></i>`;d.onclick=()=>{if(onlineMode&&isOnlineGuest)player2.weapon=i;else weapon=i};wh.appendChild(d)})}Array.from(wh.children).forEach((d,i)=>{d.classList.toggle('sel',i===selectedWeapon);d.classList.toggle('evolved',!!localP.evolved?.[i]);d.classList.toggle('legendary',localP.legendarySlot===i);d.querySelector('.wn').textContent=locName(heroWeaponStats(localP,i));d.querySelector('.wlv').textContent=`${L("LV","УР.")} ${localP.weaponLevels[i]} · ${Math.round(heroWeaponStats(localP,i).dmg*localP.boost.dmg*(soloRun&&hasCombo(localP,'predator')?1.15:1))} DMG`;const chargeEl=d.querySelector('.weaponCharge i');const charge=clamp(localP.weaponCharge?.[i]??1,0,1);chargeEl.style.width=(charge*100)+'%';d.classList.toggle('charging',charge<.999);d.querySelector('.cd').textContent=i===selectedWeapon&&localP.fire>0?localP.fire.toFixed(1):''});syncInventoryArt(localP)}
 
