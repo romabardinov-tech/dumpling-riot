@@ -11,6 +11,7 @@ on:
       - 'scripts/prepare-mobile.mjs'
       - 'scripts/check-mobile.mjs'
       - 'scripts/check-native-assets.mjs'
+      - 'scripts/brand-native.py'
       - 'index.html'
       - 'manifest.webmanifest'
       - 'privacy.html'
@@ -51,6 +52,11 @@ jobs:
       - run: npm run android:init
       - run: npm run check:mobile
       - run: npx cap sync android
+      - name: Apply native branding and orientation
+        run: |
+          python3 -m venv "$RUNNER_TEMP/dr-art"
+          "$RUNNER_TEMP/dr-art/bin/python" -m pip install --disable-pip-version-check Pillow==12.1.1
+          "$RUNNER_TEMP/dr-art/bin/python" scripts/brand-native.py android
       - name: Compile debug APK
         working-directory: android
         run: bash gradlew --no-daemon :app:assembleDebug
@@ -59,6 +65,9 @@ jobs:
           mkdir -p native-results/android/extracted
           apk=android/app/build/outputs/apk/debug/app-debug.apk
           test -s "$apk"
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          "$sdk/build-tools/36.0.0/aapt2" dump badging "$apk" > native-results/android/apk-badging.txt
+          grep -q "package: name='com.dumplingriot.game'" native-results/android/apk-badging.txt
           unzip -q "$apk" 'assets/public/*' -d native-results/android/extracted
           node scripts/check-native-assets.mjs native-results/android/extracted/assets/public
           cp "$apk" native-results/android/dumpling-riot-debug.apk
@@ -73,6 +82,7 @@ jobs:
             native-results/android/package-lock.json
             native-results/android/build-profile.json
             native-results/android/SHA256SUMS.txt
+            native-results/android/apk-badging.txt
           if-no-files-found: error
           retention-days: 14
   ios-simulator:
@@ -89,6 +99,11 @@ jobs:
       - run: npm run ios:init
       - run: npm run check:mobile
       - run: npx cap sync ios
+      - name: Apply native branding and orientation
+        run: |
+          python3 -m venv "$RUNNER_TEMP/dr-art"
+          "$RUNNER_TEMP/dr-art/bin/python" -m pip install --disable-pip-version-check Pillow==12.1.1
+          "$RUNNER_TEMP/dr-art/bin/python" scripts/brand-native.py ios
       - name: Compile iOS Simulator app (not a signed IPA)
         run: |
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dr-ios" CODE_SIGNING_ALLOWED=NO build
@@ -96,6 +111,8 @@ jobs:
         run: |
           app="$RUNNER_TEMP/dr-ios/Build/Products/Debug-iphonesimulator/App.app"
           test -d "$app"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$app/Info.plist" | grep -Fx "Dumpling Riot"
+          /usr/libexec/PlistBuddy -c "Print :UISupportedInterfaceOrientations:0" "$app/Info.plist" | grep -Fx UIInterfaceOrientationLandscapeLeft
           node scripts/check-native-assets.mjs "$app/public"
           mkdir -p native-results/ios
           ditto -c -k --sequesterRsrc --keepParent "$app" native-results/ios/dumpling-riot-ios-simulator.zip

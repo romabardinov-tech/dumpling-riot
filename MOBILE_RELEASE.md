@@ -400,3 +400,7 @@ V79.6 all source, Chromium/WebKit and Pages jobs passed. Introduce independent A
 
 ## V80.1 — Android SDK provisioning repair
 V80.0 Game QA and Pages passed. iOS simulator compilation and packaged offline asset verification passed; artifact 15364779823 uploaded. Android failed before dependency install or game compilation because sdkmanager was absent from PATH (exit 127). Explicitly provision command-line tools and platform/build tools using pinned setup-android v3, then validate SDK files and executable before invoking Capacitor. iOS workflow unchanged; no gameplay changes. Native launcher art and release signing remain separate after compilation is green. V80.1 CI pending.
+
+
+## V80.2 — Native branding
+V80.1 Android and iOS compilation and packaged asset checks passed; Android artifact 15364269736 and iOS artifact 15365514982 uploaded. Apply the existing 512px PWA art to generated Android density/adaptive launcher assets and splash screens, and upscale to the opaque 1024px iOS icon and launch assets. Dark launch colors, Android sensorLandscape and iPhone landscape preference; iPad orientations unchanged. This is reuse of existing art, not a new high-resolution illustration; device cropping, safe areas and Android large-screen orientation behavior are unverified. No immersive/status-bar or gameplay changes. Compile both branded builds and inspect selected compiled metadata in CI. Dependencies lockfile remains uncommitted, signing and device tests remain open. V80.2 CI pending.
