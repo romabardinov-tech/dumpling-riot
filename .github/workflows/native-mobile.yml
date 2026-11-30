@@ -14,6 +14,7 @@ on:
       - 'scripts/brand-native.py'
       - 'scripts/native-version.mjs'
       - 'scripts/android-lifecycle.mjs'
+      - 'scripts/gradle-retry.sh'
       - 'index.html'
       - 'manifest.webmanifest'
       - 'privacy.html'
@@ -61,9 +62,18 @@ jobs:
           "$RUNNER_TEMP/dr-art/bin/python" scripts/brand-native.py android
       - run: node scripts/native-version.mjs android
       - run: node scripts/android-lifecycle.mjs
+      - name: Restore Gradle dependency cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-dr-gradle-v1-${{ hashFiles('package-lock.json', 'android/gradle/wrapper/gradle-wrapper.properties', 'android/build.gradle', 'android/app/build.gradle', 'android/variables.gradle') }}
+          restore-keys: |
+            ${{ runner.os }}-dr-gradle-v1-
       - name: Compile debug APK
         working-directory: android
-        run: bash gradlew --no-daemon :app:assembleDebug
+        run: bash ../scripts/gradle-retry.sh :app:assembleDebug
       - name: Verify packaged offline resources
         run: |
           mkdir -p native-results/android/extracted
@@ -92,7 +102,7 @@ jobs:
           retention-days: 14
       - name: Compile unsigned release AAB
         working-directory: android
-        run: bash gradlew --no-daemon :app:bundleRelease
+        run: bash ../scripts/gradle-retry.sh :app:bundleRelease
       - name: Verify release AAB offline payload and unsigned status
         run: |
           set -euo pipefail
