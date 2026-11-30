@@ -4,9 +4,9 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 module.exports=async function combatAudit(browser,url,out){
  const context=await browser.newContext({viewport:{width:1366,height:768},reducedMotion:'reduce'});
- const page=await context.newPage(),errors=[],rows=[];
+ const page=await context.newPage(),errors=[],rows=[];let contactProbe=null;
  page.on('pageerror',e=>errors.push(String(e)));
- const report=()=>fs.writeFileSync(path.join(out,'combat-audit.json'),JSON.stringify({kind:'fixed-step-input-policy',human:false,secondsPerCase:30,rows,errors},null,2));
+ const report=()=>fs.writeFileSync(path.join(out,'combat-audit.json'),JSON.stringify({kind:'fixed-step-input-policy',human:false,secondsPerCase:90,rows,contactProbe,errors},null,2));
  try{
   await page.addInitScript(()=>{
    const raf=window.requestAnimationFrame.bind(window);
@@ -17,6 +17,28 @@ module.exports=async function combatAudit(browser,url,out){
   await page.waitForFunction(()=>typeof state!=='undefined'&&state==='menu');
   const heroes=await page.evaluate(()=>chars.map(q=>q.id));
   assert.equal(heroes.length,8);
+  // Separate controlled damage-path probe. The policy trials themselves remain unmodified.
+  contactProbe=await page.evaluate(()=>{
+   selectedChar='scar';selectedMap='kitchen';selectedModifier='classic';selectedContract='normal';campaignMode=false;coop=false;onlineMode=false;
+   startGame();
+   const site=mazeCenter(mazeNodes[0]),e=enemies.find(q=>!q.dead);
+   if(!e||!mazePoint(site.x,site.y,34))throw Error('no contact probe site');
+   player.x=site.x;player.y=site.y;e.x=site.x;e.y=site.y;
+   const hp=player.hp;
+   enemyContactHit(player,e,20);
+   const after=player.hp,cooldown=player.contactReady;
+   enemyContactHit(player,e,20);
+   if(!(after<hp&&player.hp===after&&cooldown>horrorTime))throw Error('contact damage/cooldown failure');
+   // Find a non-walkable point near the player. The gate is evaluated before hit cooldown.
+   let wall=null;
+   for(let y=0;y<mazeRows&&!wall;y++)for(let x=0;x<mazeCols;x++)if(!mazeCell(x,y)){wall={x:x*32+16,y:y*32+16};break}
+   if(!wall||mazeCanHit(wall.x,wall.y,player.x,player.y))throw Error('invalid blocked ray fixture');
+   player.inv=0;player.contactReady=0;e.x=wall.x;e.y=wall.y;
+   enemyContactHit(player,e,20);
+   if(player.hp!==after||player.contactReady!==0)throw Error('blocked contact dealt damage or consumed cooldown');
+   return {startHp:hp,afterContact:after,blockedContactHp:player.hp,cooldownProtected:true,wallProtected:true};
+  });
+  report();
   for(const map of ['kitchen','forest'])for(const hero of heroes)for(const policy of ['pressure','defensive']){
    await page.evaluate(()=>localStorage.clear());
    await page.reload({waitUntil:'load'});
@@ -35,7 +57,7 @@ module.exports=async function combatAudit(browser,url,out){
     const preferred=policy==='pressure'?Math.min(...range)*.65:Math.max(...range)*.67;
     let casts=0,walked=0,lowestRatio=1,activeTicks=0,upgrades=0,heals=0,damageTaken=0;
     const slots=[0,0,0,0];let next=0,aim=null;
-    for(let tick=0;tick<1800;tick++){
+    for(let tick=0;tick<5400;tick++){
      if(state==='gameover')break;
      if(state==='death'){update(1/60);continue}
      if(state==='levelup'){
@@ -106,7 +128,10 @@ module.exports=async function combatAudit(browser,url,out){
    console.log('Combat policy '+hero+' '+map+' '+policy+': '+JSON.stringify(row));
   }
   assert.equal(rows.length,32);
-  assert.ok(rows.some(r=>r.kills>0)&&rows.some(r=>r.damageTaken>0),'combat sample lacks observed kill/damage');
+  assert.ok(rows.some(r=>r.kills>0),'combat sample lacks observed kills');
+  assert.ok(contactProbe.wallProtected&&contactProbe.cooldownProtected,'controlled damage path failed');
+  console.log('Contact probe: '+JSON.stringify(contactProbe));
+  console.log('Policy damage coverage: '+rows.filter(r=>r.damageTaken>0).length+'/'+rows.length+' cases; no-damage outcomes are not failures.');
   for(const hero of heroes){const r=rows.filter(q=>q.hero===hero);assert.ok(r.some(q=>q.casts>0&&q.walked>0),'no input-driven movement/attack for '+hero)}
   report();
   console.log('Input policy audit: 32 scenarios; 8 heroes, 2 maps, 2 policies. Deaths and low scores are outcomes, not test failures.');

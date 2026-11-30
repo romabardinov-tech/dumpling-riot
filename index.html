@@ -1438,7 +1438,7 @@ function lateSoloBossFactor(players,w){
  return 1+Math.min(.65,Math.max(0,Math.log2(Math.max(1,power/3)))*.18)*Math.min(1,(w-10)/15);
 }
 function enemyContactDamage(e,rate){return Math.max(3,rate*.52)*(e.damageScale||1)}
-function enemyContactHit(p,e,rate){if(p.inv>0||p.dead||(p.contactReady||0)>horrorTime)return;p.contactReady=horrorTime+.68;hurtPlayer(p,enemyContactDamage(e,rate),e.x,e.y)}
+function enemyContactHit(p,e,rate){if(p.inv>0||p.dead||(p.contactReady||0)>horrorTime||!mazeCanHit(e.x,e.y,p.x,p.y))return;p.contactReady=horrorTime+.68;hurtPlayer(p,enemyContactDamage(e,rate),e.x,e.y)}
 
 function soloStatRound(w){return w<=20?w:20+10*Math.log1p((w-20)/10)}
 function soloActiveLimit(w){return Math.min(36,10+Math.floor(w*1.2))}
