@@ -1,6 +1,6 @@
 'use strict';
 // Run the compiled APK, not the web site. ADB for OS lifecycle, CDP for WebView checks.
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{execFileSync}=require('node:child_process');
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{execFileSync,spawn}=require('node:child_process');
 const out='native-runtime-results',pkg='com.dumplingriot.game',activity=pkg+'/.MainActivity',rows=[];
 fs.mkdirSync(out,{recursive:true});
 const adb=(...args)=>execFileSync('adb',args,{encoding:'utf8',timeout:30000,maxBuffer:8*1024*1024}).trim();
@@ -30,20 +30,29 @@ async function connect(){
  return {send,evaluate,close:()=>ws.close()};
 }
 async function main(){
- let c;
+ let c,logStream,logFd;
+ const capture=(name,...args)=>{try{const value=adb(...args);fs.writeFileSync(path.join(out,name+'.txt'),value||'(no output)')}catch(e){fs.writeFileSync(path.join(out,name+'.txt'),String(e))}};
+ const foreground=()=>adb('shell','dumpsys','activity','activities').split('\n').filter(l=>/topResumedActivity|mResumedActivity/.test(l)).join('\n');
  try{
   assert.ok(health(),'ADB unavailable before install');
   mark('device-ready',{sdk:adb('shell','getprop','ro.build.version.sdk'),display:adb('shell','wm','size')});
-  adb('install','-r','native-apk/dumpling-riot-debug.apk');
+  logFd=fs.openSync(path.join(out,'continuous-logcat.txt'),'w');
+  logStream=spawn('adb',['logcat','-b','all','-v','threadtime'],{stdio:['ignore',logFd,logFd]});
+  logStream.on('error',e=>console.error('Logcat stream failed',e));
+  capture('device-info','shell','getprop');
+  assert.match(adb('install','-r','native-apk/dumpling-riot-debug.apk'),/Success/);
   mark('apk-installed');
-  adb('shell','pm','clear',pkg);
+  assert.match(adb('shell','pm','clear',pkg),/Success/);
   adb('shell','cmd','connectivity','airplane-mode','enable');
   adb('shell','svc','wifi','disable');adb('shell','svc','data','disable');
   assert.equal(adb('shell','settings','get','global','airplane_mode_on'),'1');
-  const start=adb('shell','am','start','-W','-n',activity);
+  const start=adb('shell','am','start','-S','-W','-n',activity);
   mark('activity-started',{start});
   try{shot('activity-start')}catch(_){}
-  try{fs.writeFileSync(path.join(out,'startup-logcat.txt'),adb('logcat','-d','-t','200','AndroidRuntime:E','Capacitor:V','chromium:W','*:S'))}catch(_){}
+  capture('startup-logcat','logcat','-b','all','-d','-t','600');
+  capture('startup-exit-info','shell','dumpsys','activity','exit-info',pkg);
+  await until(()=>foreground().includes(pkg),'native Activity did not reach foreground',15000);
+  mark('activity-foreground-confirmed');
   c=await connect();
   mark('webview-connected');
   const ev=c.evaluate;
@@ -74,7 +83,7 @@ async function main(){
   assert.equal(beforeHome.state,'game');
   mark('before-os-home',beforeHome);
   adb('shell','input','keyevent','KEYCODE_HOME');
-  const resumed=()=>adb('shell','dumpsys','activity','activities').split('\n').filter(l=>/topResumedActivity|mResumedActivity/.test(l)).join('\n');
+  const resumed=foreground;
   await until(()=>{const r=resumed();return r&&!r.includes(pkg)},'Android HOME foreground changed',12000);
   mark('os-home-confirmed');
   await delay(1200);
@@ -90,7 +99,7 @@ async function main(){
   assert.equal(await fatal(),false);
   rows.push({scenario:'os-home-foreground-explicit-resume'});report();
   console.log('Native Android emulator smoke passed: '+JSON.stringify(rows));
- }catch(e){if(health())try{shot('failure')}catch(_){}report(String(e)+'; adbHealthy='+health());throw e}
- finally{if(c)c.close();if(health())try{fs.writeFileSync(path.join(out,'logcat.txt'),adb('logcat','-d','-t','250','AndroidRuntime:E','Capacitor:V','chromium:W','*:S'))}catch(_){}try{adb('forward','--remove','tcp:9222')}catch(_){}try{adb('shell','cmd','connectivity','airplane-mode','disable');adb('shell','svc','wifi','enable');adb('shell','svc','data','enable')}catch(_){}}
+ }catch(e){const alive=health();if(alive){try{shot('failure')}catch(_){}capture('exit-info','shell','dumpsys','activity','exit-info',pkg);capture('crash-buffer','logcat','-b','crash','-d');capture('foreground','shell','dumpsys','activity','activities');capture('processes','shell','ps','-A');capture('memory','shell','dumpsys','meminfo',pkg)}report(String(e)+'; adbHealthy='+alive);throw e}
+ finally{if(c)c.close();if(health())capture('logcat','logcat','-b','all','-d','-t','1000');if(logStream)logStream.kill();if(logFd!==undefined)fs.closeSync(logFd);try{adb('forward','--remove','tcp:9222')}catch(_){}try{adb('shell','cmd','connectivity','airplane-mode','disable');adb('shell','svc','wifi','enable');adb('shell','svc','data','enable')}catch(_){}}
 }
 main().catch(e=>{console.error(e);process.exitCode=1});
