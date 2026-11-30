@@ -1,0 +1,99 @@
+name: Native Mobile Build
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/native-mobile.yml'
+      - 'capacitor.config.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'scripts/prepare-mobile.mjs'
+      - 'scripts/check-mobile.mjs'
+      - 'scripts/check-native-assets.mjs'
+      - 'index.html'
+      - 'manifest.webmanifest'
+      - 'privacy.html'
+      - 'icon-v38-*.png'
+permissions:
+  contents: read
+concurrency:
+  group: native-mobile-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  android-debug:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Android SDK
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Install JS dependencies
+        run: if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+      - run: npm run android:init
+      - run: npm run check:mobile
+      - run: npx cap sync android
+      - name: Compile debug APK
+        working-directory: android
+        run: bash gradlew --no-daemon :app:assembleDebug
+      - name: Verify packaged offline resources
+        run: |
+          mkdir -p native-results/android/extracted
+          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$apk"
+          unzip -q "$apk" 'assets/public/*' -d native-results/android/extracted
+          node scripts/check-native-assets.mjs native-results/android/extracted/assets/public
+          cp "$apk" native-results/android/dumpling-riot-debug.apk
+          cp package-lock.json native-results/android/package-lock.json
+          cp www/build-profile.json native-results/android/build-profile.json
+          sha256sum native-results/android/dumpling-riot-debug.apk > native-results/android/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dumpling-riot-android-debug
+          path: |
+            native-results/android/dumpling-riot-debug.apk
+            native-results/android/package-lock.json
+            native-results/android/build-profile.json
+            native-results/android/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+  ios-simulator:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: xcodebuild -version
+      - name: Install JS dependencies
+        run: if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+      - run: npm run ios:init
+      - run: npm run check:mobile
+      - run: npx cap sync ios
+      - name: Compile iOS Simulator app (not a signed IPA)
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dr-ios" CODE_SIGNING_ALLOWED=NO build
+      - name: Verify packaged offline resources
+        run: |
+          app="$RUNNER_TEMP/dr-ios/Build/Products/Debug-iphonesimulator/App.app"
+          test -d "$app"
+          node scripts/check-native-assets.mjs "$app/public"
+          mkdir -p native-results/ios
+          ditto -c -k --sequesterRsrc --keepParent "$app" native-results/ios/dumpling-riot-ios-simulator.zip
+          cp package-lock.json native-results/ios/package-lock.json
+          cp www/build-profile.json native-results/ios/build-profile.json
+          shasum -a 256 native-results/ios/dumpling-riot-ios-simulator.zip > native-results/ios/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dumpling-riot-ios-simulator
+          path: native-results/ios/
+          if-no-files-found: error
+          retention-days: 14

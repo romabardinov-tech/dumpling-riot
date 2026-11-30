@@ -392,3 +392,7 @@ Existing V76.6 lifecycle handlers already reset controls, clocks and audio, so n
 
 ## V79.6 — Repair PWA loopback fixture
 V79.4 source and WebKit passed, Chromium reached the new offline audit but timed out waiting for a controller. Production registration explicitly requires HTTPS; test server uses HTTP loopback. Register the unchanged worker explicitly in the secure loopback browser context before waiting for control, and derive expected cache name from package version. No production registration policy change. This tests the real worker and offline navigation but not the production HTTPS auto-registration path. V79.5 lifecycle CI still pending at authoring. V79.6 CI pending.
+
+
+## V80.0 — First native compilation gate
+V79.6 all source, Chromium/WebKit and Pages jobs passed. Introduce independent Android debug APK and iOS Simulator CI builds (Capacitor 8; Node 22, Java 21, SDK 36, macOS 26). Generate native projects on runners from the existing offline release profile. Verify packaged web asset hashes and disabled online co-op, upload test binaries, build profile, resolved npm lockfile and checksums. The lockfile is a runner artifact, not yet committed; template project, default icons/versions/orientations and package ID remain provisional. No production signing, store IPA/AAB, emulator execution or physical device validation yet. No gameplay changes. CI pending at authoring.
