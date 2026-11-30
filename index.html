@@ -10802,7 +10802,7 @@ function nightmareAura(g,e,phase,less){
  g.restore();
 }
 
-function drawEnemy(e){
+function drawEnemy(e,commander=null){
  const motion=enemyMotionPose(e,reduceMotion||!horrorFx),phase=motion.phase,boss=e.type==='boss';
  ctx.save();ctx.translate(Math.round(e.x),Math.round(e.y));const shadow=boss?31:Math.max(9,e.r||9);paintActorContact(ctx,selectedMap,shadow,Math.round(shadow*.65));nightmareAura(ctx,e,phase,reduceMotion||!horrorFx);
  const fury=boss?bossFuryLevel(e):0,furyT=reduceMotion||!horrorFx?0:fury*Math.sin(phase*2.6);const feeding=state==='death'?feedingPose(e):null,chew=feeding&&!reduceMotion?feeding.open:0,corruption=boss||reduceMotion||!horrorFx?0:waveHorrorLevel(e.artWave??wave),strain=corruption*Math.sin(phase*2.1+(e.artSeed||0));
@@ -10810,7 +10810,7 @@ function drawEnemy(e){
  if(boss){if(fury&&horrorFx)paintBossEvolution(ctx,e,phase,reduceMotion);else nightmareBossBack(ctx,e,phase,reduceMotion||!horrorFx);ctx.scale(fury===2?1.18:fury===1?1.08:1,fury===2?1.20:fury===1?1.09:1);if(e.bossId>=13)paintHiddenBoss(ctx,bossProfile(e),e.stage||1,phase,!!e.charge);else if(e.bossId===12)paintFinalBoss(ctx,e.stage||1,phase,!!e.charge);else paintRosterBoss(ctx,e,phase,!!e.charge);paintBossFury(ctx,e,phase,reduceMotion||!horrorFx);nightmareBossFace(ctx,e,phase,reduceMotion||!horrorFx);paintBossEvolution(ctx,e,phase,reduceMotion,true)}else if(e.pursuer){paintNightmarePursuer(ctx,e,phase)}else if(e.elite){const q=eliteProfiles[e.elite];ctx.save();ctx.scale(1.35,1.35);drawEvolvingEnemy(ctx,e,phase,wave,reduceMotion||!horrorFx);if(feeding)paintFeedingJaw(ctx,e);ctx.restore();ctx.fillStyle=q.color;ctx.fillRect(-10,-43,20,2);ctx.fillRect(-8,-47,4,4);ctx.fillRect(4,-47,4,4);ctx.fillRect(-2,-50,4,7);drawPixelText(metaLabel(q),0,-57,7,q.color,'center');}else if(e.champion){ctx.save();ctx.scale(1.24,1.24);drawEvolvingEnemy(ctx,e,phase,wave,reduceMotion||!horrorFx);if(feeding)paintFeedingJaw(ctx,e);paintChampion(ctx,e);ctx.restore()}else if(e.dimensionMob)paintDimensionCreature(ctx,e,phase);else drawEvolvingEnemy(ctx,e,phase,wave,reduceMotion||!horrorFx);
  if(e.rareStrain)paintRareStrain(ctx,e);
  if(feeding&&(boss||!e.elite&&!e.champion))paintFeedingJaw(ctx,e);
- ctx.restore();if(state==='game'&&waveState==='fighting'){paintEcosystemCue(ctx,e);paintEnemyCue(ctx,e,motion.cue);paintBossOrderCue(ctx,e,enemies.find(q=>q.type==='boss'&&q.command&&!q.dead));if(!boss&&!motion.cue&&(e.ambushCueUntil||0)>horrorTime){ctx.fillStyle='#160e18';ctx.fillRect(-6,-49,12,8);drawPixelText('!',0,-45,8,'#fbd2a0','center')}}
+ ctx.restore();if(state==='game'&&waveState==='fighting'){paintEcosystemCue(ctx,e);paintEnemyCue(ctx,e,motion.cue);paintBossOrderCue(ctx,e,commander);if(!boss&&!motion.cue&&(e.ambushCueUntil||0)>horrorTime){ctx.fillStyle='#160e18';ctx.fillRect(-6,-49,12,8);drawPixelText('!',0,-45,8,'#fbd2a0','center')}}
  if(boss){
   const encounter=bossEncounterState(e,!!soloRun&&!coop&&!onlineMode);
    if(nightmareBossArmored(e,!!soloRun&&!coop&&!onlineMode)){ctx.strokeStyle='#80b9da';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,-12,e.r+9,0,TAU);ctx.stroke();}
@@ -11214,7 +11214,7 @@ function draw(){
  for(const r of rings){if(!visibleWorld(r,view,r.r+8))continue;ctx.strokeStyle=r.color;const fade=clamp(r.life/r.maxlife,0,1);ctx.globalAlpha=fade*.23;ctx.lineWidth=6;ctx.beginPath();ctx.arc(r.x,r.y,r.r,0,TAU);ctx.stroke();ctx.globalAlpha=fade;ctx.lineWidth=1.5;ctx.stroke();ctx.globalAlpha=1;paintWeaponRing(ctx,r,fade)}
  for(const p of projectiles)if(visibleWorld(p,view,20))paintCombatProjectile(ctx,p);
  paintCombatPresentation(ctx,view,'under');
- const actors=enemies.filter(e=>!e.dead&&visibleWorld(e,view,e.type==='boss'?112:e.elite?78:55)&&(state!=='game'||fearActorVisible(e,local,nightmare)));if(visibleWorld(player,view,60))actors.push(player);if(coop&&visibleWorld(player2,view,60))actors.push(player2);actors.sort((a,b)=>a.y-b.y);for(const a of actors){if(a===player||a===player2)drawHero(a,chars.find(x=>x.id===a.charId)||chars[0],a===player2);else drawEnemy(a)}paintCombatPresentation(ctx,view,'over');
+ const actors=enemies.filter(e=>!e.dead&&visibleWorld(e,view,e.type==='boss'?112:e.elite?78:55)&&(state!=='game'||fearActorVisible(e,local,nightmare)));if(visibleWorld(player,view,60))actors.push(player);if(coop&&visibleWorld(player2,view,60))actors.push(player2);actors.sort((a,b)=>a.y-b.y);const commander=state==='game'&&waveState==='fighting'?enemies.find(q=>q.type==='boss'&&q.command&&!q.dead):null;for(const a of actors){if(a===player||a===player2)drawHero(a,chars.find(x=>x.id===a.charId)||chars[0],a===player2);else drawEnemy(a,commander)}paintCombatPresentation(ctx,view,'over');
  for(const p of particles){if(!visibleWorld(p,view,p.size+2))continue;ctx.globalAlpha=clamp(p.life/p.max,0,1);ctx.fillStyle=p.color;ctx.fillRect(Math.round(p.x),Math.round(p.y),p.size,p.size)}ctx.globalAlpha=1;
  for(const t of texts){if(!visibleWorld(t,view,48))continue;ctx.globalAlpha=clamp(t.life/.7,0,1);drawPixelText(t.s,t.x,t.y,7,t.color,'center')}ctx.globalAlpha=1;
  // subtle pixel horror vignette/flicker over the world
