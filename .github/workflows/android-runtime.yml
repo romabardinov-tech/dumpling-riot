@@ -15,6 +15,9 @@ on:
         description: Native Mobile Build run ID with successful Android job
         required: true
         type: string
+concurrency:
+  group: android-runtime-${{ github.ref }}
+  cancel-in-progress: false
 permissions:
   contents: read
   actions: read
@@ -76,13 +79,13 @@ jobs:
       - name: Run native app smoke on Android emulator
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
-          api-level: 36
+          api-level: 34
           target: google_apis
           arch: x86_64
-          profile: pixel_6
+          profile: pixel_2
           cores: 2
-          ram-size: 3072M
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          ram-size: 2048M
+          emulator-options: -no-window -gpu swiftshader_indirect -feature -Vulkan -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: node scripts/android-runtime-audit.cjs
       - uses: actions/upload-artifact@v4
