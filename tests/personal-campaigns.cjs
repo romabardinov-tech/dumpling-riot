@@ -13,7 +13,7 @@ cinemaFilmFrame=()=>{};
 check(openHeroStory()&&state==='story'&&!enabled);check(nodes.get('ritualTitle').textContent.includes('The Stolen Shadow'));check(!nodes.get('ritualOverlay').hidden);check(nodes.get('wrap').classList.contains('storyFullscreen'));
 const controls=nodes.get('ritualChoices').children[4];check(controls.children.length===3);controls.children[0].onclick();check(nodes.get('ritualChoices').children[0].dataset.paused==='true');controls.children[1].onclick();check(state==='story');controls.children[2].onclick();check(state==='game'&&enabled&&nodes.get('ritualOverlay').hidden&&!nodes.get('wrap').classList.contains('storyFullscreen')&&storyCinemaInput===null);controls.children[2].onclick();check(state==='game');wave=2;check(!openHeroStory());
 `)(check);
-new Function('check',section('const bossFuryArt=','function drawEnemy(e)')+`
+new Function('check',section('const bossFuryArt=','function drawEnemy(')+`
 for(let id=0;id<15;id++){let max=0,depth=0;const g={save(){depth++},restore(){depth--},fillRect(){},beginPath(){},moveTo(x,y){max=Math.max(max,Math.abs(x),Math.abs(y))},lineTo(x,y){max=Math.max(max,Math.abs(x),Math.abs(y))},closePath(){},fill(){}};const e={bossId:id,hp:100,maxhp:100};check(!paintBossAscension(g,e));e.hp=60;check(paintBossAscension(g,e,0,true));const first=max;max=0;e.hp=30;check(paintBossAscension(g,e,0,true));check(max>first&&max>=64&&depth===0)}
 `)(check);
 check(c.includes('if(!openHeroStory()&&(wave===1||bossWave||hidden))'));check(c.includes('personalClue?L(...heroStoryClues[soloRun.hero])'));check(c.includes('paintBossEvolution(ctx,e,phase,reduceMotion)'));check(c.includes('storyEnding(soloRun,soloRun.campaign.ending)'));
