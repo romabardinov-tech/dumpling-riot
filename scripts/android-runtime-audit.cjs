@@ -1,0 +1,74 @@
+'use strict';
+// Run the compiled APK, not the web site. ADB for OS lifecycle, CDP for WebView checks.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{execFileSync}=require('node:child_process');
+const out='native-runtime-results',pkg='com.dumplingriot.game',activity=pkg+'/.MainActivity',rows=[];
+fs.mkdirSync(out,{recursive:true});
+const adb=(...args)=>execFileSync('adb',args,{encoding:'utf8',timeout:30000,maxBuffer:8*1024*1024}).trim();
+const delay=ms=>new Promise(r=>setTimeout(r,ms));
+const report=(error=null)=>fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({kind:'android-emulator-native-apk',profile:JSON.parse(fs.readFileSync('native-apk/build-profile.json','utf8')),rows,error},null,2));
+const shot=name=>fs.writeFileSync(path.join(out,name+'.png'),execFileSync('adb',['exec-out','screencap','-p'],{timeout:30000,maxBuffer:16*1024*1024}));
+async function until(fn,label,ms=30000){const end=Date.now()+ms;let detail;while(Date.now()<end){try{const value=await fn();if(value)return value}catch(e){detail=String(e)}await delay(350)}throw Error(label+' timeout '+(detail||''))}
+async function connect(){
+ const target=await until(async()=>{
+  const pid=adb('shell','pidof',pkg).split(/\s+/)[0];
+  if(!pid)return;
+  const socket='webview_devtools_remote_'+pid;
+  if(!adb('shell','cat','/proc/net/unix').includes(socket))return;
+  adb('forward','tcp:9222','localabstract:'+socket);
+  const pages=await (await fetch('http://127.0.0.1:9222/json/list')).json();
+  return pages.find(t=>t.type==='page'&&t.webSocketDebuggerUrl&&t.url.startsWith('https://localhost'));
+ },'Capacitor WebView',60000);
+ const ws=new WebSocket(target.webSocketDebuggerUrl);
+ await new Promise((resolve,reject)=>{ws.addEventListener('open',resolve,{once:true});ws.addEventListener('error',reject,{once:true})});
+ let id=0;const pending=new Map();
+ ws.addEventListener('message',event=>{const m=JSON.parse(event.data);const p=pending.get(m.id);if(!p)return;pending.delete(m.id);clearTimeout(p.timer);if(m.error)p.reject(Error(JSON.stringify(m.error)));else p.resolve(m.result)});
+ const send=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;const timer=setTimeout(()=>{pending.delete(n);reject(Error(method+' timeout'))},10000);pending.set(n,{resolve,reject,timer});ws.send(JSON.stringify({id:n,method,params}))});
+ const evaluate=async expression=>{const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value};
+ return {send,evaluate,close:()=>ws.close()};
+}
+async function main(){
+ let c;
+ try{
+  adb('install','-r','native-apk/dumpling-riot-debug.apk');
+  adb('shell','pm','clear',pkg);
+  adb('shell','cmd','connectivity','airplane-mode','enable');
+  adb('shell','svc','wifi','disable');adb('shell','svc','data','disable');
+  assert.equal(adb('shell','settings','get','global','airplane_mode_on'),'1');
+  adb('shell','am','start','-W','-n',activity);
+  c=await connect();
+  const ev=c.evaluate;
+  const stateIs=s=>until(()=>ev('typeof state!=="undefined"&&state==='+JSON.stringify(s)),'game state '+s);
+  const fatal=()=>ev('getComputedStyle(document.getElementById("fatalError")).display!=="none"&&!document.getElementById("fatalError").hidden&&document.getElementById("fatalError").getClientRects().length>0');
+  const tap=async selector=>{
+   const p=await ev('(()=>{const e=document.querySelector('+JSON.stringify(selector)+');if(!e)throw Error("missing target");const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,w:r.width,h:r.height}})()');
+   assert.ok(p.w>0&&p.h>0,selector);
+   await c.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:p.x,y:p.y}]});
+   await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  };
+  await stateIs('menu');
+  const menu=await ev('({url:location.href,native:nativeMobile(),online:ONLINE_COOP_ENABLED,width:innerWidth,height:innerHeight,hero:document.querySelector("#homeHeroName").textContent,map:document.querySelector("#homeMapName").textContent})');
+  assert.ok(menu.native&&!menu.online&&menu.hero&&menu.map,JSON.stringify(menu));
+  assert.ok(menu.width>menu.height,'expected landscape phone viewport');
+  assert.equal(await fatal(),false);
+  rows.push({scenario:'fresh-install-airplane-mode',...menu});report();shot('menu');
+  await tap('#startBtn');await stateIs('game');
+  const controls=await ev('(()=>{const ids=["movePad","aimPad","dashBtn","bombBtn","pauseBtn","mobileWeapons"];return ids.map(id=>{const r=document.getElementById(id).getBoundingClientRect();return {id,x:r.x,y:r.y,w:r.width,h:r.height,fit:r.width>0&&r.height>0&&r.x>=-2&&r.y>=-2&&r.right<=innerWidth+2&&r.bottom<=innerHeight+2}})})()');
+  assert.ok(controls.every(x=>x.fit),JSON.stringify(controls));
+  assert.equal(await fatal(),false);shot('combat');
+  await tap('.mw[data-weapon="1"]');await until(()=>ev('weapon===1'),'touch weapon switch');
+  await tap('#pauseBtn');await stateIs('pause');
+  const tick=await ev('waveTime');await delay(500);assert.equal(await ev('waveTime'),tick);
+  await tap('#resumeBtn');await stateIs('game');
+  rows.push({scenario:'combat-touch-pause-resume',controls});report();
+  adb('shell','input','keyevent','KEYCODE_HOME');await delay(1200);
+  adb('shell','am','start','-W','-n',activity);
+  await stateIs('pause');
+  assert.equal(await ev('keys.size===0&&!touchInput.attack&&touchInput.moveX===0'),true);
+  shot('foreground-pause');await tap('#resumeBtn');await stateIs('game');
+  assert.equal(await fatal(),false);
+  rows.push({scenario:'os-home-foreground-explicit-resume'});report();
+  console.log('Native Android emulator smoke passed: '+JSON.stringify(rows));
+ }catch(e){try{shot('failure')}catch(_){}report(String(e));throw e}
+ finally{if(c)c.close();try{fs.writeFileSync(path.join(out,'logcat.txt'),adb('logcat','-d','-t','250','AndroidRuntime:E','Capacitor:V','chromium:W','*:S'))}catch(_){}try{adb('forward','--remove','tcp:9222')}catch(_){}try{adb('shell','cmd','connectivity','airplane-mode','disable');adb('shell','svc','wifi','enable');adb('shell','svc','data','enable')}catch(_){}}
+}
+main().catch(e=>{console.error(e);process.exitCode=1});
