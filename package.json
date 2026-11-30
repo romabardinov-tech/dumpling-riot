@@ -1,6 +1,6 @@
 {
   "name": "dumpling-riot",
-  "version": "0.80.2",
+  "version": "0.80.4",
   "private": true,
   "engines": {
     "node": ">=22"
@@ -18,12 +18,12 @@
     "test:browser": "node scripts/browser-smoke.cjs"
   },
   "dependencies": {
-    "@capacitor/core": "^8.0.0",
-    "@capacitor/android": "^8.0.0",
-    "@capacitor/ios": "^8.0.0",
+    "@capacitor/core": "8.6.3",
+    "@capacitor/android": "8.6.3",
+    "@capacitor/ios": "8.6.3",
     "peerjs": "1.5.4"
   },
   "devDependencies": {
-    "@capacitor/cli": "^8.0.0"
+    "@capacitor/cli": "8.6.3"
   }
 }

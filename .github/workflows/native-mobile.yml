@@ -12,6 +12,7 @@ on:
       - 'scripts/check-mobile.mjs'
       - 'scripts/check-native-assets.mjs'
       - 'scripts/brand-native.py'
+      - 'scripts/native-version.mjs'
       - 'index.html'
       - 'manifest.webmanifest'
       - 'privacy.html'
@@ -20,7 +21,7 @@ permissions:
   contents: read
 concurrency:
   group: native-mobile-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   android-debug:
     runs-on: ubuntu-24.04
@@ -57,6 +58,7 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/dr-art"
           "$RUNNER_TEMP/dr-art/bin/python" -m pip install --disable-pip-version-check Pillow==12.1.1
           "$RUNNER_TEMP/dr-art/bin/python" scripts/brand-native.py android
+      - run: node scripts/native-version.mjs android
       - name: Compile debug APK
         working-directory: android
         run: bash gradlew --no-daemon :app:assembleDebug
@@ -67,7 +69,8 @@ jobs:
           test -s "$apk"
           sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
           "$sdk/build-tools/36.0.0/aapt2" dump badging "$apk" > native-results/android/apk-badging.txt
-          grep -q "package: name='com.dumplingriot.game'" native-results/android/apk-badging.txt
+          version="$(node -p 'require("./package.json").version')"
+          grep -F "package: name='com.dumplingriot.game'" native-results/android/apk-badging.txt | grep -F "versionName='$version'"
           unzip -q "$apk" 'assets/public/*' -d native-results/android/extracted
           node scripts/check-native-assets.mjs native-results/android/extracted/assets/public
           cp "$apk" native-results/android/dumpling-riot-debug.apk
@@ -106,11 +109,15 @@ jobs:
           "$RUNNER_TEMP/dr-art/bin/python" scripts/brand-native.py ios
       - name: Compile iOS Simulator app (not a signed IPA)
         run: |
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dr-ios" CODE_SIGNING_ALLOWED=NO build
+          node scripts/native-version.mjs ios > "$RUNNER_TEMP/dr-version.env"
+          source "$RUNNER_TEMP/dr-version.env"
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dr-ios" CODE_SIGNING_ALLOWED=NO MARKETING_VERSION="$MARKETING_VERSION" CURRENT_PROJECT_VERSION="$CURRENT_PROJECT_VERSION" build
       - name: Verify packaged offline resources
         run: |
           app="$RUNNER_TEMP/dr-ios/Build/Products/Debug-iphonesimulator/App.app"
           test -d "$app"
+          version="$(node -p 'require("./package.json").version')"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app/Info.plist" | grep -Fx "$version"
           /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$app/Info.plist" | grep -Fx "Dumpling Riot"
           /usr/libexec/PlistBuddy -c "Print :UISupportedInterfaceOrientations:0" "$app/Info.plist" | grep -Fx UIInterfaceOrientationLandscapeLeft
           node scripts/check-native-assets.mjs "$app/public"
