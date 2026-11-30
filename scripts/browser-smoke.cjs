@@ -55,6 +55,7 @@ async function main(){
    }catch(error){await shot('failure').catch(()=>{});console.error('Runtime errors:',errors);throw error}finally{await context.close()}
   }
   await require('./browser-progression.cjs')(browser,url,out);
+  await require('./browser-combat-audit.cjs')(browser,url,out);
   console.log('Browser smoke: '+checks+' assertions passed on '+engine+' (desktop + emulated phone, including landscape cinema).');
  }finally{await browser.close()}
 }
