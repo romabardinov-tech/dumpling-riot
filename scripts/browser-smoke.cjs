@@ -4,7 +4,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const root=path.resolve(__dirname,'..'),engine=process.argv[2]||'chromium',out=path.join(root,'browser-results',engine);
 const server=http.createServer((req,res)=>{
- const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
+ const requested=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
+ const pathname=requested.startsWith('/dumpling-riot/')?requested.slice('/dumpling-riot'.length):requested;
  const file=path.resolve(root,'.'+(pathname==='/'?'/index.html':pathname));
  if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);return res.end()}
  const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.png':'image/png','.webmanifest':'application/manifest+json'};
@@ -58,6 +59,7 @@ async function main(){
   await require('./browser-combat-audit.cjs')(browser,url,out);
   await require('./browser-performance-audit.cjs')(browser,url,out);
   await require('./browser-save-audit.cjs')(browser,url,out);
+  if(engine==='chromium')await require('./browser-pwa-audit.cjs')(browser,url,out);
   console.log('Browser smoke: '+checks+' assertions passed on '+engine+' (desktop + emulated phone, including landscape cinema).');
  }finally{await browser.close()}
 }
