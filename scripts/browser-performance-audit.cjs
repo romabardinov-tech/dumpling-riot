@@ -46,13 +46,23 @@ module.exports=async function performanceAudit(browser,url,out){
     }
     clearLocalInput();
     const stats=a=>{const s=a.slice().sort((x,y)=>x-y),q=p=>Math.round(s[Math.min(s.length-1,Math.floor(p*s.length))]*1000)/1000;return {n:a.length,p50:q(.5),p95:q(.95),max:q(1),mean:Math.round(a.reduce((x,y)=>x+y,0)/a.length*1000)/1000}};
-    return {map,round,effects,initial,peak,final:sizes(),updateMs:stats(updateMs),renderMs:stats(renderMs),hudMs:stats(hudMs),viewport:{w:innerWidth,h:innerHeight},canvas:{w:ctx.canvas.width,h:ctx.canvas.height},heapBytes:performance.memory?.usedJSHeapSize??null};
+    const result={map,round,effects,initial,peak,final:sizes(),updateMs:stats(updateMs),renderMs:stats(renderMs),hudMs:stats(hudMs),viewport:{w:innerWidth,h:innerHeight},canvas:{w:ctx.canvas.width,h:ctx.canvas.height},heapBytes:performance.memory?.usedJSHeapSize??null};
+    const checkpoint=localStorage.getItem(CHECKPOINT_KEY);
+    goMenu();
+    check(state==='menu'&&soloRun===null&&boss===null&&terrainCache===null,'closed run retains boss/terrain');
+    check(Object.values(sizes()).every(n=>n===0)&&texts.length===0&&blood.length===0,'closed run retains objects');
+    check(localStorage.getItem(CHECKPOINT_KEY)===checkpoint,'cleanup modified checkpoint');
+    // Restart in the same browser realm: the next run must recreate normal terrain and enemies.
+    startGame();check(state==='game'&&wave===1&&enemies.length>0,'restart failed');
+    render();check(!!terrainCache&&terrainCache.id===selectedMap,'terrain not recreated');
+    goMenu();check(terrainCache===null&&Object.values(sizes()).every(n=>n===0),'second cleanup failed');
+    result.cleanupPassed=true;return result;
    },{map,round,effects});
    rows.push(row);report();console.log('Performance sample: '+JSON.stringify(row));
    assert.ok(!errors.length,errors.join('\n'));
   }
   assert.equal(rows.length,8);
-  assert.ok(rows.every(r=>r.updateMs.n===180&&r.renderMs.n===60&&r.hudMs.n===60&&Number.isFinite(r.updateMs.p95)&&Number.isFinite(r.renderMs.p95)));
+  assert.ok(rows.every(r=>r.updateMs.n===180&&r.renderMs.n===60&&r.hudMs.n===60&&Number.isFinite(r.updateMs.p95)&&Number.isFinite(r.renderMs.p95)&&r.cleanupPassed));
   report();
   console.log('Performance audit: 8 synthetic workloads, CPU submission timing only; no hardware FPS claim.');
  }catch(e){errors.push(String(e));report();await page.screenshot({path:path.join(out,'performance-failure.png')}).catch(()=>{});throw e}finally{await context.close()}

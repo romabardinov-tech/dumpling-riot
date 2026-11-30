@@ -372,3 +372,7 @@ V78.4 passed 68/68 suites, mobile bundle and Chromium/WebKit. Identical late pol
 
 ## V79.1 — Bounded terrain submission
 V79.0 both browser jobs passed; source failed two legacy drawEnemy signature anchors. Measured forest wave 100 FX on: Chromium update/render p95 0.8/4.7 ms, WebKit 1/9 ms (runner CPU timing, not phone FPS). Rendering dominates sampled CPU; no GPU or actual device inference. Submit the cached terrain only within integer camera bounds plus 8 px margin, source and destination rectangles identical, unchanged terrain/lighting/actors/hazards. Geometry tests verify edge clipping and shake margin; update stale signature anchors. No measured speedup yet; repeat V79 benchmark. No new features or balance changes.
+
+
+## V79.2 — Closed-run memory lifecycle
+V79.1 full CI passed. Cross-run forest wave 100 FX-on render p95 Chromium 4.7→4.6 ms; WebKit 9→13 ms. All WebKit means were slower; runner variability prevents causal attribution. Revert terrain crop rather than retain an unproven optimization. Keep prior once-per-frame commander lookup. goMenu releases transient combat arrays, boss, quest WeakSet and full-size terrain reference only after settlement; saved checkpoint and meta remain intact. Add 50-cycle isolated checks and browser checks on every performance sample: close run, verify empty arrays and preserved checkpoint, restart, recreate terrain, close again. No heap-leak or mobile FPS claim; actual GC and physical-device measurements remain open. Syntax and isolated tests passed; new browser CI pending.
