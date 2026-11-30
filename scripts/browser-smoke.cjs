@@ -57,6 +57,7 @@ async function main(){
   await require('./browser-progression.cjs')(browser,url,out);
   await require('./browser-combat-audit.cjs')(browser,url,out);
   await require('./browser-performance-audit.cjs')(browser,url,out);
+  await require('./browser-save-audit.cjs')(browser,url,out);
   console.log('Browser smoke: '+checks+' assertions passed on '+engine+' (desktop + emulated phone, including landscape cinema).');
  }finally{await browser.close()}
 }

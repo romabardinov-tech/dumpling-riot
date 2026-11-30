@@ -1,6 +1,6 @@
 {
   "name": "dumpling-riot",
-  "version": "0.79.2",
+  "version": "0.79.3",
   "private": true,
   "engines": {
     "node": ">=22"
