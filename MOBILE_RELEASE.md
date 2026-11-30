@@ -396,3 +396,7 @@ V79.4 source and WebKit passed, Chromium reached the new offline audit but timed
 
 ## V80.0 — First native compilation gate
 V79.6 all source, Chromium/WebKit and Pages jobs passed. Introduce independent Android debug APK and iOS Simulator CI builds (Capacitor 8; Node 22, Java 21, SDK 36, macOS 26). Generate native projects on runners from the existing offline release profile. Verify packaged web asset hashes and disabled online co-op, upload test binaries, build profile, resolved npm lockfile and checksums. The lockfile is a runner artifact, not yet committed; template project, default icons/versions/orientations and package ID remain provisional. No production signing, store IPA/AAB, emulator execution or physical device validation yet. No gameplay changes. CI pending at authoring.
+
+
+## V80.1 — Android SDK provisioning repair
+V80.0 Game QA and Pages passed. iOS simulator compilation and packaged offline asset verification passed; artifact 15364779823 uploaded. Android failed before dependency install or game compilation because sdkmanager was absent from PATH (exit 127). Explicitly provision command-line tools and platform/build tools using pinned setup-android v3, then validate SDK files and executable before invoking Capacitor. iOS workflow unchanged; no gameplay changes. Native launcher art and release signing remain separate after compilation is green. V80.1 CI pending.
