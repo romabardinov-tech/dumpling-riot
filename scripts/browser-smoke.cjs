@@ -54,6 +54,7 @@ async function main(){
     check(!errors.length,errors.join('\n'));console.log(engine+' '+profile.name+' passed');
    }catch(error){await shot('failure').catch(()=>{});console.error('Runtime errors:',errors);throw error}finally{await context.close()}
   }
+  await require('./browser-progression.cjs')(browser,url,out);
   console.log('Browser smoke: '+checks+' assertions passed on '+engine+' (desktop + emulated phone, including landscape cinema).');
  }finally{await browser.close()}
 }

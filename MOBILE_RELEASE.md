@@ -344,3 +344,7 @@ V76.6 source/bundle CI passed. New independent Chromium/WebKit Playwright jobs e
 
 ## V77.0 — Combat balance foundation
 V76.7 source/mobile bundle and Chromium/WebKit smoke jobs passed. V77.0 adds bounded late-solo boss HP scaling for exceptional builds above effective power 3, unchanged through wave 10 and capped at +65% of previous HP by wave 25. Co-op and ordinary builds unchanged. Clip offset attack rings to visible walkable positions, sweep Nyx slash and bomb knockback against walls, prevent direct bomb damage through walls and assign owner. Deterministic combat and geometry regression added; actual hero/weapon DPS, kill times and 100-wave playthrough not yet measured.
+
+
+## V78.0 — Freeze new mechanics; gameplay integration audit
+Added a separate accelerated browser progression audit to both existing engine jobs. It uses a fresh test context, seeded RNG, real attack/pickup, production spawn/death/settlement handlers, rest-stop choices, phase and burst checks at waves 25/50/75/100, portal completion and terminal death. The harness intentionally injects invulnerability, positions and boss HP, and accelerates spawn/death. It is not a normal combat playthrough, device benchmark or human balance evaluation. Per-wave JSON and screenshots are CI artifacts. CI result pending at commit time. Remaining: genuine input-driven combat policies, hero/build balance, campaign endings, device QA, native signing and release blockers above. No new gameplay content added.
