@@ -384,3 +384,7 @@ Add fixed-step browser save audit to both engines: actual save button after acce
 
 ## V79.4 — Scoped offline browser gate
 V79.3 Game QA (source/mobile bundle and both browsers) and Pages passed. Add Chromium-only PWA integration under /dumpling-riot/ rather than the previous root-only HTTP fixture. Check real service worker control and precached game/manifest/privacy/icons, warm offline navigation with query strings, persisted locale, actual solo start/pause/resume, offline privacy and network restoration. WebKit existing smoke remains unchanged; this does not certify iOS home-screen installation, first-ever offline launch, native app or online co-op. No combat tuning. CI pending at authoring.
+
+
+## V79.5 — Browser lifecycle gate
+Existing V76.6 lifecycle handlers already reset controls, clocks and audio, so no production gameplay changes. Add Chromium/WebKit integration with synthetic hidden/pagehide/pageshow/blur events, actual browser audio context (assert suspension and recovery if initially running), held keyboard and synthetic pointer events through real input listeners, paused simulation invariants, explicit foreground resume, pointer ID reuse and cancellation, and return to menu. This does not emulate real OS app switches, incoming calls, background scheduling, native audio interruptions or actual BFCache. V79.4 source passed; browser CI still running at authoring. V79.5 CI pending.

@@ -20,7 +20,7 @@ module.exports=async function pwaAudit(browser,url,out){
   });
   assert.equal(installed.scope,scope);
   assert.equal(installed.controller,new URL('sw.js',scope).href);
-  assert.ok(installed.cache.includes('dumpling-riot-v79-4'));
+  assert.ok(installed.cache.includes('dumpling-riot-v79-5'));
   assert.ok(installed.assets.every(a=>a.present),JSON.stringify(installed.assets));
   rows.push({scenario:'online-install',...installed});report();
   await page.locator('#languageSelect').selectOption('ru');
