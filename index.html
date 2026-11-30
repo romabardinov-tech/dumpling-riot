@@ -1451,7 +1451,9 @@ function heroWeaponStats(p,i){
  const base=weapons[i],lv=(p&&Array.isArray(p.weaponLevels)?p.weaponLevels[i]:weaponLevels[i])||1,ch=chars.find(c=>c.id===(p&&p.charId))||chars[0],mult=(heroWeaponMods[ch.id]||heroWeaponMods.scar)[i]||1,tune=(heroWeaponTune[ch.id]||heroWeaponTune.scar)[i]||{d:1,r:1};
  const rateMod=ch.id==='assassin'?1.28:ch.id==='golem'?.72:ch.id==='pelmage'?1.08:1,speedMod=ch.id==='nyx'?1.32:ch.id==='assassin'?1.45:ch.id==='golem'?.78:ch.id==='pelmage'?1.2:1;
  const evo=p?.evolved?.[i]?evolutionPaths[i]:null,legend=p?.legendarySlot===i,mastery=masteryFor(p,i,!coop&&!onlineMode);
- return {...base,name:(legend?'✧✦ ':evo?'✦ ':'')+(ch.weaponNames?.[i]||base.name),enName:(legend?'✧✦ ':evo?'✦ ':'')+(ch.enWeaponNames?.[i]||base.enName),dmg:base.dmg*mult*tune.d*(!coop&&!onlineMode?soloWeaponDamage(ch.id,i):1)*(1+(lv-1)*.22)*(evo?.damage||1)*mastery.damage,rate:base.rate*tune.r*Math.pow(.95,lv-1)/rateMod*(evo?.rate||1),speed:base.speed*speedMod*(1+(lv-1)*.045),pierce:base.pierce+Math.floor((lv-1)/4),element:weaponElement(ch.id,i),level:lv};
+ // V77.2: preserve early progression and multiplayer; tune only evolved solo weapons.
+ const evolvedSoloTune=evo&&!coop&&!onlineMode?(ch.id==='pelmage'?(i===1?.88:i===2?.86:1):ch.id==='golem'?(i===0?1.20:i===2?1.18:i===3?1.15:1):1):1;
+ return {...base,name:(legend?'✧✦ ':evo?'✦ ':'')+(ch.weaponNames?.[i]||base.name),enName:(legend?'✧✦ ':evo?'✦ ':'')+(ch.enWeaponNames?.[i]||base.enName),dmg:base.dmg*mult*tune.d*(!coop&&!onlineMode?soloWeaponDamage(ch.id,i):1)*(1+(lv-1)*.22)*(evo?.damage||1)*mastery.damage*evolvedSoloTune,rate:base.rate*tune.r*Math.pow(.95,lv-1)/rateMod*(evo?.rate||1),speed:base.speed*speedMod*(1+(lv-1)*.045),pierce:base.pierce+Math.floor((lv-1)/4),element:weaponElement(ch.id,i),level:lv};
 }
 function weaponStats(i){return heroWeaponStats(player,i);}
 function weaponChargeDuration(p,i){
