@@ -12,6 +12,13 @@ module.exports=async function pwaAudit(browser,url,out){
  const menu=async()=>{await page.waitForFunction(()=>typeof state!=='undefined'&&state==='menu');assert.equal(await page.locator('#fatalError').isVisible(),false)};
  try{
   await page.goto(scope,{waitUntil:'load'});await menu();
+  // Production auto-registration intentionally requires HTTPS. Loopback HTTP is
+  // a secure context for Chromium, so register the unmodified worker explicitly.
+  const registration=await page.evaluate(async()=>{
+   if(!isSecureContext||!navigator.serviceWorker)throw Error('secure loopback service workers unavailable');
+   const r=await navigator.serviceWorker.register('./sw.js');return {scope:r.scope};
+  });
+  assert.equal(registration.scope,scope);
   await page.waitForFunction(()=>!!navigator.serviceWorker?.controller,{},{timeout:30000});
   const installed=await page.evaluate(async()=>{
    const reg=await navigator.serviceWorker.ready,base=reg.scope;
@@ -20,7 +27,7 @@ module.exports=async function pwaAudit(browser,url,out){
   });
   assert.equal(installed.scope,scope);
   assert.equal(installed.controller,new URL('sw.js',scope).href);
-  assert.ok(installed.cache.includes('dumpling-riot-v79-5'));
+  assert.ok(installed.cache.includes('dumpling-riot-v'+require('../package.json').version.replace(/^0\./,'').replace(/\./g,'-')));
   assert.ok(installed.assets.every(a=>a.present),JSON.stringify(installed.assets));
   rows.push({scenario:'online-install',...installed});report();
   await page.locator('#languageSelect').selectOption('ru');

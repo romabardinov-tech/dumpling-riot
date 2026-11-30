@@ -388,3 +388,7 @@ V79.3 Game QA (source/mobile bundle and both browsers) and Pages passed. Add Chr
 
 ## V79.5 — Browser lifecycle gate
 Existing V76.6 lifecycle handlers already reset controls, clocks and audio, so no production gameplay changes. Add Chromium/WebKit integration with synthetic hidden/pagehide/pageshow/blur events, actual browser audio context (assert suspension and recovery if initially running), held keyboard and synthetic pointer events through real input listeners, paused simulation invariants, explicit foreground resume, pointer ID reuse and cancellation, and return to menu. This does not emulate real OS app switches, incoming calls, background scheduling, native audio interruptions or actual BFCache. V79.4 source passed; browser CI still running at authoring. V79.5 CI pending.
+
+
+## V79.6 — Repair PWA loopback fixture
+V79.4 source and WebKit passed, Chromium reached the new offline audit but timed out waiting for a controller. Production registration explicitly requires HTTPS; test server uses HTTP loopback. Register the unchanged worker explicitly in the secure loopback browser context before waiting for control, and derive expected cache name from package version. No production registration policy change. This tests the real worker and offline navigation but not the production HTTPS auto-registration path. V79.5 lifecycle CI still pending at authoring. V79.6 CI pending.
