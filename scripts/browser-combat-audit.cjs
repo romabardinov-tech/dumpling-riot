@@ -6,7 +6,7 @@ module.exports=async function combatAudit(browser,url,out){
  const context=await browser.newContext({viewport:{width:1366,height:768},reducedMotion:'reduce'});
  const page=await context.newPage(),errors=[],rows=[];let contactProbe=null;
  page.on('pageerror',e=>errors.push(String(e)));
- const report=()=>fs.writeFileSync(path.join(out,'combat-audit.json'),JSON.stringify({kind:'fixed-step-input-policy',human:false,secondsPerCase:90,rows,contactProbe,errors},null,2));
+ const report=()=>fs.writeFileSync(path.join(out,'combat-audit.json'),JSON.stringify({kind:'fixed-step-input-policy',human:false,earlySeconds:90,lateSeconds:45,rows,contactProbe,errors},null,2));
  try{
   await page.addInitScript(()=>{
    const raf=window.requestAnimationFrame.bind(window);
@@ -39,11 +39,15 @@ module.exports=async function combatAudit(browser,url,out){
    return {startHp:hp,afterContact:after,blockedContactHp:player.hp,cooldownProtected:true,wallProtected:true};
   });
   report();
-  for(const map of ['kitchen','forest'])for(const hero of heroes)for(const policy of ['pressure','defensive']){
+  const cases=[];
+  for(const map of ['kitchen','forest'])for(const hero of heroes)for(const policy of ['pressure','defensive'])cases.push({map,hero,policy,startWave:1});
+  // Explicit hypothetical late builds, not the result of playing through preceding waves.
+  for(const startWave of [25,50,75,100])for(const hero of ['scar','pelmage','assassin','golem'])cases.push({map:startWave%50===0?'forest':'kitchen',hero,policy:'defensive',startWave});
+  for(const {map,hero,policy,startWave} of cases){
    await page.evaluate(()=>localStorage.clear());
    await page.reload({waitUntil:'load'});
    await page.waitForFunction(()=>typeof state!=='undefined'&&state==='menu');
-   const row=await page.evaluate(({hero,map,policy})=>{
+   const row=await page.evaluate(({hero,map,policy,startWave})=>{
     const fail=m=>{throw Error(hero+'/'+map+'/'+policy+': '+m)};
     if(window.__combatClock!==1)fail('unexpected simulation clock');
     let seed=map==='kitchen'?7802:7803;const initialSeed=seed;
@@ -53,12 +57,24 @@ module.exports=async function combatAudit(browser,url,out){
     selectedChar=hero;selectedMap=map;selectedModifier='classic';selectedContract='normal';campaignMode=false;coop=false;onlineMode=false;
     startGame();
     if(player.charId!==hero||selectedMap!==map||state!=='game'||wave!==1)fail('wrong fresh-run fixture');
+    let initialBoss=null,initialBossHp=null,lowestBossRatio=null,initialBossStage=0;
+    if(startWave>1){
+     const tier=startWave/25-1;
+     // Same explicitly stated hypothetical build as the V77.3 rotation tiers, with a common HP allowance.
+     player.weaponLevels=Array(4).fill(5+tier);player.evolved=Array(4).fill(true);
+     player.boost.dmg=[2,3.5,5,8][tier];player.boost.rate=[1.5,2,2.5,3][tier];player.boost.crit=[.16,.32,.48,.64][tier];
+     player.maxhp+=35*(tier+2);player.hp=player.maxhp;
+     for(const id of ['fang','eye','clock'])applyArtifact(player,id);
+     wave=startWave;soloRun.cleared=startWave-1;beginWave();
+     if(state!=='game'||!boss||boss.armorWave!==startWave)fail('late boss fixture');
+     initialBoss=boss;initialBossHp=boss.maxhp;lowestBossRatio=1;
+    }
     const startHp=player.hp,range={scar:[78,230,72,215],vesa:[200,190,220,200],nyx:[230,190,75,170],pelmage:[200,180,170,83],assassin:[240,210,110,215],golem:[85,180,72,95],warden:[210,180,84,170],revenant:[65,190,125,185]}[hero];
     const preferred=policy==='pressure'?Math.min(...range)*.65:Math.max(...range)*.67;
     let casts=0,walked=0,lowestRatio=1,activeTicks=0,upgrades=0,heals=0,damageTaken=0;
     const slots=[0,0,0,0];let next=0,aim=null;
-    for(let tick=0;tick<5400;tick++){
-     if(state==='gameover')break;
+    for(let tick=0;tick<(startWave===1?5400:2700);tick++){
+     if(state==='gameover'||(startWave>1&&soloRun.cleared>=startWave))break;
      if(state==='death'){update(1/60);continue}
      if(state==='levelup'){
       const id=policy==='defensive'?'hp':'dmg';
@@ -117,23 +133,26 @@ module.exports=async function combatAudit(browser,url,out){
      walked+=Math.hypot(player.x-ox,player.y-oy);
      if(player.hp<hp)damageTaken+=hp-player.hp;else heals+=player.hp-hp;
      lowestRatio=Math.min(lowestRatio,player.hp/player.maxhp);
+     if(initialBoss){lowestBossRatio=Math.min(lowestBossRatio,Math.max(0,initialBoss.hp/initialBossHp));initialBossStage=Math.max(initialBossStage,initialBoss.stage||1)}
      if(![player.x,player.y,player.hp,player.maxhp,player.xp,player.lvl,walked].every(Number.isFinite))fail('nonfinite player state at '+tick);
      if(enemies.some(e=>![e.x,e.y,e.hp].every(Number.isFinite)))fail('nonfinite enemy state at '+tick);
     }
     clearLocalInput();if(state==='game'){updateHud();render()}
-    return {hero,map,policy,seed:initialSeed,activeSeconds:activeTicks/60,casts,slots,walked:Math.round(walked),kills:soloRun?.kills??0,cleared:soloRun?.cleared??0,wave,level:player.lvl,upgrades,startHp,endHp:Math.round(player.hp),endMaxHp:player.maxhp,lowestRatio:Math.round(lowestRatio*1000)/1000,damageTaken:Math.round(damageTaken),heals:Math.round(heals),dead:player.dead,state};
-   },{hero,map,policy});
+    return {hero,map,policy,startWave,initialBossHp,lowestBossRatio,initialBossStage,bossDefeated:initialBoss?!!initialBoss.dead:null,seed:initialSeed,activeSeconds:activeTicks/60,casts,slots,walked:Math.round(walked),kills:soloRun?.kills??0,cleared:soloRun?.cleared??0,wave,level:player.lvl,upgrades,startHp,endHp:Math.round(player.hp),endMaxHp:player.maxhp,lowestRatio:Math.round(lowestRatio*1000)/1000,damageTaken:Math.round(damageTaken),heals:Math.round(heals),dead:player.dead,state};
+   },{hero,map,policy,startWave});
    rows.push(row);report();
    assert.ok(!errors.length,errors.join('\n'));
-   console.log('Combat policy '+hero+' '+map+' '+policy+': '+JSON.stringify(row));
+   console.log((startWave===1?'Combat policy ':'Late combat ')+hero+' '+map+' '+policy+': '+JSON.stringify(row));
   }
-  assert.equal(rows.length,32);
+  assert.equal(rows.length,48);
+  assert.equal(rows.filter(r=>r.startWave>1).length,16);
+  assert.ok(rows.filter(r=>r.startWave>1).every(r=>Number.isFinite(r.initialBossHp)&&r.initialBossHp>0&&Number.isFinite(r.lowestBossRatio)),'missing late boss metrics');
   assert.ok(rows.some(r=>r.kills>0),'combat sample lacks observed kills');
   assert.ok(contactProbe.wallProtected&&contactProbe.cooldownProtected,'controlled damage path failed');
   console.log('Contact probe: '+JSON.stringify(contactProbe));
   console.log('Policy damage coverage: '+rows.filter(r=>r.damageTaken>0).length+'/'+rows.length+' cases; no-damage outcomes are not failures.');
   for(const hero of heroes){const r=rows.filter(q=>q.hero===hero);assert.ok(r.some(q=>q.casts>0&&q.walked>0),'no input-driven movement/attack for '+hero)}
   report();
-  console.log('Input policy audit: 32 scenarios; 8 heroes, 2 maps, 2 policies. Deaths and low scores are outcomes, not test failures.');
+  console.log('Input policy audit: 32 early + 16 hypothetical late-build scenarios. Deaths and low scores are outcomes, not test failures.');
  }catch(e){errors.push(String(e));report();await page.screenshot({path:path.join(out,'combat-audit-failure.png')}).catch(()=>{});throw e}finally{await context.close()}
 };
