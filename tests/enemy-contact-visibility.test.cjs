@@ -2,7 +2,8 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),c=fs.readFileSync('index.html','utf8');
 const a=c.indexOf('function enemyContactDamage('),b=c.indexOf('function soloStatRound(',a);assert.ok(a>=0&&b>a);
 let count=0;const check=x=>{assert.ok(x);count++};
-new Function('check',c.slice(a,b)+`
+new Function('check',c.slice(c.indexOf('function consumeScarGuard('),c.indexOf('function thawPelmageTarget('))+c.slice(a,b)+`
+const state="game",markOrdinary12Contact=()=>{},hostileEmit=()=>{},hostileDirection=()=>0; /* Visual contact pulse lives outside this isolate. */
 let horrorTime=10,visible=false,hits=0,total=0;
 const mazeCanHit=(ax,ay,bx,by)=>visible,hurtPlayer=(p,d)=>{hits++;total+=d;p.hp-=d};
 for(const scale of [1,2,3]){

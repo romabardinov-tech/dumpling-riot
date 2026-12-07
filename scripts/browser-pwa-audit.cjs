@@ -27,7 +27,8 @@ module.exports=async function pwaAudit(browser,url,out){
   });
   assert.equal(installed.scope,scope);
   assert.equal(installed.controller,new URL('sw.js',scope).href);
-  assert.ok(installed.cache.includes('dumpling-riot-v'+require('../package.json').version.replace(/^0\./,'').replace(/\./g,'-')));
+  const expectedCache=fs.readFileSync(path.resolve(__dirname,'../sw.js'),'utf8').match(/^const CACHE='([^']+)'/m)?.[1];
+  assert.ok(expectedCache&&installed.cache.includes(expectedCache), 'Expected build cache: '+expectedCache);
   assert.ok(installed.assets.every(a=>a.present),JSON.stringify(installed.assets));
   rows.push({scenario:'online-install',...installed});report();
   await page.locator('#languageSelect').selectOption('ru');

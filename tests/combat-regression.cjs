@@ -7,7 +7,7 @@ function section(start,end){const a=c.indexOf(start),b=c.indexOf(end,a+start.len
 for(const m of c.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g))if(m[1].trim())new Function(m[1]);
 new Function(fs.readFileSync('sw.js','utf8'));
 const check=ok=>{assert(ok);count++};
-new Function('check',section('const bossArenaSpecs=','function bossArenaEligible(')+section('function scheduleHazard','function summonMinions')+`
+new Function('check','const kitchenE1Mark=()=>{},hostileRegisterWarning=()=>{},hostileDetach=new WeakMap(),livingRelease=()=>{},hostileLand=()=>{},basementMarkKind=()=>false,foodcourtMarkKind=()=>false,factoryMarkKind=()=>false,yardMarkKind=()=>false,forestMarkKind=()=>false,state="game";'+section('const bossArenaSpecs=','function bossArenaEligible(')+section('function scheduleHazard','function summonMinions')+`
 let horrorTime=0,warningAt=0;const spatialTone=()=>false,arenaFeatures={},enemies=[],drops=[];let hazards=[],p=[{x:0,y:0,hp:100},{x:100,y:0,hp:100}],hits=0,shake=0;
 let walls=false;const mazeActive=()=>walls,mazePoint=(x,y)=>x>=0,mazeCanHit=(ax,ay,bx,by)=>!walls||by>=0;const dreadHazardFor=()=>null,strainHazardFor=()=>null,cursedRoomHazardFor=()=>null,pursuerHazardFor=()=>null,horrorFx=false;const damageEnemy=(e,d)=>e.hp-=d;
 const alivePlayers=()=>p;
@@ -23,6 +23,7 @@ walls=true; p[0].x=0;p[0].y=-5;scheduleHazard(-5,0,50,20,.5);check(hazards.lengt
 const a={x:0,y:-5,hp:100},b={x:0,y:5,hp:100};enemies.push(a,b);scheduleHazard(0,0,50,0,.5,null,'forest');updateHazards(.6);check(a.hp===100&&b.hp===66);
 `)(check);
 new Function('check',section('function retainInPlace(','function fxTick(')+section('function updateProjectiles','function updateRings')+`
+const armoryAudioCue=()=>{}; // Sound is outside this projectile-isolate test.
 let projectiles=[],enemies=[{x:10,y:0,r:8,hp:100},{x:10,y:0,r:8,hp:100}],rings=[];
 const arena={l:-100,r:100,t:-100,b:100};
 let blocked=false;const mazeActive=()=>blocked,mazeLine=()=>!blocked,shortcutAttack=()=>false,horrorFx=false;const onlineMode=false,breakableProps=[],propImpactLedger=new WeakMap(),hitBreakables=()=>{};const hitWithElement=(e,d)=>e.hp-=d;const targetPlayer=()=>null,hurtPlayer=()=>{},spawnParticles=()=>{},ring=()=>{};
@@ -35,7 +36,7 @@ blocked=true;projectiles=[shot(0)];updateProjectiles(.1);check(projectiles.lengt
 new Function('check',section('const dashProfiles=','const maps=[')+section('function dashFor(p)','function dash(){')+`
 const chars=Object.keys(dashProfiles).map(id=>({id,color:'#fff'})),clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),lerp=(a,b,t)=>a+(b-a)*t,locName=x=>x.name;
 let wall=false;const mazeLimitActor=()=>{},mazeCanHit=()=>!wall;const soloRun=null,tutorialEvent=()=>{},addDashGhosts=()=>{};const arena={l:0,r:200,t:0,b:200},initAudio=()=>{},sfx=()=>{},spawnParticles=()=>{},floatText=()=>{};
-let rings=[],projectiles=[],enemies=[],player,state='game';
+const readMoveIntent=()=>({x:1,y:0});let rings=[],projectiles=[],enemies=[],player,state='game';
 const ring=(x,y,r,color,life,max,owner)=>rings.push({x,y,r,max,owner});
 const damageEnemy=(e,d)=>e.hp-=d;
 for(const id of Object.keys(dashProfiles)){

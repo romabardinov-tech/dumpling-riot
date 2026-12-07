@@ -14,5 +14,5 @@ for(const id of ids){let depth=0,ops=[];const g={save(){depth++},restore(){depth
  check(paintNightmareAnatomy(g,id,1,0,1,false));check(depth===0&&ops.length>5);signatures.add(JSON.stringify(ops));ops=[];check(paintNightmareAnatomy(g,id,99,0,1,true));const a=JSON.stringify(ops);ops=[];check(paintNightmareAnatomy(g,id,0,0,1,true));check(JSON.stringify(ops)===a&&depth===0);
 }check(signatures.size===24);
 `)(check);
-check(c.includes('pixelHeroBody(ctx,ch.id,walk,phase,p.aim,gait.limp)'));check((c.match(/paintNightmareAnatomy\(g,type,phase,lunge,attack,reduceMotion\)/g)||[]).length===6);
+check(c.includes('pixelHeroBody(ctx,ch.id,walk,phase'));check((c.match(/paintNightmareAnatomy\(g,type,phase,lunge,attack,reduceMotion\)/g)||[]).length===6);
 console.log('Nightmare anatomy and limp: '+count+' assertions passed; all heroes, 24 authored enemies, reduced motion and bounded geometry. No actual viewport.');

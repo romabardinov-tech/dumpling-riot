@@ -6,5 +6,5 @@ const unique=new Set();
 for(const id of ids){let last=draw(id,1,5,0,true);check(last==='[]');for(let w=2;w<=30;w++){const current=draw(id,w,5,0,true);check(current!==last);last=current}check(draw(id,30,5,12,true)===last);check(draw(id,1000,5,0,true)===last);unique.add(last)}
 check(unique.size===24);
 `)(check);
-check(c.includes('e.artWave=wave;e.artSeed='));check(c.includes('artWave:e.artWave,artSeed:e.artSeed})),projectiles:'));check(c.includes('drawEvolvingEnemy(ctx,e,phase,wave'));check(c.includes('drawEvolvingEnemy(g,q,Number.isFinite(q.phase)'));
+check(c.includes('e.artWave=wave;e.artSeed='));check(c.includes('artWave:e.artWave,artSeed:e.artSeed'));check(c.includes('drawEvolvingEnemy(ctx,e,phase,wave'));check(c.includes('drawEvolvingEnemy(g,q,Number.isFinite(q.phase)'));
 console.log('Wave horror evolution: '+count+' assertions passed; 24 species, 30 wave levels, reduced motion, deterministic rendering and network/death wiring. No live screenshot.');

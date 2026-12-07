@@ -19,6 +19,7 @@ for(const [type,range] of Object.entries(enemyCueRanges)){
 }
 check(enemyAnimationCue({type:'fork',attack:.01},10)===0);check(enemyAnimationCue({type:'boss',charge:{left:.2}},10)===1);check(enemyAnimationCue({type:'boss',comboRecover:.2},10)===2);
 for(const cue of [0,1,2]){const p=enemyMotionPose({type:'boss',phase:1,animCue:cue,hitT:.1},true);check(p.sx===1&&p.sy===1&&p.cue===cue&&p.bob===0)}
+const kitchenE1Headroom=()=>0; // No illustrated elite art in this isolate.
 let depth=0,rects=0;const g={save(){depth++},restore(){depth--},fillRect(x,y,w,h){check(w>0&&h>0);rects++}};paintEnemyCue(g,{type:'boss'},1);check(depth===0&&rects===4);paintEnemyCue(g,{type:'fork'},0);check(rects===4);
 `)(check);
 console.log('Animation: '+count+' assertions passed; presentation clocks, bounded recoil and timing cues.');

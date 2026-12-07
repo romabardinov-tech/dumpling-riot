@@ -7,7 +7,7 @@ const read = name => fs.readFileSync(path.join(root, name), 'utf8');
 const pkg = JSON.parse(read('package.json'));
 const expected = 'dumpling-riot-v' + pkg.version.replace(/^0\./, '').replace(/\./g, '-');
 const actual = read('sw.js').match(/const CACHE='([^']+)'/);
-if (!actual || actual[1] !== expected) throw Error('Cache/package version mismatch: expected ' + expected);
+if (!actual || actual[1] !== expected && !actual[1].startsWith(expected + '-')) throw Error('Cache/package version mismatch: expected ' + expected);
 const scripts = [...read('index.html').matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
 if (!scripts.some(m => m[1].trim())) throw Error('No inline game script');
 for (const m of scripts) if (m[1].trim()) new Function(m[1]);

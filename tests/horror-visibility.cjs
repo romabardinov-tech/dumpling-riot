@@ -12,6 +12,6 @@ for(const id of ids){let before=voices;playPainVoice({charId:id});check(voices-b
 for(const id of Object.keys(creatureCalls)){let before=voices;creatureCall(id);check(voices-before===2)}
 for(let id=0;id<15;id++){let before=voices;creatureCall(null,id);check(voices-before===2)}
 `)(check);
-check(!c.includes('new SpeechSynthesisUtterance'));check(c.includes('paintNpcComment(ctx,view,local)'));check(c.includes('playPainVoice(p,true);p.dead=true'));check(c.includes('paintDeathSequence(ctx,view,deathTimer)'));check(c.includes('fearActorVisible(e,local,nightmare)'));
+check(!c.includes('new SpeechSynthesisUtterance'));check(c.includes('dialoguePresentation(ctx,view,local)'));check(c.includes('playPainVoice(p,true);p.dead=true'));check(c.includes('paintDeathSequence(ctx,view,deathTimer)'));check(c.includes('fearActorVisible(e,local,nightmare)'));
 const hud=section('<div id="rightHud"','<div id="fearHud"');check(hud.includes('id="abilityHud"'));check(hud.includes('id="bombHudValue"'));check(c.includes('#hud #weaponHud{position:absolute;display:flex'));check(c.includes('#hud #abilityHud{position:static;display:grid'));
 console.log('Horror visibility, audio and HUD: '+count+' assertions passed; mocked audio/geometry, not a live browser.');

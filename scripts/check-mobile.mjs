@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, readdir, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 const path=n=>fileURLToPath(new URL('../'+n,import.meta.url));
@@ -23,6 +23,12 @@ for(const n of ['privacy.html','manifest.webmanifest','icon-v38-180.png','icon-v
 }
 if(online){for(const n of ['peerjs.min.js','peerjs-LICENSE.txt'])assert.ok((await stat(path('www/vendor/'+n))).size>0,n)}
 else{await assert.rejects(stat(path('www/vendor/peerjs.min.js')),{code:'ENOENT'});assert.match(html,/const ONLINE_COOP_ENABLED=false;/)}
+const artwork=(await readdir(path('assets'),{recursive:true,withFileTypes:true})).filter(x=>x.isFile()&&/\.(webp|png|svg)$/i.test(x.name));
+assert.ok(artwork.length>0,'Missing game artwork');
+for(const f of artwork){
+ const sourceFile=f.parentPath+'/'+f.name,rel=sourceFile.slice(path('assets').length+1);
+ assert.equal(hash(await readFile(path('www/assets/'+rel))),hash(await readFile(sourceFile)),'Stale native artwork '+rel);
+}
 const config=JSON.parse(await readFile(path('capacitor.config.json'),'utf8'));
 assert.equal(config.webDir,'www');assert.equal(config.appId,'com.dumplingriot.game');assert.equal(config.server?.url,undefined);assert.equal(config.android?.allowMixedContent,false);
 console.log('Mobile source and asset checks passed: '+profile.profile+' '+profile.version+'. Native signing/device QA not covered.');

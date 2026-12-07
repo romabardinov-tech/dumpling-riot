@@ -16,8 +16,9 @@ const document={getElementById:()=>el},setKnob=()=>{},resetKnob=()=>{},initAudio
 bindTouchStick('aimPad','aim');const e=id=>({pointerId:id,clientX:100,clientY:50,preventDefault(){}});
 events.pointerdown(e(1));check(touchInput.attack&&captured===1);events.pointerdown(e(2));check(captured===1);events.pointercancel(e(2));check(touchInput.attack);events.inputreset();check(!touchInput.attack&&!touchInput.aimActive&&captured===null&&releases===1);events.pointermove(e(1));check(!touchInput.attack);events.pointerdown(e(3));fireBtnHeld=true;events.pointerup(e(3));check(touchInput.attack&&!touchInput.aimActive&&releases===2);fireBtnHeld=false;events.inputreset();check(!touchInput.attack);state='pause';events.pointerdown(e(4));check(captured===null);
 `)(check);
-new Function('check',section('function screenToGame(','c.addEventListener(\'mousemove\'')+`
+new Function('check',section('function battleProjection(','function syncBattleRaster(')+section('function screenToGame(','c.addEventListener(\'mousemove\'')+`
 const W=480,H=270,clamp=(x,a,b)=>Math.max(a,Math.min(b,x));let rect={left:0,top:0,width:0,height:0};const c={getBoundingClientRect:()=>rect};
+const camera={y:135},world={h:1440},getComputedStyle=()=>({getPropertyValue:()=>""});
 const zero=screenToGame(20,20);check(zero.x===240&&zero.y===135);rect={left:10,top:20,width:390,height:844};const p=screenToGame(205,442);check(Math.abs(p.x-240)<1e-9&&Math.abs(p.y-135)<1e-9);
 `)(check);
 check(c.includes("addEventListener('pagehide',suspendMobileLifecycle)"));check(c.includes("if(code==='LifecycleReset'){lastTime=null;return true}"));check(c.includes("if(!audioCtx||musicMode==='off'||document.hidden)return;"));check(c.includes("if(!audioCtx||audioCtx.state==='closed')"));

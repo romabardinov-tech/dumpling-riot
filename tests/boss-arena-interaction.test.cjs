@@ -29,7 +29,7 @@ check(bossArenaEligible({type:'boss',stage:3,arenaTrapStage:2},p,25,true,false))
 check(!bossArenaEligible({type:'boss',stage:3,dead:true},p,25,true,false));
 check(!bossArenaEligible({type:'boss',stage:3},{dead:true},25,true,false));
 `)(check);
-check(c.includes("if(!tryBossArenaTrap(e,tp))for(const h of startBossCombo"));
+check(c.includes("if(!tryBossArenaTrap(e,tp)){"));
 check(c.includes("scheduleHazard(h.x,h.y,h.radius,h.damage,h.delay,e,'bossArena:'+selectedMap)"));
 check(c.includes('hazards=hazards.filter(h=>h.source!==e)'));
 check(c.includes('if(h.source?.dead){h.remaining=-1;continue}'));

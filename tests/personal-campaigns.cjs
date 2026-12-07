@@ -16,5 +16,5 @@ const controls=nodes.get('ritualChoices').children[4];check(controls.children.le
 new Function('check',section('const bossFuryArt=','function drawEnemy(')+`
 for(let id=0;id<15;id++){let max=0,depth=0;const g={save(){depth++},restore(){depth--},fillRect(){},beginPath(){},moveTo(x,y){max=Math.max(max,Math.abs(x),Math.abs(y))},lineTo(x,y){max=Math.max(max,Math.abs(x),Math.abs(y))},closePath(){},fill(){}};const e={bossId:id,hp:100,maxhp:100};check(!paintBossAscension(g,e));e.hp=60;check(paintBossAscension(g,e,0,true));const first=max;max=0;e.hp=30;check(paintBossAscension(g,e,0,true));check(max>first&&max>=64&&depth===0)}
 `)(check);
-check(c.includes('if(!openHeroStory()&&(wave===1||bossWave||hidden))'));check(c.includes('personalClue?L(...heroStoryClues[soloRun.hero])'));check(c.includes('paintBossEvolution(ctx,e,phase,reduceMotion)'));check(c.includes('storyEnding(soloRun,soloRun.campaign.ending)'));
+check(c.includes('if(!openHeroStory()&&(wave===1||bossWave||hidden))'));check(c.includes('personalClue?L(...heroStoryClues[soloRun.hero])'));check(c.includes('paintDirectorBossRig(ctx,e,phase,'));check(c.includes('storyEnding(soloRun,soloRun.campaign.ending)'));
 console.log('Personal campaigns: '+n+' assertions passed; all eight stories, 24 endings, route branches, story overlay pause and boss forms. No live browser.');

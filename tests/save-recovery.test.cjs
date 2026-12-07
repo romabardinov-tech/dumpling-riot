@@ -10,6 +10,7 @@ for(const bad of [null,{},[{map:'forest',id:0,hp:0}],[{map:'kitchen',id:3,hp:0}]
 check(parseCheckpoint('{broken')===null);check(parseCheckpoint(JSON.stringify({...q,player:{...q.player,hp:0}}))===null);check(q.drops[0].value===3734);
 `)(check);
 new Function('check',section('const mazeCols=','// V75.51 — Corridor Hunters')+section('const shortcutSites=','function openShortcut(')+`
+let terrainCache=null;
 const getTerrain=id=>useMaze(id);
 for(const map of Object.keys(shortcutSites)){
  resetShortcuts();useMaze(map);const q=shortcutList(map);q[2].hp=42.5;shortcutOpenGeometry(map,q[0]);shortcutOpenGeometry(map,q[1]);const expected=Array.from(mazeFloor),snapshot=JSON.parse(JSON.stringify(snapshotShortcuts()));check(snapshot.length===3);resetShortcuts();useMaze(map);check(shortcutList(map).every(p=>!p.open&&p.hp===p.maxhp));restoreShortcuts(snapshot);useMaze(map);check(mazeFloor.every((v,i)=>v===expected[i]));check(shortcutList(map)[0].open&&shortcutList(map)[1].open&&shortcutList(map)[2].hp===42.5);check(JSON.stringify(snapshotShortcuts())===JSON.stringify(snapshot));resetShortcuts();

@@ -22,6 +22,7 @@ for(const id of ['hunterMark','bloodChime','graveKey']){const q={artifacts:[],hp
 `)(check);
 new Function('check',section('function paintCombatDrop(','// V71.4')+section('const lootRarities=','// V52:')+section('const runArtifacts=','// V53:')+`
 const artifactById=id=>runArtifacts.find(a=>a.id===id),reduceMotion=true;const seen=new Set();
+const polishedLootPaint=()=>false; // Legacy fallback under test; the real atlas is covered by browser QA.
 for(const a of runArtifacts){let calls=[],depth=0;const g={fillRect(...v){check(v.every(Number.isFinite)&&v[2]>0&&v[3]>0);calls.push([this.fillStyle,...v])},save(){depth++},restore(){depth--},translate(){},beginPath(){},moveTo(...v){calls.push(v)},lineTo(...v){calls.push(v)},closePath(){},fill(){calls.push(this.fillStyle)}};paintCombatDrop(g,{x:0,y:0,type:'artifact',artifact:a.id});check(depth===0);seen.add(JSON.stringify(calls));}
 check(seen.size===18);
 `)(check);

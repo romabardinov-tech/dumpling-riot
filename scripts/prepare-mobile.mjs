@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile, copyFile, rm } from 'node:fs/promises';
+import { cp, mkdir, readFile, writeFile, copyFile, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
@@ -20,6 +20,7 @@ await rm(out,{recursive:true,force:true});
 await mkdir(out,{recursive:true});
 for(const name of files)await copyFile(resolve(root,name),resolve(out,name));
 if(online){await mkdir(resolve(out,'vendor'),{recursive:true});await copyFile(resolve(root,'node_modules/peerjs/dist/peerjs.min.js'),resolve(out,'vendor/peerjs.min.js'));await copyFile(resolve(root,'node_modules/peerjs/LICENSE'),resolve(out,'vendor/peerjs-LICENSE.txt'))}
+await cp(resolve(root,'assets'),resolve(out,'assets'),{recursive:true});
 await writeFile(resolve(out,'index.html'),html);
 await writeFile(resolve(out,'build-profile.json'),JSON.stringify({version:pkg.version,profile:online?'online-dev':'offline-release',sourceSha256:hash(source),htmlSha256:hash(html)},null,2)+'\n');
 console.log(online?'TEST ONLY: native online-dev bundle. Do not submit to stores.':'Native offline release candidate prepared in www/. Online co-op disabled; no PeerJS library bundled.');
