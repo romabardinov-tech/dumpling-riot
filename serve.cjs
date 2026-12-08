@@ -48,7 +48,11 @@ for(const p of ["assets/final-side/themed-details.webp", "assets/final-ui/witch-
 assets.add('assets/depth/composition.webp');
 assets.add('assets/depth/portal-rim.webp');
 assets.add('assets/depth/heart-chasm.webp');
-const build = Object.freeze({"edition": "Steel & Stitches", "version": "0.82.12", "build": "steel-and-stitches-0832"});
+assets.add('assets/living/ambient-motion.webp');
+assets.add('assets/side-motion.webp');
+for(const art of ["assets/living/root-and-stone.webp", "assets/living/indoor-props-835.webp", "assets/secret-props.webp", "assets/side-fixtures-835/ash.webp", "assets/side-fixtures-835/assassin.webp", "assets/side-fixtures-835/circuit.webp", "assets/side-fixtures-835/golem.webp", "assets/side-fixtures-835/heart.webp", "assets/side-fixtures-835/mirror.webp", "assets/side-fixtures-835/nyx.webp", "assets/side-fixtures-835/pelmage.webp", "assets/side-fixtures-835/revenant.webp", "assets/side-fixtures-835/scar.webp", "assets/side-fixtures-835/vesa.webp", "assets/side-fixtures-835/warden.webp"])assets.add(art);
+assets.add('assets/depth/distant-architecture.webp');
+const build = Object.freeze({"edition": "Districts", "version": "0.82.19", "build": "districts-0839"});
 const { createHash } = require('node:crypto');
 const { execFile } = require('node:child_process');
 const portText = process.env.DR_PORT || '8095';
@@ -91,7 +95,7 @@ async function start(){
    try{
     const reply=await fetch(url+'__dumpling_build',{signal:AbortSignal.timeout(1800),redirect:'error'});
     const found=reply.ok?await reply.json():null;
-    if(found?.build===build.build && found.indexSha256===gameHash){console.log('Steel & Stitches is already running: '+url);openGame();return;}
+    if(found?.build===build.build && found.indexSha256===gameHash){console.log('Wallworks is already running: '+url);openGame();return;}
    }catch{}
    console.error('Port '+port+' is occupied by a different server.');
    console.error('Close the previous Dumpling Riot server window, then run this launcher again.');
