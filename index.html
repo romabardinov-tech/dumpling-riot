@@ -7493,8 +7493,10 @@ function paintBasementFullTerrain(g,left,top,width,height){
    const seam=n===2||n===4||n===6?'#202c34ac':'#21323671';
    L(seam,[x,y+31,x+32,y+31],1);L(seam,[x+31,y,x+31,y+32],1);
    if(n===2||n===6){R('#81949733',x+2,y+2,26,1);if(z>.42){R('#1e2a36a0',x+4,y+4,2,2);R('#829c993e',x+26,y+25,2,1);}}
-   if(z>.64 && n!==2)L('#16263367',[x+3,y+8,x+13,y+11,x+16,y+17,x+23,y+17,x+29,y+23],1);
-   if(z>.78)R('#b7c3ab23',x+5,y+24,13+Math.floor(z*8),1);
+   // Baked concrete wear: vary crack silhouettes and keep damp sheen coherent across cells.
+   const wear=terrainHash(cx,cy,1943),shape=terrainHash(cx,cy,1949),damp=.5+.5*Math.sin(cx*.29+cy*.19)*Math.cos(cy*.23-cx*.11);
+   if(z>.64 && n!==2){const u=Math.floor(wear*6),v=Math.floor(shape*5),m=shape>.5?1:-1;const xx=k=>x+(m===1?k:32-k);L('#16263367',[xx(3+u),y+7+v,xx(11+u),y+10+v,xx(16),y+16+v,xx(23),y+15+v,xx(28),y+22+v],1);}
+   if(z>.78&&damp>.30){const ox=4+Math.floor(shape*7),oy=20+Math.floor(wear*6),len=9+Math.floor(damp*10);R('#b7c3ab23',x+ox,y+oy,len,1);if(q.wet>.7&&wear>.58)R('#b7c3ab12',x+ox+3,y+oy+2,Math.max(3,len-6),1);}
    if(!up){R('#121d25a9',x,y,32,6);R(q.trim+'77',x,y+4,32,1);}
    if(!lo){R('#132129bc',x,y+28,32,4);R(q.trim+'6a',x,y+27,32,1);}
    if(!a){R('#13232bca',x,y,5,32);R(q.trim+'69',x+4,y,1,32);}
