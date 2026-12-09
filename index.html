@@ -9012,11 +9012,18 @@ function nrGround(g,id,q,z,i,j,x,y,n,e,s,w,hsh){
  // A continuous material field separates worn center from damp ground; neither is an obstacle marker.
  const clk=Math.sin(i*.22+j*.13)*.32+Math.cos(j*.30-i*.135)*.29+.48;
  if(id==='cemetery'){
-  const damp=Math.min(1,Math.max(0,clk+.12*(!n+!e+!s+!w)));
-  nrMaterial(g,'yard-stone',i,j,x,y,.81);
-  nrMaterial(g,'yard-damp',i,j,x,y,.64*damp*damp);
-  nrMaterial(g,'yard-moss',i,j,x,y,.34*(.5+.5*Math.sin(i*.17-j*.28))*(.5+.5*damp));
-  if((!n||!w||!e||!s)&&hsh>.91)nrPatch(g,'yard-rubble',x+2,y+(n?19:3),27,10,.37,hsh>.96);
+  // Low-frequency soil field, plus small stable variation at the edge of the paving.
+  const exposed=Number(!n)+Number(!e)+Number(!s)+Number(!w);
+  const scatter=terrainHash(i,j,3127);
+  const damp=Math.min(1,Math.max(0,clk+.10*exposed+(scatter-.5)*.12));
+  const soil=Math.min(1,Math.max(0,.64*damp+.11*exposed-.13));
+  nrMaterial(g,'yard-stone',i,j,x,y,.82-.32*soil);
+  nrMaterial(g,'yard-damp',i,j,x,y,.15+.50*soil);
+  nrMaterial(g,'yard-moss',i,j,x,y,.31*(.5+.5*Math.sin(i*.17-j*.28))*(.4+.6*soil));
+  if(exposed&&hsh>.80){
+   const px=x+2+Math.floor(scatter*9),py=y+(n?18:2)+Math.floor(scatter*3);
+   nrPatch(g,'yard-rubble',px,py,19+Math.floor(scatter*2),7+Math.floor(scatter*3),.24+.19*soil,hsh>.94);
+  }
  }else{
   nrMaterial(g,'forest-earth',i,j,x,y,.84);
   const seep=Math.max(0,Math.sin(i*.209-j*.127)*.52+Math.cos(j*.22)*.39);
@@ -9186,12 +9193,13 @@ function nightMapTerrain(g,id,left,top,width,height){
     if(wear>.80){const ox=6+Math.floor(detail*8),oy=9+Math.floor(s*9);R('#29251fcc',x+ox,y+oy,11,6);for(let u=0;u<4;u++)R('#8c7564ac',x+ox+1+u*2,y+oy+1,1,4)}
     if(s>.68){const k=Math.floor(detail*7)-3;L('#201b1e6f',[x+4,y+17+k,x+10,y+18+k,x+16,y+24+k,x+26,y+26+k],1);}
    }else if(grave){
-    const off=(j%2)*8;
-    L('#2b3a417a',[x,y+10,x+12+off,y+9,x+25,y+10,x+32,y+9],1);
-    L('#aab7aa55',[x+1,y+11,x+12+off,y+10,x+25,y+11,x+31,y+10],1);
-    L('#2b383981',[x,y+23,x+12,y+24,x+26,y+22,x+32,y+23],1);
-    L('#343b3c70',[x+10+off,y+2,x+11+off,y+10,x+10+off,y+23],1);
-    if(s>.76)E('#33444291',x+20,y+16,6+s*2,2);
+    // Asset fallback uses the same quiet palette and variable weathered joints.
+    const a=terrainHash(i,j,4103),b=terrainHash(i,j,4109),off=8+Math.floor(a*15),h=7+Math.floor(b*6);
+    L('#2b3a417a',[x,y+h,x+off,y+h-1,x+26,y+h+1,x+32,y+h],1);
+    L('#aab7aa43',[x+1,y+h+1,x+off,y+h,x+25,y+h+2,x+31,y+h+1],1);
+    L('#2b383981',[x,y+23,x+12,y+22+b*2,x+26,y+24-a*2,x+32,y+23],1);
+    L('#343b3c70',[x+off,y+2,x+off+1,y+h,x+off,y+23],1);
+    if(s>.76)E('#33444291',x+13+a*9,y+15+b*4,5+s*2,2);
    }else{
     E((s<.5?'#523939':'#304739')+'88',x+14,y+19,10+s*9,4+s*5);
     if(s>.37){L('#382b2b87',[x+9,y+6,x+16,y+10,x+13,y+17,x+23,y+23],1);
@@ -9265,7 +9273,7 @@ function nightMapTerrain(g,id,left,top,width,height){
   // The cutout belongs in its alcove, without the clipped oval or straight base plate.
   const ground=!metal?(grave?(p.k==='yard-fence'?.75:.63):.96):0;
   setScenery(g,nightMapArt[p.k],id,p.x,p.y,p.w,p.h,p.facing,ground);
-  if(grave&&/mausoleum|bellgate|sepulchre/.test(p.k))seamYardFoot(g,p);
+  if(grave&&/mausoleum|bellgate|sepulchre|yard-fence/.test(p.k))seamYardFoot(g,p);
  }
  g.restore();
 }
@@ -9501,9 +9509,26 @@ function wallworkFace(id,seed){
    for(const a of [x+4,x+59])for(const y of [6,23]){r(ink,a-1,y,3,2);r(edge,a,y,1,1);}
    r(stain+'7c',x+11+rand(i,7)*23,11,13,1.6);
   }
+ }else if(id==='cemetery'){
+  // Individual masonry courses have irregular stone widths and broken edges.
+  for(let j=0;j<3;j++){
+   const y=2+j*9;let x=-12-rand(j,23)*18;
+   for(let i=0;x<192&&i<14;i++){
+    const z=rand(i,j+21),w=22+rand(i,j+31)*26;
+    g.save();g.beginPath();g.moveTo(x+1,y+1+z);g.lineTo(x+w*.6,y+z*.5);g.lineTo(x+w-1,y+1);
+    g.lineTo(x+w-2-z,y+7);g.lineTo(x+2+z,y+8);g.closePath();g.clip();
+    wallworkColor(g,x,y,w,9,z>.66?edge+'7a':edge+'3f',mid);
+    l(edge+'65',.7,x+2,y+2,x+w*.58,y+1,x+w-2,y+2);
+    l(ink+'b1',1,x+w-2,y+3,x+w-3,y+8,x+4,y+8);
+    if(z>.57)l(stain+'81',1.3,x+4,y+6,x+w*.38,y+7,x+w*.65,y+6);
+    if(z>.79)l(ink+'94',.65,x+w*.65,y+1,x+w*.54,y+4,x+w*.62,y+7);
+    g.restore();x+=w;
+   }
+   r(ink+'a0',0,y+8,192,1);
+  }
  }else{
   const columns=id==='kitchen'?8:id==='foodcourt'?6:5;
-  for(let j=0;j<(id==='cemetery'?3:2);j++){
+  for(let j=0;j<2;j++){
    const h=id==='cemetery'?9:12,y=2+h*j,m=192/columns;
    for(let i=-1;i<=columns;i++){
     const noise=rand(i,j+1),x=m*(i-(j%2&&id!=='kitchen'?.46:0));
@@ -9832,7 +9857,16 @@ function seamMallIsland(g){
  g.restore();return true;
 }
 function seamYardFoot(g,p){
- const x=p.x+p.w*.5,y=p.y+p.h,h=p.h,w=p.w;
+ const x=p.x+p.w*.5,y=p.y+p.h,w=p.w,fence=p.k==='yard-fence';
+ if(fence){
+  // Low contact strip anchors the ironwork without painting a new obstacle.
+  nrContact(g,x,y-2,w*.94,10,.68);
+  for(let i=0;i<5;i++){
+   const v=terrainHash(i,p.x,3163),xx=p.x+w*(i+.5)/5;
+   dxLine(g,'#28332f70',1.1,[xx-3,y-2,xx+2+v*3,y-1]);
+  }
+  return;
+ }
  nrContact(g,x+1,y-2,w*1.16,22,.86);
  peAtlas(g,'crypt-dirt',x-w*.49,y-7,w*.93,25,.63,p.facing==='e');
  // Reuse broken rubble and damp terrain at the toe; no additional raised staircase.
