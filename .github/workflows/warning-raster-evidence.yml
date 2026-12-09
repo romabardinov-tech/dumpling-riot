@@ -1,0 +1,42 @@
+name: Warning raster evidence
+on:
+  push:
+    branches:
+      - fix/visual-polish-stage-0
+    paths:
+      - qa/browser-warning-raster-evidence.cjs
+      - .github/workflows/warning-raster-evidence.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  warning-frames:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [desktop, phone]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated Playwright
+        run: npm install --prefix "$RUNNER_TEMP/warning-test" --no-audit --no-fund playwright@1.51.1
+      - name: Install Chromium
+        run: '"$RUNNER_TEMP/warning-test/node_modules/.bin/playwright" install --with-deps chromium'
+      - name: Check script syntax
+        run: node --check qa/browser-warning-raster-evidence.cjs
+      - name: Capture warning visibility in crowded combat contact sheets
+        run: |
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/warning-test/node_modules/playwright"
+          node qa/browser-warning-raster-evidence.cjs ${{ matrix.profile }}
+      - name: Upload contact sheets and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: warning-raster-evidence-${{ matrix.profile }}
+          path: browser-results/warning-raster-evidence-${{ matrix.profile }}/
+          if-no-files-found: warn
+          retention-days: 7
