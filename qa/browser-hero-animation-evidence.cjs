@@ -33,7 +33,7 @@ async function main(){
      if(hero==='warden')meta.campaignWins=Math.max(1,meta.campaignWins);
      if(hero==='revenant'&&!journal.includes('boss:13'))journal.push('boss:13');
      startGame();if(state!=='game'||player.charId!==hero)throw Error('wrong hero: '+hero);
-     horrorFx=true;reduceMotion=false;updateHud();render();
+     horrorFx=true;if(reduceMotion)throw Error('unexpected reduced-motion context');updateHud();render();
     },hero);
     await page.waitForLoadState('networkidle',{timeout:30000});
     if(await page.evaluate(()=>state==='pause'))await page.locator('#resumeBtn').click();
