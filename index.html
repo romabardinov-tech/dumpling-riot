@@ -2450,11 +2450,25 @@ html.inGame body:has(#merchantOverlay:not([hidden])){touch-action:pan-y}
  }
 }
 
-/* Hero barks wrap inward on the quiet side of the control deck. */
+/* Touch portrait dialogue stays outside the fight and wraps before it clips. */
 @media(max-width:650px) and (orientation:portrait) and (pointer:coarse){
- body:has(>#mobileControls.game-active:not(.coop-active)) #wrap #hud > #combatSpeech[data-kind="hero"]{
+ body:has(>#mobileControls.game-active:not(.coop-active)) #wrap #hud > #combatSpeech{
   top:calc(100% - var(--dr-portrait-bottom) + 10px);bottom:auto;
   white-space:normal;overflow-wrap:anywhere;line-height:1.15;
+ }
+}
+/* Short screens cannot fit speech above the sticks; use the existing upper strip. */
+@media(max-width:650px) and (max-height:550px) and (orientation:portrait) and (pointer:coarse), (min-width:380px) and (max-width:650px) and (max-height:570px) and (orientation:portrait) and (pointer:coarse){
+ body:has(>#mobileControls.game-active:not(.coop-active)) #wrap #hud > #combatSpeech{
+  top:auto;bottom:calc(100% - var(--dr-portrait-top) + 1px);
+  left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));
+  width:auto;max-width:none;padding:3px 6px;
+ }
+ body:has(>#mobileControls.game-active:not(.coop-active)) #wrap #hud:has(> #combatSpeech:not([hidden])):not(:has(#tutorialHud:not([hidden]), > #dimensionHud:not([hidden]), #dimensionSide:not([hidden]))) > #rightHud:has(> #dimensionSide[hidden]){
+  visibility:hidden;
+ }
+ body:has(>#mobileControls.game-active:not(.coop-active)) #wrap #hud:has(> #personalStoryHud:not([hidden]), > #dimensionHud:not([hidden]), #dimensionSide:not([hidden])) > #combatSpeech{
+  display:none;
  }
 }
 
@@ -2479,6 +2493,162 @@ html.inGame body:has(#merchantOverlay:not([hidden])){touch-action:pan-y}
  }
 }
 
+/* Home no longer has a poster column; keep the run controls at the top. */
+#menu[data-ui-edition=cold-room] #homePanel{grid-template-columns:minmax(0,1fr)}
+#menu[data-ui-edition=cold-room] #homePanel>.coldConsole{grid-area:1/1;max-width:980px;justify-self:center;gap:12px}
+#menu[data-ui-edition=cold-room] #homePanel>.coldConsole>.dispatchExtras{align-self:start}
+@media(min-width:651px){
+ #menu[data-ui-edition=cold-room] #homePanel>.coldConsole{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+}
+@media(min-width:901px) and (pointer:fine){
+ #menu[data-ui-edition=cold-room][data-view=home] .menuShell{width:min(1040px,96%);height:auto;align-self:center}
+}
+@media(max-width:650px){
+ #menu[data-ui-edition=cold-room] #homePanel>.coldConsole{gap:7px}
+}
+
+/* Ambient kitchen behind the home screen. Do not recolor the panels or reserve any layout space. */
+#menu[data-ui-edition=cold-room][data-view=home]::before{
+ content:"";display:block;position:absolute;inset:0;pointer-events:none;
+ background:
+  radial-gradient(ellipse at 50% 46%,#17101b22 30%,transparent 72%),
+  url("./assets/final-ui/after-closing-kitchen.svg") center 55%/cover no-repeat;
+ opacity:.84;
+}
+#menu[data-ui-edition=cold-room][data-view=home]>.menuShell{position:relative}
+@media(max-width:650px) and (orientation:portrait){
+ /* The mobile shell fills the viewport, so paint behind its scrollable content. */
+ #menu[data-ui-edition=cold-room][data-view=home] #menuBody{
+  background:linear-gradient(#1b121c75,#1b121c16),url("./assets/final-ui/after-closing-kitchen.svg") 89% bottom/auto 100% no-repeat;
+ }
+}
+/* Home uses controls mounted in the kitchen rather than one large framed panel. */
+#menu[data-ui-edition=cold-room][data-view=home]>.menuShell{
+ background:transparent;outline:0;box-shadow:none;
+}
+#menu[data-ui-edition=cold-room][data-view=home] :is(.menuHeader,.menuFooter){
+ background:linear-gradient(90deg,#1d131edb,#231620ed 56%,#1d131eba);
+ border:0;border-radius:4px;
+ box-shadow:inset 0 1px #b186642f,0 6px 21px #100a1355;
+}
+#menu[data-ui-edition=cold-room][data-view=home] .menuFooter{
+ background:linear-gradient(90deg,#1b111b55,#251823cb 43%,#20141ecc);
+ box-shadow:inset 0 1px #b186643d;
+}
+#menu[data-ui-edition=cold-room] #homePanel>.coldConsole{gap:20px}
+#menu[data-ui-edition=cold-room] #homePanel .coldConsole>.dispatchSetup{
+ border:0;border-radius:0;background:none;box-shadow:none;
+ padding:0 0 0 18px;position:relative;
+}
+#menu[data-ui-edition=cold-room] #homePanel .coldConsole>.dispatchSetup::before{
+ display:block;position:absolute;inset:49px auto 18px 4px;content:"";
+ width:2px;height:auto;transform:none;
+ background:linear-gradient(#78574688,#d29b70a0 33%,#bd8b64aa 76%,#71534730);
+ box-shadow:1px 0 #100a11;pointer-events:none;
+}
+#menu[data-ui-edition=cold-room] #homePanel .ticketMast{
+ margin:0 0 8px;min-height:44px;
+ padding:5px 12px 5px 2px;border:0;
+ background:linear-gradient(90deg,#20151de3 0%,#21151bcc 69%,#21151b00);
+}
+#menu[data-ui-edition=cold-room] #homePanel .ticketMast b{
+ color:#ffdcaf;text-shadow:0 2px 6px #100a0f;
+}
+#menu[data-ui-edition=cold-room] #homePanel .homeCards{gap:6px;grid-template-columns:1fr}
+#menu[data-ui-edition=cold-room] #homePanel .dispatchSetup :is(.homeCard,.homeMode){
+ position:relative;isolation:isolate;min-width:0;min-height:62px;padding:5px 25px 5px 9px;
+ margin:0;border:0;border-radius:0;background:none;box-shadow:none;
+}
+#menu[data-ui-edition=cold-room] #homePanel .dispatchSetup>.homeMode{margin-top:6px}
+#menu[data-ui-edition=cold-room] #homePanel .dispatchSetup :is(.homeCard,.homeMode)::before{
+ position:absolute;z-index:-1;content:"";inset:0;
+ clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%);
+ background:linear-gradient(100deg,#36242fe8,#281b24f7 58%,#412a32ed);
+ box-shadow:inset 0 1px #bc8a6568,inset 0 -1px #75504188;
+ pointer-events:none;
+}
+#menu[data-ui-edition=cold-room] #homePanel .dispatchSetup :is(.homeCard,.homeMode)::after{
+ content:"";position:absolute;left:-17px;top:50%;width:7px;height:7px;
+ transform:translateY(-50%) rotate(45deg);background:#d39d72;
+ border:1px solid #392531;box-shadow:0 0 0 2px #1c131c;pointer-events:none;
+}
+#menu[data-ui-edition=cold-room] #homePanel .dispatchSetup :is(.homeCard,.homeMode):hover{background:none}
+#menu[data-ui-edition=cold-room] #homePanel .dispatchSetup :is(.homeCard,.homeMode):is(:hover,:focus-visible)::before{
+ background:linear-gradient(100deg,#442d39f5,#392632fb 64%,#59363def);
+}
+#menu[data-ui-edition=cold-room] #homePanel .dispatchSetup .homeCard{overflow:visible}
+#menu[data-ui-edition=cold-room] #homePanel .dispatchSetup .homeCard canvas{
+ height:47px;clip-path:polygon(0 0,91% 0,100% 17%,100% 100%,0 100%);
+}
+#menu[data-ui-edition=cold-room] #homePanel .dispatchSetup #homeModeIcon{
+ border-radius:50%;width:35px;height:35px;
+}
+#menu[data-ui-edition=cold-room] #homePanel .coldConsole>.dispatchExtras{
+ border:0;border-radius:0;box-shadow:none;background:none;padding:0;
+}
+#menu[data-ui-edition=cold-room] #homePanel .dispatchExtras .homeActions{
+ grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;
+}
+#menu[data-ui-edition=cold-room] #homePanel .dispatchExtras .homeMode{
+ min-height:54px;padding:5px 7px;gap:7px;position:relative;isolation:isolate;
+ border:0;border-radius:0;background:transparent;
+}
+#menu[data-ui-edition=cold-room] #homePanel .dispatchExtras .homeMode::before{
+ position:absolute;z-index:-1;content:"";inset:0;pointer-events:none;
+ clip-path:polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px);
+ background:linear-gradient(145deg,#35242fe6,#241823f1 76%);
+ box-shadow:inset 0 1px #a772555c,inset 0 -1px #a7725533;
+}
+#menu[data-ui-edition=cold-room] #homePanel .dispatchExtras .homeMode:not(:disabled):hover{background:none}
+#menu[data-ui-edition=cold-room] #homePanel .dispatchExtras .homeMode:not(:disabled):is(:hover,:focus-visible)::before{
+ background:linear-gradient(145deg,#503143ed,#2f202ef4 76%);
+}
+#menu[data-ui-edition=cold-room] #homePanel .dispatchExtras .homeActionIcon{
+ width:30px;height:30px;flex-shrink:0;border-radius:50%;background:#27191f;border:1px solid #8e634e;
+}
+#menu[data-ui-edition=cold-room] #homePanel .dispatchExtras .homeActionDetail{color:#d8bfb0}
+#menu[data-ui-edition=cold-room] #homePanel .dispatchExtras .homeSettings{
+ width:100%;margin-top:7px;border:0;
+}
+#menu[data-ui-edition=cold-room][data-view=home] :is(#startBtn,#continueRunBtn){
+ clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px));
+}
+#menu[data-ui-edition=cold-room][data-view=home] :is(#startBtn,#continueRunBtn):focus-visible{
+ outline:2px solid #fff4d8;outline-offset:-5px;
+}
+@media(min-width:651px){
+ #menu[data-ui-edition=cold-room] #homePanel>.coldConsole{grid-template-columns:minmax(0,1.08fr) minmax(0,1fr)}
+ #menu[data-ui-edition=cold-room] #homePanel .coldConsole>.dispatchExtras{padding-top:52px}
+}
+@media(max-width:650px){
+ #menu[data-ui-edition=cold-room] #homePanel>.coldConsole{gap:10px}
+ #menu[data-ui-edition=cold-room] #homePanel .dispatchSetup :is(.homeCard,.homeMode){min-height:52px}
+ #menu[data-ui-edition=cold-room] #homePanel .dispatchSetup .homeCard canvas{height:39px}
+ #menu[data-ui-edition=cold-room] #homePanel .dispatchExtras .homeMode{min-height:46px}
+ #menu[data-ui-edition=cold-room] #homePanel .ticketMast{min-height:35px;margin-bottom:5px}
+ #menu[data-ui-edition=cold-room] #homePanel .coldConsole>.dispatchSetup::before{top:36px}
+}
+@media(max-height:520px) and (orientation:landscape){
+ #menu[data-ui-edition=cold-room] #homePanel>.coldConsole{
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;
+ }
+ #menu[data-ui-edition=cold-room] #homePanel .coldConsole>.dispatchExtras{padding-top:0}
+ #menu[data-ui-edition=cold-room] #homePanel .ticketMast{min-height:30px;margin-bottom:4px}
+ #menu[data-ui-edition=cold-room] #homePanel .dispatchSetup :is(.homeCard,.homeMode){min-height:45px;padding-block:2px}
+ #menu[data-ui-edition=cold-room] #homePanel .dispatchSetup .homeCard canvas{height:30px}
+ #menu[data-ui-edition=cold-room] #homePanel .dispatchExtras .homeMode{min-height:44px}
+}
+
+/* Keep the brand/language strip at the window top; only the controls stay centered. */
+@media(min-width:901px) and (min-height:520px) and (pointer:fine){
+ #menu[data-ui-edition=cold-room][data-view=home] .menuHeader{
+  position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+  width:min(1040px,96%);box-sizing:border-box;z-index:2;
+ }
+ #menu[data-ui-edition=cold-room][data-view=home]>.menuShell{
+  max-height:calc(100% - 77px);margin-top:62px;
+ }
+}
 /* Scale only the composed battle canvas without hard nearest-neighbour stair steps. */
 #game{image-rendering:auto}
 </style>
@@ -2501,7 +2671,6 @@ html.inGame body:has(#merchantOverlay:not([hidden])){touch-action:pan-y}
 <nav id="menuTabs" aria-label="Game mode"><button type="button" data-menu-tab="hero" aria-pressed="true"><svg class="uiPixelIcon" aria-hidden="true" focusable="false" viewBox="0 0 32 32" shape-rendering="crispEdges"><rect x="12" y="5" width="8" height="2" fill="#131018"/><rect x="10" y="7" width="12" height="10" fill="#131018"/><rect x="12" y="7" width="8" height="8" fill="#e5b66e"/><rect x="13" y="8" width="6" height="2" fill="#f4e5c5"/><rect x="12" y="12" width="2" height="2" fill="#131018"/><rect x="18" y="12" width="2" height="2" fill="#131018"/><rect x="9" y="17" width="14" height="5" fill="#131018"/><rect x="11" y="17" width="10" height="4" fill="#e5b66e"/></svg><b id="heroTabLabel">Hero</b></button><button type="button" data-menu-tab="map" aria-pressed="false"><svg class="uiPixelIcon" aria-hidden="true" focusable="false" viewBox="0 0 32 32" shape-rendering="crispEdges"><polygon points="2,7 11,3 21,7 30,3 30,25 21,29 11,25 2,29" fill="#131018"/><polygon points="4,9 11,6 21,10 28,6 28,23 21,26 11,22 4,26" fill="#53616b"/><polygon points="4,9 11,6 11,22 4,26" fill="#a9bbc3"/><polygon points="21,10 28,6 28,23 21,26" fill="#a9bbc3"/><rect x="13" y="11" width="3" height="3" fill="#f4e5c5"/><rect x="16" y="14" width="3" height="3" fill="#e5b66e"/><rect x="19" y="11" width="3" height="3" fill="#dc5a59"/><rect x="19" y="17" width="3" height="3" fill="#dc5a59"/></svg><b id="mapTabLabel">Arena</b></button><button type="button" data-menu-tab="mode" aria-pressed="false"><svg class="uiPixelIcon" aria-hidden="true" focusable="false" viewBox="0 0 32 32" shape-rendering="crispEdges"><rect x="4" y="4" width="24" height="24" fill="#131018"/><rect x="6" y="6" width="20" height="20" fill="#53616b"/><rect x="9" y="10" width="14" height="2" fill="#f4e5c5"/><rect x="9" y="16" width="14" height="2" fill="#f4e5c5"/><rect x="9" y="22" width="14" height="2" fill="#f4e5c5"/><rect x="12" y="8" width="4" height="6" fill="#e5b66e"/><rect x="19" y="14" width="4" height="6" fill="#80dbab"/><rect x="10" y="20" width="4" height="6" fill="#dc5a59"/></svg><b id="modeTabLabel">Mode</b></button></nav>
 <div id="menuBody" class="menuBody">
 <section class="menuSection" data-menu-panel="home" id="homePanel">
-  <div class="homeIntro horrorMarquee"><canvas id="menuKeyArt" width="480" height="270" aria-hidden="true"></canvas><div class="drUIPoster" aria-hidden="true"></div><div class="drUIFog" aria-hidden="true"></div><div class="marqueeShade"></div><div class="coldWindowMark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 5l3 3 3-3M9 19l3-3 3 3M5 10l4 1-1-4m8 10-1-4 4 1M5 14l4-1-1 4m8-10-1 4 4-1"/></svg><span>−18°C</span></div><div class="marqueeCopy"><span id="homeEyebrow">NIGHT SHIFT</span><h1 class="marqueeTitle">DUMPLING<br><strong>RIOT</strong></h1><p id="homeHeading">Ready for the riot?</p><span id="homePortalNote"></span></div><span class="marqueeEdge" aria-hidden="true"></span></div>
   <div class="coldConsole"><div class="dispatchSetup"><div class="ticketMast"><b id="ticketLabel">Prepare the run</b><svg viewBox="0 0 72 43" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M6 38h60M10 31a26 26 0 0 1 52 0M14 30h5m-2-9 4 2m4-8 2 4m9-7v5m11-2-2 4m10 2-4 2m7 7h-5" opacity=".8"/><path d="M36 31 52 21" stroke="#f1ad6e" stroke-width="2"/><circle cx="36" cy="31" r="3" fill="#334740"/></g></svg></div><div class="homeCards">
     <button type="button" class="homeCard" data-open-menu="hero"><canvas id="homeHeroCanvas" width="200" height="108" aria-hidden="true"></canvas><span class="homeCardCopy"><small id="homeHeroLabel">HERO</small><strong id="homeHeroName">SCARF</strong><span id="homeHeroStats">HP 110 · Speed 88</span></span><span class="homeChevron" aria-hidden="true">›</span></button>
     <button type="button" class="homeCard" data-open-menu="map"><canvas id="homeMapCanvas" width="240" height="135" aria-hidden="true"></canvas><span class="homeCardCopy"><small id="homeMapLabel">ARENA</small><strong id="homeMapName">KITCHEN</strong><span id="homeMapFeature">Steam vents</span></span><span class="homeChevron" aria-hidden="true">›</span></button>
@@ -3900,7 +4069,7 @@ function thawPelmageTarget(p,e,shot,element,damage,enabled){
 const maps=[
  {id:'kitchen',name:'КУХНЯ — КРОВЬ И СТАЛЬ',enName:'KITCHEN — BLOOD & STEEL',desc:'огромная кухня, сломанные плиты, вытяжки и мясные тени',enDesc:'huge kitchen, broken stoves, vents and meat-shadows',floor:'#100b10',tile:'#21151c',accent:'#a82f38'},
  {id:'basement',name:'ПОДВАЛ — НИКТО НЕ ОДИН',enName:'BASEMENT — NEVER ALONE',desc:'длинные коридоры, трубы, решетки, туман и двери',enDesc:'long corridors, pipes, grates, fog and doors',floor:'#090c13',tile:'#161a24',accent:'#4e5e91'},
- {id:'foodcourt',name:'ФУДКОРТ — ПОСЛЕ ЗАКРЫТИЯ',enName:'FOOD COURT — AFTER HOURS',desc:'мертвый неон, автоматы, пустые столы и красные лампы',enDesc:'dead neon, vending machines, empty tables and red lamps',floor:'#100a12',tile:'#1b1322',accent:'#86356f'},
+ {id:'foodcourt',name:'ФУДКОРТ — СЫРАЯ ПЛИТКА',enName:'FOOD COURT — AFTER HOURS',desc:'мертвый неон, автоматы, пустые столы и красные лампы',enDesc:'dead neon, vending machines, empty tables and red lamps',floor:'#100a12',tile:'#1b1322',accent:'#86356f'},
  {id:'slaughter',name:'ЦЕХ — КРОВАВАЯ ЛИНИЯ',enName:'FACTORY — BLOOD LINE',desc:'конвейеры, крюки, контейнеры и промозглый бетон',enDesc:'conveyors, hooks, containers and wet concrete',floor:'#12090b',tile:'#271315',accent:'#b02c37'},
  {id:'cemetery',name:'ЗАБРОШЕННЫЙ ДВОР — ТУМАН',enName:'ABANDONED YARD — FOG',desc:'гробы, мертвые деревья, лужи и старые фонари',enDesc:'coffins, dead trees, puddles and old lamps',floor:'#090d0b',tile:'#172019',accent:'#637e5d'},
  {id:'forest',name:'ЧЁРНЫЙ ЛЕС — НЕ СМОТРИ В ДЕРЕВЬЯ',enName:'BLACK FOREST — DON’T LOOK UP',desc:'густой лес, корни, тропы, туман и холодные фонари',enDesc:'dense forest, roots, paths, fog and cold lanterns',floor:'#060b08',tile:'#101912',accent:'#6a8f69'}
@@ -10565,28 +10734,14 @@ function openRitual(){
  el.hidden=false;
 }
 
-/* V75.27 — live menu poster uses the same pixel art and palette as the cinematics. */
-let menuFilmBack=null,menuFilmMap='',menuFilmTime=0,menuFilmLast=-Infinity;
-function paintLiveMenu(now,force=false){
- const menu=document.getElementById('menu');if(!force&&(state!=='menu'||menu.dataset.view!=='home'||reduceMotion))return;
- if(!force&&now-menuFilmLast<1000/15)return;menuFilmLast=now;
- const cv=document.getElementById('menuKeyArt'),g=cv.getContext('2d'),hero=chars.find(c=>c.id===selectedChar)||chars[0],map=maps.find(m=>m.id===selectedMap)||maps[0];
- if(!g)return;if(!menuFilmBack||menuFilmMap!==map.id){menuFilmBack=document.createElement('canvas');menuFilmBack.width=cv.width;menuFilmBack.height=cv.height;cinemaBackdrop(menuFilmBack,map.id);menuFilmMap=map.id}
- const w=cv.width,h=cv.height,t=reduceMotion?0:now/1000,accent=arenaFeatures[map.id]?.color||'#e0a07c';g.setTransform(1,0,0,1,0,0);g.imageSmoothingEnabled=false;g.drawImage(menuFilmBack,0,0,w,h);
- const px=340,py=130,pulse=reduceMotion?0:Math.sin(t*1.7);const halo=g.createRadialGradient(px,py,6,px,py,110);halo.addColorStop(0,accent+'99');halo.addColorStop(.45,'#91334c55');halo.addColorStop(1,'#00000000');g.fillStyle=halo;g.fillRect(px-110,py-110,220,220);
- g.save();g.translate(px,py);for(let i=0;i<4;i++){g.strokeStyle=i===0?accent:'#b05b78';g.globalAlpha=.65-i*.12;g.lineWidth=2;g.beginPath();g.ellipse(0,0,46-i*8+pulse*2,70-i*12,0,0,TAU);g.stroke()}g.restore();
- const hx=295,hy=206;g.fillStyle='#08070eaa';g.beginPath();g.ellipse(hx,hy+4,35,8,0,0,TAU);g.fill();g.save();g.translate(hx,hy+(reduceMotion?0:Math.round(Math.sin(t*4)*1.5)));g.scale(3.4,3.4);g.translate(0,-13);paintWardrobeAura(g,hero.id,wardrobeRank(hero.id),t*4,true);pixelHeroBody(g,hero.id,0,t*4,0);paintHeroSignature(g,hero.id,t*4,0);pixelHeroWeapon(g,hero.id,0,-.3,0);g.restore();
- for(let i=0;i<28;i++){const x=(i*83+t*(3+i%4))%w,y=((i*41-t*(3+i%3))%h+h)%h;g.fillStyle=accent;g.globalAlpha=.13+i%4*.10;g.fillRect(Math.round(x),Math.round(y),i%4===0?2:1,1)}g.globalAlpha=1;
- const shade=g.createLinearGradient(0,0,w,0);shade.addColorStop(0,'#0a0816ee');shade.addColorStop(.40,'#0a081678');shade.addColorStop(.72,'#00000000');g.fillStyle=shade;g.fillRect(0,0,w,h);
-}
 function refreshMenuHome(hero,map,mode){
  const en=lang==='en',f=arenaFeatures[map.id];
- const labels={coldEdition:L("FIELD NOTES · 0.82.34","ПОЛЕВЫЕ ЗАПИСКИ · 0.82.34"),ticketLabel:L("Prepare the run","Подготовка забега"),homeEyebrow:L("AFTER CLOSING","ПОСЛЕ ЗАКРЫТИЯ"),homeHeading:L("Ready for the riot?","Готов к бунту?"),homeHeroLabel:L("HERO","ГЕРОЙ"),homeMapLabel:L("ARENA","АРЕНА"),homeModeLabel:L("MODE","РЕЖИМ"),homeHeroName:locName(hero),homeHeroStats:'HP '+hero.hp+' · '+(L("Speed ","Скорость "))+hero.speed,homeMapName:locName(map).split(' — ')[0],homeMapFeature:L(f.en,f.ru),homeModeName:mode==='online'?(L("Online co-op","Онлайн")) : mode==='local'?(L("Local co-op","2 игрока")):campaignMode?CMW(0)+' · '+L(...storyFor(hero.id).title):L('Endless survival','Выживание'),settingsHomeLabel:L('Settings','Настройки'),settingsHomeValue:L('Sound, controls, privacy','Звук, управление, приватность'),settingsHeading:L('Game settings','Настройки игры'),menuBackLabel:L("Back","Назад"),menuDone:L("Done","Готово")};
+ const labels={coldEdition:L("WET CERAMIC · 0.82.39","СЫРАЯ ПЛИТКА · 0.82.39"),ticketLabel:L("Prepare the run","Подготовка забега"),homeHeroLabel:L("HERO","ГЕРОЙ"),homeMapLabel:L("ARENA","АРЕНА"),homeModeLabel:L("MODE","РЕЖИМ"),homeHeroName:locName(hero),homeHeroStats:'HP '+hero.hp+' · '+(L("Speed ","Скорость "))+hero.speed,homeMapName:locName(map).split(' — ')[0],homeMapFeature:L(f.en,f.ru),homeModeName:mode==='online'?(L("Online co-op","Онлайн")) : mode==='local'?(L("Local co-op","2 игрока")):campaignMode?CMW(0)+' · '+L(...storyFor(hero.id).title):L('Endless survival','Выживание'),settingsHomeLabel:L('Settings','Настройки'),settingsHomeValue:L('Sound, controls, privacy','Звук, управление, приватность'),settingsHeading:L('Game settings','Настройки игры'),menuBackLabel:L("Back","Назад"),menuDone:L("Done","Готово")};
  for(const [id,value] of Object.entries(labels))document.getElementById(id).textContent=value;
  document.getElementById('homeModeIcon').innerHTML=uiPixelIcon(mode);
  for(const key of ['altar','journal','daily','abyss','settings'])document.getElementById(key+'HomeIcon').innerHTML=uiPixelIcon(key);
  renderAltar();renderJournal();
- menuArtwork(()=>paintLiveMenu(performance.now(),true));document.getElementById('homeCampaignShortcut').textContent=CMW(0);document.getElementById('homePortalNote').textContent=L('Portals · 25 / 50 / 75 / 100','Порталы · 25 / 50 / 75 / 100');
+ document.getElementById('homeCampaignShortcut').textContent=CMW(0);
  const view=document.getElementById('menu').dataset.view;document.getElementById('menuCurrentTitle').textContent=view==='hero'?(L("Choose hero","Выбери героя")):view==='map'?(L("Choose arena","Выбери арену")):view==='mode'?(L("Game mode","Режим игры")):view==='altar'?L('Cursed altar','Проклятый алтарь'):view==='journal'?L('Night archives','Ночной архив'):view==='settings'?L('Settings','Настройки'):'';
 }
 function copyMenuPreviews(){const hc=document.getElementById('homeHeroCanvas'),mc=document.getElementById('homeMapCanvas');for(const [cv,source] of [[hc,'heroStageCanvas'],[mc,'mapStageCanvas']]){const g=cv.getContext('2d');g.imageSmoothingEnabled=false;g.clearRect(0,0,cv.width,cv.height);g.drawImage(document.getElementById(source),0,0,cv.width,cv.height)}}
@@ -23588,7 +23743,7 @@ function renderFrameDeadline(now,deadline,force=false){
  return deadline+period*Math.max(1,Math.floor((now+.75-deadline)/period)+1);
 }
 let hudElapsed=1,previousFrameState='',previousFrameWave=0,nextDailyRefresh=0,renderDeadline=NaN;
-function frame(now){checkNetWatchdog(Date.now());if(document.hidden){last=now;acc=0;hudElapsed=1;renderDeadline=NaN;requestAnimationFrame(frame);return}const raw=last?Math.max(0,Math.min(.1,(now-last)/1000||0)):0;last=now;if(state==='menu'&&now>=nextDailyRefresh){nextDailyRefresh=now+30000;refreshDailyDate()}const step=1/60;const active=state==='game'||state==='death'||(onlineMode&&isOnlineHost&&state==='pause');if(active){acc+=raw;while(acc>=step){update(step);acc-=step;if(state!=='game'&&state!=='death'&&!(onlineMode&&isOnlineHost&&state==='pause')){acc=0;break}}}else{acc=0;updateNpc(0)}shake=Math.max(0,shake-raw);hudElapsed+=raw;const changed=state!==previousFrameState||wave!==previousFrameWave;if(state==='game'&&(changed||hudElapsed>=1/20)){updateHud();hudElapsed=0}renderTutorial();if(state==='menu'){if(changed)drawRemoteArrow();menuArtwork(()=>paintLiveMenu(now));drUiPreviewTick(now);tickWardrobePreviews(now);renderDeadline=NaN;}else if(state==='game'||state==='death'||changed){const due=renderFrameDeadline(now,renderDeadline,changed);if(due!==null){renderDeadline=due;render()}}previousFrameState=state;previousFrameWave=wave;requestAnimationFrame(frame)}
+function frame(now){checkNetWatchdog(Date.now());if(document.hidden){last=now;acc=0;hudElapsed=1;renderDeadline=NaN;requestAnimationFrame(frame);return}const raw=last?Math.max(0,Math.min(.1,(now-last)/1000||0)):0;last=now;if(state==='menu'&&now>=nextDailyRefresh){nextDailyRefresh=now+30000;refreshDailyDate()}const step=1/60;const active=state==='game'||state==='death'||(onlineMode&&isOnlineHost&&state==='pause');if(active){acc+=raw;while(acc>=step){update(step);acc-=step;if(state!=='game'&&state!=='death'&&!(onlineMode&&isOnlineHost&&state==='pause')){acc=0;break}}}else{acc=0;updateNpc(0)}shake=Math.max(0,shake-raw);hudElapsed+=raw;const changed=state!==previousFrameState||wave!==previousFrameWave;if(state==='game'&&(changed||hudElapsed>=1/20)){updateHud();hudElapsed=0}renderTutorial();if(state==='menu'){if(changed)drawRemoteArrow();drUiPreviewTick(now);tickWardrobePreviews(now);renderDeadline=NaN;}else if(state==='game'||state==='death'||changed){const due=renderFrameDeadline(now,renderDeadline,changed);if(due!==null){renderDeadline=due;render()}}previousFrameState=state;previousFrameWave=wave;requestAnimationFrame(frame)}
 // Hostile presentation reads accepted simulation events; does not drive damage or timers.
 // All state is weakly held; old runs, retired actors and expired hazards can be collected.
 const hostileMarks=new WeakMap(),hostileShots=new WeakMap(),hostileDetach=new WeakMap(),hostilePrepLatch=new WeakMap(),hostileGuestPose=new WeakMap();

@@ -1,6 +1,10 @@
 # Dumpling Riot
 
-**Current version: 0.82.34 · Field Notes / Полевые записки**
+**Current version: 0.82.39 · Wet Ceramic / Сырая плитка**
+
+The home screen opens directly to hero, arena and mode selection, without the illustrated poster.
+
+In touch portrait, combat captions wrap without covering the arena or the controls. On low-height displays they use the upper strip.
 
 In touch portrait, the score, enemy count and objectives sit above the arena.
 
