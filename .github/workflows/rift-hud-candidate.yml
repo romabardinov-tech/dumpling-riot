@@ -1,0 +1,53 @@
+name: Rift HUD candidate QA
+on:
+  push:
+    branches:
+      - fix/visual-polish-stage-0
+    paths:
+      - index.html
+      - scripts/browser-smoke.cjs
+      - tests/**
+      - .github/workflows/rift-hud-candidate.yml
+permissions:
+  contents: read
+concurrency:
+  group: rift-hud-candidate-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm test
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated Playwright
+        run: npm install --prefix "$RUNNER_TEMP/rift-test" --no-audit --no-fund playwright@1.51.1
+      - name: Install browser
+        run: "$RUNNER_TEMP/rift-test/node_modules/.bin/playwright" install --with-deps ${{ matrix.engine }}
+      - name: Test targeted portal HUD
+        run: |
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/rift-test/node_modules/playwright"
+          npm run test:browser -- ${{ matrix.engine }} --rift-hud-only
+      - name: Save QA evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rift-hud-${{ matrix.engine }}
+          path: browser-results/${{ matrix.engine }}/rift-*
+          if-no-files-found: warn
+          retention-days: 7
