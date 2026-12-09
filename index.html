@@ -22995,7 +22995,7 @@ function drawEnemy(e,commander=null){
  if(e.champion){const q=championProfiles[e.champion];queueArenaName(e,L(q.en,q.ru),-53-variantRoom,q.color,3);ctx.fillStyle='#20141d';ctx.fillRect(-18,-45-variantRoom,36,4);ctx.fillStyle=q.color;ctx.fillRect(-17,-44-variantRoom,34*Math.max(0,e.hp/e.maxhp),2)}
  if(e.dimensionMob)drawDimensionTag(ctx,e);
  if(e.mutation)paintMutantMark(ctx,e.mutation,e.mutantArmor,e.mutantWindup,e.mutantRush);if(e.rareStrain)paintRareStrainLabel(ctx,e);if(e.cursedGuard)paintCursedGuard(ctx,e);if(e.pursuer)paintPursuerLabel(ctx,e);
- if(!boss&&!(e.dimensionMob&&mirrorReadableNames)&&(e.hit>0||e.elite||e.mutation)&&e.maxhp>0){const w=e.elite?35:Math.max(12,Math.min(24,Math.round((e.r||9)*1.5))),y=e.elite?-40-variantRoom:-34;ctx.fillStyle='#1c111a';ctx.fillRect(-w/2,y,w,3);ctx.fillStyle=e.elite?eliteProfiles[e.elite].color:e.mutation?mutantProfiles[e.mutation].color:'#e56b67';ctx.fillRect(-w/2,y,w*Math.max(0,Math.min(1,e.hp/e.maxhp)),2)}
+ if(!boss&&!(e.dimensionMob&&mirrorReadableNames&&!ashPortal(dimension)&&!circuitPortal(dimension))&&(e.hit>0||e.elite||e.mutation)&&e.maxhp>0){const w=e.elite?35:Math.max(12,Math.min(24,Math.round((e.r||9)*1.5))),y=e.elite?-40-variantRoom:-34;ctx.fillStyle='#1c111a';ctx.fillRect(-w/2,y,w,3);ctx.fillStyle=e.elite?eliteProfiles[e.elite].color:e.mutation?mutantProfiles[e.mutation].color:'#e56b67';ctx.fillRect(-w/2,y,w*Math.max(0,Math.min(1,e.hp/e.maxhp)),2)}
  if(soloRun){const active=[e.burnStatus?'fire':null,e.venomStatus?'poison':null,e.frozen>0?'frost':null,e.cursed>0?'curse':null,e.shockCooldown>0?'shock':null].filter(Boolean);polishActorStatus(ctx,e,active)}
  ctx.restore();hostileFocusActor=null;hostileFocusPose=undefined;
 }
@@ -24778,8 +24778,33 @@ function paintHeartReadabilityBase(g,view,p){
  heartSoftGroundShade(g,p.x,p.y+5);
 }
 let mirrorReadableNames=null;
+// Early rifts: keep all health bars, but reserve full text for readable, nearby targets.
+function selectEarlyPortalNames(actors,hero,view,hazardList){
+ const chosen=new Set(),boxes=[],seen=new Set(),sq=e=>(e.x-hero.x)**2+(e.y-hero.y)**2;
+ const regular=actors.filter(e=>!e.dead&&e.dimensionMob&&!e.dimensionMob.guardian);
+ const textHalf=e=>Math.ceil(L(...e.dimensionMob.name).length*2.35)+4;
+ for(const e of actors)if(!e.dead&&e.dimensionMob?.guardian)boxes.push({x:e.x,y:e.y-69,hw:textHalf(e),hh:8});
+ const blocked=(x,y,hw,hh)=>boxes.some(b=>Math.abs(x-b.x)<hw+b.hw+3&&Math.abs(y-b.y)<hh+b.hh+2);
+ for(const e of regular.sort((a,b)=>sq(a)-sq(b))){
+  const type=e.dimensionMob.variant??e.type;
+  if(seen.has(type)||chosen.size>=3||sq(e)>160**2)continue;
+  const x=Math.round(e.x),y=Math.round(e.y)-45,hw=textHalf(e),hh=7;
+  if(x-hw<view.x+12||x+hw>view.x+view.w-12||y-hh<view.y+18||y+hh>view.y+view.h-16)continue;
+  if(blocked(x,y,hw,hh))continue;
+  if([hero,...actors].some(a=>a&&a!==e&&!a.dead&&Math.abs(a.x-x)<hw+10&&y+hh>a.y-42&&y-hh<a.y+7))continue;
+  if(hazardList.some(h=>{
+   if(h.remaining<=0||h.source?.dead||!(h.radius>0))return false;
+   const near=Math.hypot(Math.max(0,Math.abs(h.x-x)-hw),Math.max(0,Math.abs(h.y-y)-hh));
+   const far=Math.hypot(Math.abs(h.x-x)+hw,Math.abs(h.y-y)+hh);
+   return (near<=h.radius+5&&far>=h.radius-5)||(Math.abs(h.x-x)<hw+10&&Math.abs(h.y-y)<hh+9);
+  }))continue;
+  chosen.add(e);seen.add(type);boxes.push({x,y,hw,hh});
+ }
+ return chosen;
+}
 function setMirrorReadableNames(actors,hero,view){
  mirrorReadableNames=null;
+ if(ashPortal(dimension)||circuitPortal(dimension)){mirrorReadableNames=selectEarlyPortalNames(actors,hero,view,hazards);return;}
  const terminal=heartPortal(dimension);
  if(!terminal&&!mirrorPortal(dimension))return;
  const regular=actors.filter(e=>e.dimensionMob&&!e.dimensionMob.guardian);
@@ -24815,7 +24840,7 @@ function drawDimensionTag(g,e){
  }
  const w=q.guardian?42:named?28:17;
  const by=named?y:-33;
- if(named||e.hp<e.maxhp||e.hit>0){
+ if(named||ashPortal(dimension)||circuitPortal(dimension)||e.hp<e.maxhp||e.hit>0){
   dxRect(g,'#21131d',-w/2,by,w,4);dxRect(g,q.color,-w/2+1,by+1,(w-2)*Math.max(0,e.hp/e.maxhp),2);
  }
  if(q.guardian)drawPixelText('I'.repeat(q.phase||1),0,y+11,7,q.color,'center');
