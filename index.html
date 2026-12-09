@@ -19324,23 +19324,36 @@ const armorySound={
  warden:[['sine',663,392,.112],['triangle',724,304,.093],['sine',329,493,.182],['sine',443,288,.156]],
  revenant:[['sawtooth',346,71,.097],['triangle',518,219,.098],['sine',93,178,.178],['sawtooth',142,44,.151]]
 };
-let armoryAudioVoices=0;
+// Dedicated cast/hit budgets keep combat feedback audible in a crowded arena.
+let armoryAudioVoices=0,armoryAudioContext=null,armoryVoiceCounts={cast:0,hit:0},armoryAudioGate=Object.create(null);
 function armoryAudioCue(id,slot,hit=false){
- const q=armorySound[id]?.[slot];
- if(!q||!audioReady()||armoryAudioVoices>=3)return;
- const at=audioCtx.currentTime;
- if(!admitAudio(soundGate,'armory-'+(hit?'hit':'cast'),at,hit?.105:.065))return;
+ const q=Object.hasOwn(armorySound,id)?armorySound[id][slot]:null;
+ if(!Array.isArray(q)||!audioReady())return;
+ const audio=audioCtx,kind=hit?'hit':'cast',at=audio.currentTime;
+ if(armoryAudioContext!==audio){armoryAudioContext=audio;armoryAudioVoices=0;armoryVoiceCounts={cast:0,hit:0};armoryAudioGate=Object.create(null)}
+ const counts=armoryVoiceCounts;
+ if(armoryAudioVoices>=3||counts[kind]>=2)return;
+ if(!admitAudio(armoryAudioGate,kind,at,hit?.105:.065))return;
+ let o=null,gain=null,claimed=false,released=false;
+ const release=()=>{
+  if(released)return;released=true;
+  if(claimed){counts[kind]=Math.max(0,counts[kind]-1);if(armoryAudioContext===audio)armoryAudioVoices=Math.max(0,armoryAudioVoices-1)}
+  try{o?.disconnect()}catch(_){}
+  try{gain?.disconnect()}catch(_){}
+ };
  try{
-  const [type,start,end,dur]=q,audio=audioCtx,o=audio.createOscillator(),gain=audio.createGain(),d=hit?Math.max(.052,dur*.67):dur;
-  o.type=hit?'triangle':type;o.frequency.setValueAtTime(hit?Math.max(58,end*1.14):start,at);
+  const [type,start,end,dur]=q,d=hit?Math.max(.052,dur*.67):dur;
+  o=audio.createOscillator();gain=audio.createGain();
+  // Preserve the weapon's timbre on impact; soften square waves to limit harshness.
+  o.type=hit?(type==='square'?'triangle':type):type;
+  o.frequency.setValueAtTime(hit?Math.max(58,end*1.14):start,at);
   o.frequency.exponentialRampToValueAtTime(hit?Math.max(29,end*.48):end,at+d);
-  const vol=hit?.017:type==='square'?.019:type==='sawtooth'?.022:.033;
+  const vol=hit?(type==='sawtooth'?.013:.017):type==='square'?.019:type==='sawtooth'?.022:.033;
   gain.gain.setValueAtTime(.0001,at);gain.gain.exponentialRampToValueAtTime(vol,at+.008);
   gain.gain.exponentialRampToValueAtTime(.0001,at+d);
-  o.connect(gain);gain.connect(effectsGain);armoryAudioVoices++;
-  o.onended=()=>{armoryAudioVoices=Math.max(0,armoryAudioVoices-1);try{o.disconnect();gain.disconnect()}catch(_){}};
-  o.start(at);o.stop(at+d+.015);
- }catch(_){}
+  o.connect(gain);gain.connect(effectsGain);armoryAudioVoices++;counts[kind]++;claimed=true;
+  o.onended=release;o.start(at);o.stop(at+d+.015);
+ }catch(_){try{o?.stop()}catch(_){}release()}
 }
 
 function drawHero(p=player,ch=chars.find(x=>x.id===selectedChar),isP2=false){
