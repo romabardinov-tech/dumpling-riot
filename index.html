@@ -23960,6 +23960,8 @@ function hostileLiveBeat(e){
  if(chosen&&(rank>=4||!e.committedLunge&&!e.charge&&!e.volley)){
   if(rank<=3&&live?.pending.some(m=>m.h.remaining>0&&m.phase===phase&&hazards.includes(m.h)))chosen=null;
   if(chosen){const t=hostileUnit((horrorTime-chosen.t)/chosen.max),m=1-hostileEase(t);
+   // A boss phase change is a transformation, not an attack release.
+   if(e.type==='boss'&&chosen.kind==='phase')return hostilePose('phase',chosen.dir,phase,chosen.index,t,Math.sin(t*Math.PI),0,0,0,chosen.targetX,chosen.targetY);
    return hostilePose(chosen.kind,chosen.dir,phase,chosen.index,t,chosen.kind==='phase'?Math.sin(t*Math.PI):0,m,Math.sin(t*Math.PI*.85),Math.sin(t*Math.PI*2)*m,chosen.targetX,chosen.targetY)}
  }
  if(e.committedLunge){
@@ -23971,7 +23973,7 @@ function hostileLiveBeat(e){
  }
  if(e.volley){const v=e.volley,t=hostileUnit(1-v.left/bossVolleyTiming(e.bossId,v.stage).windup);return hostilePose('volley',v.angle,phase,v.cycle,t,hostileEase(t));}
  if(e.charge){const a=e.charge,t=hostileUnit(1-a.left/.48);return hostilePose('charge',hostileDirection(e,a.x,a.y),phase,0,t,hostileEase(t),0,0,0,a.x,a.y);}
- if(e.phaseShift>0){const t=hostileUnit(1-e.phaseShift/bossEncounterFor(e.bossId)[0]);return hostilePose('phase',hostileAim(e),phase,0,t,Math.sin(t*Math.PI),t);}
+ if(e.phaseShift>0){const t=hostileUnit(1-e.phaseShift/bossEncounterFor(e.bossId)[0]);return hostilePose('phase',hostileAim(e),phase,0,t,Math.sin(t*Math.PI));}
  if(e.mutantWindup>0){const t=hostileUnit(1-e.mutantWindup/.65);return hostilePose('mutant-rush',hostileAim(e),phase,0,t,hostileEase(t));}
  if(e.mutantRush>0){const t=hostileUnit(1-e.mutantRush/.85);return hostilePose('mutant-rush',hostileAim(e),phase,0,t,0,1-t*.58,t);}
  if(e.strainWindup>0){const t=hostileUnit(1-e.strainWindup/1.25);return hostilePose('regen',hostileAim(e),phase,0,t,hostileEase(t));}
