@@ -8255,17 +8255,27 @@ function paintMallFullTerrain(g,left,top,width,height){
     if(!wallworkMazeCell(g,'foodcourt',cx,cy)&&mazeCell(cx,cy+2))wallworkBacking(g,'foodcourt',cx,cy);
     continue;
    }
-   const shift=q.style==='polish'&&((cx+cy)%4===0)?.16:0;
+   // Baked floor wear: material-specific, world-stable variation without a periodic checkerboard.
+   const wear=terrainHash(cx,cy,1973),shape=terrainHash(cx,cy,1979);
+   const patch=.5+.5*Math.sin(cx*.21+cy*.13)*Math.cos(cy*.19-cx*.17);
+   const shift=q.style==='polish'?(patch-.5)*.24:0;
    R(q.floor[z+shift>.88?2:z>.30?1:0],x,y,32,32);
    if(q.style==='carpet'){
-    if(z>.26){L(q.trim+'38',[x+3,y+8,x+13,y+2,x+26,y+9,x+19,y+13,x+8,y+12],1);
-     L('#261e332b',[x+1,y+25,x+9,y+19,x+21,y+24,x+28,y+20],1);}
+    const dx=Math.floor(wear*5),dy=Math.floor(shape*4);
+    if(z>.40&&patch>.20){
+     L(q.trim+'28',[x+3+dx,y+8+dy,x+12+dx,y+3+dy,x+25,y+9+dy,x+19,y+13+dy,x+8+dx,y+12+dy],1);
+     if(wear>.40)L('#261e3325',[x+2,y+24-dy,x+9+dx,y+20-dy,x+21,y+25-dy,x+28,y+21-dy],1);
+    }
     if(cy%2===0)R(q.seam+'8d',x,y+30,32,2);
    }else{
     const im=tex[z>.61?0:1];
     if(im){g.save();g.globalAlpha=q.style==='polish'?.22:.18;g.translate(x+16,y+16);g.scale(cx%2?-1:1,cy%2?-1:1);g.drawImage(im,-16,-16,32,32);g.restore();}
     R(q.seam+'a4',x,y+31,32,1);R(q.seam+'a4',x+31,y,1,32);
-    if(z>.72){R(q.trim+'35',x+4,y+2,24,1);L('#30273690',[x+3,y+18,x+15,y+22,x+20,y+19,x+29,y+27],1);}
+    if(z>.72){
+     const u=Math.floor(wear*5),v=Math.floor(shape*5),xx=k=>x+(shape>.5?k:32-k);
+     if(q.style==='polish'&&patch>.32)R(q.trim+'28',x+3+u,y+2+v,13+Math.floor(patch*10),1);
+     if(q.style==='grout'||wear>.42)L('#30273678',[xx(3+u),y+17+v,xx(13),y+20+v,xx(20),y+18+v,xx(28),y+25+v],1);
+    }
    }
    indRefineTile(g,'foodcourt',x,y,cx,cy,n,z);
    if(!up){R('#221a2cc4',x,y,32,5);R(q.trim+'75',x,y+4,32,1);}
