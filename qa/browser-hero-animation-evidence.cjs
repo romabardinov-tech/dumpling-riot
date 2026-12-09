@@ -78,9 +78,28 @@ async function main(){
       for(let col=0;col<cols;col++)capture(face,col,0,aim,col*Math.PI/4,0,'walk');
       for(let slot=0;slot<4;slot++)for(let col=0;col<cols;col++)capture(2+face*4+slot,col,slot,aim,0,[0,.14,.12,.10,.08,.05,.02,0][col],'recoil');
      }
-     return {png:sheet.toDataURL('image/png').split(',')[1],samples};
+     let lantern=null;
+     if(hero==='warden'){
+      const c=document.createElement('canvas');c.width=c.height=160;const g=c.getContext('2d');
+      const rows=[];
+      for(const low of [false,true])for(const aim of [0,Math.PI/4,Math.PI/2,Math.PI,Math.PI*1.5]){
+       g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,160,160);g.translate(80,80);
+       paintWardenLight(g,aim,low,.5);
+       const q=wardenLightShape(aim,low,.5),data=g.getImageData(0,0,160,160).data;
+       let maxAlpha=0,pixels=0,maxForward=0,behind=0;
+       for(let y=0;y<160;y++)for(let x=0;x<160;x++){
+        const a=data[(y*160+x)*4+3];if(!a)continue;pixels++;maxAlpha=Math.max(maxAlpha,a);
+        const forward=(x+.5-80)*Math.cos(aim)+(y+.5-80)*Math.sin(aim);
+        maxForward=Math.max(maxForward,forward);if(forward<9)behind++;
+       }
+       if(pixels<50||maxAlpha>Math.ceil(q.alpha*255)+2||maxForward>q.length+1||behind)throw Error('lantern light escaped opacity or geometry limits');
+       rows.push({aim,low,pixels,maxAlpha,maxForward,behind});
+      }
+      lantern=rows;
+     }
+     return {png:sheet.toDataURL('image/png').split(',')[1],samples,lantern};
     },hero);
-    const {png,samples}=result;
+    const {png,samples,lantern}=result; if(hero==='warden')assert.equal(lantern.length,10);
     assert.equal(samples.length,80);
     const walks=[0,Math.PI].map(aim=>new Set(samples.filter(s=>s.kind==='walk'&&s.aim===aim).map(s=>s.hash)).size);
     assert.ok(walks.every(n=>n>1),'static walk renderer');
@@ -91,8 +110,8 @@ async function main(){
     }
     fs.writeFileSync(path.join(out,hero+'.png'),Buffer.from(png,'base64'));
     assert.deepEqual(errors,[],'runtime errors');assert.deepEqual(assetErrors,[],'asset errors');
-    rows.push({hero,frames:samples.length,walks,attackVariation,borderFrames:samples.filter(s=>s.border>0).length,samples,errors,assetErrors});report();
-    console.log(JSON.stringify({hero,frames:samples.length,walks,attackVariation,borderFrames:rows.at(-1).borderFrames}));
+    rows.push({hero,frames:samples.length,walks,attackVariation,borderFrames:samples.filter(s=>s.border>0).length,samples,lantern,errors,assetErrors});report();
+    console.log(JSON.stringify({hero,frames:samples.length,walks,attackVariation,borderFrames:rows.at(-1).borderFrames,lantern}));
    }catch(e){rows.push({hero,error:String(e),errors,assetErrors});report();throw e}
    finally{await context.close()}
   }
