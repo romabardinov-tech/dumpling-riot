@@ -14191,10 +14191,12 @@ const hostileEliteKinetics={
 function hostileDriveElite(e,id,b,m){
  const q=hostileEliteKinetics[id];
  if(m.less||!b||!q)return m;
- const side=Math.cos(Number.isFinite(b.dir)?b.dir:0);
- if(Math.abs(side)>.22&&b.wind>.12)m.s.face=side<0?-1:1;
- m.rise=Math.min(1.13,Math.max(m.rise*.35,(b.wind||0)*q[0]));
- m.blow=Math.min(1.24,Math.max(m.blow*.36,(b.hit||0)*q[1]));
+ const side=Number.isFinite(b.dir)?Math.cos(b.dir):0;
+ // A committed event, not the current player position, owns facing through release.
+ if(Math.abs(side)>.22&&Math.max(b.wind||0,b.hit||0,b.recover||0)>.015)m.s.face=side<0?-1:1;
+ m.rise=Math.min(1.13,Math.max(0,(b.wind||0)*q[0]));
+ // The event hub owns release; legacy cue/clock cannot produce an early impact.
+ m.blow=Math.min(1.24,Math.max(0,(b.hit||0)*q[1]));
  m.settle=Math.max(-1,Math.min(1,Math.sin((b.recover||0)*2*Math.PI)*(b.recover||0)*q[2]-(b.after||0)*.24));
  m.stride*=1-Math.min(.72,m.rise*.33+m.blow*.30);
  return drEnemyElitePhases(e,id,b,m);
@@ -20652,18 +20654,17 @@ function drEnemyOrdinaryActorPose(e,form,pose,beat,less){
   baseY:original.baseY+strength*weight*(armor?hit*.55:regen?-open*.68:load*.70-open*.53)
  };
 }
+// Visual follow-through by actual art rig: release accent, load suppression, recoil return, stride suppression.
+const drEliteFollowThrough=Object.freeze({"furnace":[0.11,0.37,0.78,0.4],"ash":[0.15,0.29,0.93,0.35],"circuit":[0.055,0.16,0.6,0.21],"black":[0.09,0.22,0.84,0.29],"foodcourt-elite":[0.075,0.26,0.72,0.28],"foodcourt-champion":[0.1,0.21,0.92,0.32],"factory-elite":[0.065,0.19,0.68,0.26],"factory-champion":[0.14,0.36,0.83,0.43],"yard-elite":[0.085,0.25,0.66,0.3],"yard-champion":[0.13,0.34,0.82,0.41],"forest-elite":[0.07,0.23,0.74,0.34],"forest-champion":[0.12,0.28,0.96,0.37]});
 function drEnemyElitePhases(e,id,beat,prior){
  if(prior.less)return prior;
  const q=drEnemyAttackRead(e,beat);if(!q)return prior;
- const champ=!!e.champion;
- // A short weight separation on real release; limb animation is delegated to
- // each enemy's existing hand-cut pivots, rather than a sprite resize.
- const rear=id==='ash'||id==='forest-champion'||id==='factory-champion';
- const snap=q.hit*(rear?.14:champ?.10:.08)*(1-q.p*.67);
- const rise=prior.rise*(1-.28*q.hit);
+ const [accent,load,returnArc,plant]=drEliteFollowThrough[id]||[.08,.28,.71,.35];
+ const snap=q.hit*accent*(1-q.p*.67);
+ const rise=prior.rise*(1-load*q.hit);
  const blow=clamp(prior.blow+snap,0,1.24);
- const settle=clamp(prior.settle*.66+q.settle*(champ?.92:.71)-q.hit*(rear?.34:.27)*(1-q.p),-1,1);
- return {...prior,rise,blow,settle,stride:prior.stride*(1-Math.max(q.wind,q.hit)*.35)};
+ const settle=clamp(prior.settle*.66+q.settle*returnArc-q.hit*load*(1-q.p),-1,1);
+ return {...prior,rise,blow,settle,stride:prior.stride*(1-Math.max(q.wind,q.hit)*plant)};
 }
 function drEnemyHoundVariant(e,m,less){
  if(less||!drEnemyAttackMat(e))return m;
@@ -20747,7 +20748,7 @@ function kitchenE1Frame(e,id,less){
  for(const b of s.beats){
   const d=t-b.at;
   if(d<0)rise=Math.max(rise,butcherEase((t-b.from)/Math.max(.15,b.at-b.from)));
-  if(Math.abs(d)<.15)blow=Math.max(blow,1-Math.abs(d)/.15);
+  if(d>=0&&d<.15)blow=Math.max(blow,1-d/.15);
   if(d>=0&&d<.35)settle+=Math.sin(d*24)*(1-d/.35);
  }
  const hit=clamp((e.hitT||0)/.22,0,1),stride=Math.sin(s.steps)*s.speed;
