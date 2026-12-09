@@ -55,6 +55,7 @@ async function main(){
     check(!errors.length,errors.join('\n'));console.log(engine+' '+profile.name+' passed');
    }catch(error){await shot('failure').catch(()=>{});console.error('Runtime errors:',errors);throw error}finally{await context.close()}
   }
+  await require('./browser-rift-landscape-audit.cjs')(browser,url,out);
   await require('./browser-progression.cjs')(browser,url,out);
   await require('./browser-combat-audit.cjs')(browser,url,out);
   await require('./browser-performance-audit.cjs')(browser,url,out);
