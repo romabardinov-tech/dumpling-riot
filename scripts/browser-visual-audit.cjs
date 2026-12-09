@@ -5,7 +5,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const root=path.resolve(__dirname,'..'),profile=process.argv[2]||'desktop';
 const profiles={desktop:{width:1366,height:768,mobile:false},phone:{width:390,height:844,mobile:true}};
 const p=profiles[profile];assert.ok(p,'unknown profile');
-const out=path.join(root,'browser-results','visual-'+profile);fs.mkdirSync(out,{recursive:true});
+const stress=process.argv.includes('--stress');
+const out=path.join(root,'browser-results','visual-'+profile+(stress?'-stress':''));fs.mkdirSync(out,{recursive:true});
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.svg':'image/svg+xml','.json':'application/json','.webmanifest':'application/manifest+json','.woff2':'font/woff2'};
 const server=http.createServer((req,res)=>{
  try{
@@ -17,7 +18,7 @@ const server=http.createServer((req,res)=>{
 });
 const scenes=[...['kitchen','basement','foodcourt','slaughter','cemetery','forest'].map(map=>({name:map,map,round:0})),...[25,50,75,100].map(round=>({name:'portal-'+round,map:'kitchen',round}))];
 const rows=[];
-const report=()=>fs.writeFileSync(path.join(out,'visual-audit.json'),JSON.stringify({profile,controlledScene:true,deviceBenchmark:false,rows},null,2));
+const report=()=>fs.writeFileSync(path.join(out,'visual-audit.json'),JSON.stringify({profile,controlledScene:true,deviceBenchmark:false,stress,rows},null,2));
 async function main(){
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const url='http://127.0.0.1:'+server.address().port+'/',browser=await chromium.launch({headless:true});
@@ -75,9 +76,49 @@ async function main(){
      assert.equal(warnings.drawn,warnings.visible,'visible warning skipped by top-layer renderer');
      await page.screenshot({path:path.join(out,scene.name+'-warnings.png')});
     }
+    let load=null;
+    if(stress){
+     load=await page.evaluate(async({round})=>{
+      const v=battleProjection(),view={x:camera.x-W/2,y:v.y-v.h/2,w:W,h:v.h};
+      if(!round){
+       wave=100;
+       for(let i=0;i<48;i++){
+        const a=i*Math.PI*2/48,d=45+(i%6)*11;
+        spawnEnemy(null,{x:player.x+Math.cos(a)*d,y:player.y+Math.sin(a)*d});
+       }
+      }
+      waveState='fighting';
+      for(let i=0;i<96;i++){
+       const a=i*Math.PI*2/96,d=24+(i%9)*9;
+       projectiles.push({x:player.x+Math.cos(a)*d,y:player.y+Math.sin(a)*d,vx:Math.cos(a)*100,vy:Math.sin(a)*100,life:2,r:3,damage:10,pierce:99,color:'#ef7777',enemy:true});
+      }
+      for(let i=0;i<32;i++){
+       const a=i*Math.PI*2/32;
+       rings.push({x:player.x+Math.cos(a)*70,y:player.y+Math.sin(a)*70,r:18,max:30,color:'#ff9860',life:.8,maxlife:1,artHero:'scar',artSlot:0,element:'fire'});
+      }
+      spawnParticles(player.x,player.y,COMBAT_FX.particles,'#efaa75');
+      const counts={enemies:enemies.filter(e=>!e.dead).length,visibleEnemies:enemies.filter(e=>!e.dead&&visibleWorld(e,view,55)).length,projectiles:projectiles.length,visibleProjectiles:projectiles.filter(p=>visibleWorld(p,view,20)).length,rings:rings.length,particles:particles.length,particleCap:COMBAT_FX.particles};
+      const next=()=>new Promise(resolve=>requestAnimationFrame(resolve)),samples=[],intervals=[];
+      let previous=0;
+      for(let i=0;i<55;i++){
+       const stamp=await next(),start=performance.now();
+       horrorTime+=1/60;render();
+       const elapsed=performance.now()-start;
+       if(i>=10){samples.push(elapsed);if(previous)intervals.push(stamp-previous)}
+       previous=stamp;
+      }
+      const summary=values=>{const sorted=[...values].sort((a,b)=>a-b);return {n:sorted.length,p50:sorted[Math.ceil(sorted.length*.5)-1],p95:sorted[Math.ceil(sorted.length*.95)-1],max:sorted.at(-1)}};
+      return {counts,renderSubmissionMs:summary(samples),rafIntervalMs:summary(intervals),controlledRenderOnly:true};
+     },scene);
+     assert.ok(load.counts.visibleProjectiles>=32,'stress scene lacks visible projectiles');
+     assert.ok(load.counts.particles<=load.counts.particleCap,'particle budget exceeded');
+     if(!scene.round)assert.ok(load.counts.visibleEnemies>=12,'stress scene lacks visible enemies');
+     for(const m of [load.renderSubmissionMs,load.rafIntervalMs])assert.ok(m.n>=45&&Number.isFinite(m.p95)&&m.p95>=0,'invalid timing sample');
+     await page.screenshot({path:path.join(out,scene.name+'-stress.png')});
+    }
     assert.deepEqual(assetErrors,[],'failed same-origin asset requests');
     assert.deepEqual(errors,[],'runtime errors');
-    rows.push({scene:scene.name,...info,warnings,assetErrors,errors});report();console.log(JSON.stringify(rows.at(-1)));
+    rows.push({scene:scene.name,...info,warnings,load,assetErrors,errors});report();console.log(JSON.stringify(rows.at(-1)));
    }catch(e){rows.push({scene:scene.name,error:String(e),errors,assetErrors});report();await page.screenshot({path:path.join(out,scene.name+'-failure.png')}).catch(()=>{});throw e}
    finally{await context.close()}
   }
