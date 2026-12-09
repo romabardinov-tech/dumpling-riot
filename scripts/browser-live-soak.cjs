@@ -5,7 +5,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const root=path.resolve(__dirname,'..'),profile=process.argv[2]||'desktop';
 const profiles={desktop:{width:1366,height:768,mobile:false,dpr:1},phone:{width:390,height:844,mobile:true,dpr:2}};
 const p=profiles[profile];assert.ok(p,'unknown profile');
-const out=path.join(root,'browser-results','live-soak-'+profile);fs.mkdirSync(out,{recursive:true});
+const captureVisual=process.argv.includes('--visual-samples');
+const out=path.join(root,'browser-results','live-soak-'+profile+(captureVisual?'-visual':''));fs.mkdirSync(out,{recursive:true});
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.svg':'image/svg+xml','.json':'application/json','.webmanifest':'application/manifest+json','.woff2':'font/woff2'};
 const server=http.createServer((req,res)=>{
  try{
@@ -17,7 +18,7 @@ const server=http.createServer((req,res)=>{
 });
 const scenes=[{map:'foodcourt',round:99,portal:false},{map:'kitchen',round:100,portal:true}];
 const rows=[];
-const report=()=>fs.writeFileSync(path.join(out,'soak.json'),JSON.stringify({profile,dpr:p.dpr,deviceBenchmark:false,controlledLateWave:true,invulnerableTestHero:true,rows},null,2));
+const report=()=>fs.writeFileSync(path.join(out,'soak.json'),JSON.stringify({profile,dpr:p.dpr,deviceBenchmark:false,controlledLateWave:true,invulnerableTestHero:true,visualSampling:captureVisual,timingComparable:!captureVisual,rows},null,2));
 async function main(){
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const url='http://127.0.0.1:'+server.address().port+'/',browser=await chromium.launch({headless:true});
@@ -42,8 +43,8 @@ async function main(){
     await page.waitForLoadState('networkidle',{timeout:30000});
     if(await page.evaluate(()=>state==='pause'))await page.locator('#resumeBtn').click();
     await page.waitForFunction(()=>state==='game');
-    const data=await page.evaluate(async()=>{
-     const originalUpdate=update,originalRender=render,updates=[],renders=[],intervals=[],snapshots=[];
+    const data=await page.evaluate(async({captureVisual})=>{
+     const originalUpdate=update,originalRender=render,updates=[],renders=[],intervals=[],snapshots=[],visualSamples=[];
      let simSeconds=0,activeUpdates=0,activeRenders=0,previous=0,lastSnapshot=-1,previousState='',stateChanges=0;
      const counts=()=>({state,wave,portal:!!dimension,spawned:dimension?.spawned??spawned,enemies:enemies.filter(e=>!e.dead).length,projectiles:projectiles.length,hazards:hazards.length,particles:particles.length,texts:texts.length,marks:impactMarks.length,ghosts:dashGhosts.length,death:deathSprites.length,drops:drops.length,riftPoses:riftPoseCache.size,lights:arenaLightSprites.size,glows:fxGlowCache.size,heroX:player.x,heroY:player.y,heroHP:player.hp});
      const peak={enemies:0,projectiles:0,hazards:0,particles:0,drops:0};
@@ -72,14 +73,24 @@ async function main(){
         if(e){const dx=e.x-player.x,dy=e.y-player.y,n=Math.max(1,Math.hypot(dx,dy));touchInput.aimX=dx/n;touchInput.aimY=dy/n;touchInput.aimActive=true;touchInput.attack=true}
         else touchInput.attack=false;
        }
-       if(Math.floor(elapsed/5)!==lastSnapshot){lastSnapshot=Math.floor(elapsed/5);const q=counts();check(q);snapshots.push({elapsed,simSeconds,...q})}
+       if(Math.floor(elapsed/5)!==lastSnapshot){lastSnapshot=Math.floor(elapsed/5);const q=counts();check(q);snapshots.push({elapsed,simSeconds,...q});
+        // Canvas readback can perturb timing; only enable in the dedicated visual evidence run.
+        if(captureVisual&&state==='game')visualSamples.push({elapsed,simSeconds,enemies:q.enemies,projectiles:q.projectiles,hazards:q.hazards,particles:q.particles,png:document.getElementById('game').toDataURL('image/png').split(',')[1]});
+       }
        if(state==='death'||state==='gameover')throw Error('controlled survivor died unexpectedly');
       }
      }finally{update=originalUpdate;render=originalRender;clearLocalInput()}
      const last=counts();check(last);
      const summary=a=>{const s=[...a].sort((a,b)=>a-b),at=f=>s[Math.max(0,Math.ceil(s.length*f)-1)]??null;return {n:s.length,p50:at(.5),p95:at(.95),p99:at(.99),max:s.at(-1)??null,over25ms:s.filter(v=>v>25).length}};
-     return {first,last,activeUpdates,activeRenders,simSeconds,elapsedSeconds:(performance.now()-started)/1000,stateChanges,peak,updateMs:summary(updates),renderMs:summary(renders),rafMs:summary(intervals),snapshots};
-    });
+     return {first,last,activeUpdates,activeRenders,simSeconds,elapsedSeconds:(performance.now()-started)/1000,stateChanges,peak,visualSamples,updateMs:summary(updates),renderMs:summary(renders),rafMs:summary(intervals),snapshots};
+    },{captureVisual});
+    if(captureVisual){
+     assert.ok(data.visualSamples.length>=3,'insufficient live visual samples');
+     for(const [i,sample] of data.visualSamples.entries()){
+      const file='wave-'+scene.round+'-live-'+String(i).padStart(2,'0')+'.png';
+      fs.writeFileSync(path.join(out,file),Buffer.from(sample.png,'base64'));delete sample.png;sample.file=file;
+     }
+    }
     assert.ok(data.simSeconds>=15&&data.activeUpdates>=900&&data.activeRenders>=120,'live simulation did not sustain sufficient activity');
     assert.ok(data.peak.enemies>0,'no combat population observed');
     assert.ok(data.rafMs.n>=120&&Number.isFinite(data.rafMs.p99),'missing frame evidence');
