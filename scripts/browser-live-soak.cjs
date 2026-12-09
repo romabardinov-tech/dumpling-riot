@@ -1,0 +1,102 @@
+'use strict';
+// Controlled live-loop soak, not a balance test or a physical-device benchmark.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const root=path.resolve(__dirname,'..'),profile=process.argv[2]||'desktop';
+const profiles={desktop:{width:1366,height:768,mobile:false,dpr:1},phone:{width:390,height:844,mobile:true,dpr:2}};
+const p=profiles[profile];assert.ok(p,'unknown profile');
+const out=path.join(root,'browser-results','live-soak-'+profile);fs.mkdirSync(out,{recursive:true});
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.svg':'image/svg+xml','.json':'application/json','.webmanifest':'application/manifest+json','.woff2':'font/woff2'};
+const server=http.createServer((req,res)=>{
+ try{
+  const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname).replace(/^\/dumpling-riot\//,'/');
+  const file=path.resolve(root,'.'+(pathname==='/'?'/index.html':pathname));
+  if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);res.end();return}
+  res.setHeader('Content-Type',mime[path.extname(file)]||'application/octet-stream');fs.createReadStream(file).pipe(res);
+ }catch(e){res.writeHead(400);res.end()}
+});
+const scenes=[{map:'foodcourt',round:99,portal:false},{map:'kitchen',round:100,portal:true}];
+const rows=[];
+const report=()=>fs.writeFileSync(path.join(out,'soak.json'),JSON.stringify({profile,dpr:p.dpr,deviceBenchmark:false,controlledLateWave:true,invulnerableTestHero:true,rows},null,2));
+async function main(){
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const url='http://127.0.0.1:'+server.address().port+'/',browser=await chromium.launch({headless:true});
+ try{
+  for(const scene of scenes){
+   const context=await browser.newContext({viewport:{width:p.width,height:p.height},isMobile:p.mobile,hasTouch:p.mobile,deviceScaleFactor:p.dpr});
+   const page=await context.newPage(),errors=[],assetErrors=[];
+   page.on('pageerror',e=>errors.push(String(e)));
+   page.on('response',r=>{if(r.status()>=400&&r.url().startsWith(url))assetErrors.push(r.url().slice(url.length)+': '+r.status())});
+   page.on('requestfailed',r=>{if(r.url().startsWith(url))assetErrors.push(r.url().slice(url.length)+': '+r.failure()?.errorText)});
+   try{
+    await page.goto(url,{waitUntil:'load'});await page.waitForFunction(()=>typeof state!=='undefined'&&state==='menu');
+    await page.evaluate(({map,round,portal})=>{
+     setLanguage('en');tutorialEnabled=false;campaignMode=false;coop=false;onlineMode=false;selectedChar='scar';selectedMap=map;selectedModifier='classic';selectedContract='normal';
+     startGame();if(state!=='game')throw Error('run did not start');
+     wave=round;soloRun.cleared=round-1;
+     if(portal){soloRun.cleared=round;waveState='clear';if(!offerDimension()||!enterDimension())throw Error('portal entry failed')}
+     else beginWave();
+     // Avoid early death so the live loop can be observed; enemy rules remain intact.
+     player.inv=3600;updateHud();render();
+    },scene);
+    await page.waitForLoadState('networkidle',{timeout:30000});
+    if(await page.evaluate(()=>state==='pause'))await page.locator('#resumeBtn').click();
+    await page.waitForFunction(()=>state==='game');
+    const data=await page.evaluate(async()=>{
+     const originalUpdate=update,originalRender=render,updates=[],renders=[],intervals=[],snapshots=[];
+     let simSeconds=0,activeUpdates=0,activeRenders=0,previous=0,lastSnapshot=-1,previousState='',stateChanges=0;
+     const counts=()=>({state,wave,portal:!!dimension,spawned:dimension?.spawned??spawned,enemies:enemies.filter(e=>!e.dead).length,projectiles:projectiles.length,hazards:hazards.length,particles:particles.length,texts:texts.length,marks:impactMarks.length,ghosts:dashGhosts.length,death:deathSprites.length,drops:drops.length,riftPoses:riftPoseCache.size,lights:arenaLightSprites.size,glows:fxGlowCache.size,heroX:player.x,heroY:player.y,heroHP:player.hp});
+     const peak={enemies:0,projectiles:0,hazards:0,particles:0,drops:0};
+     function check(q){
+      if(!Number.isFinite(q.heroX)||!Number.isFinite(q.heroY)||!Number.isFinite(q.heroHP))throw Error('non-finite hero state');
+      for(const [k,cap] of Object.entries({particles:COMBAT_FX.particles,texts:COMBAT_FX.texts,marks:COMBAT_FX.marks,ghosts:COMBAT_FX.ghosts,death:COMBAT_FX.death,riftPoses:144,lights:18,glows:16}))if(q[k]>cap)throw Error(k+' exceeded cap: '+q[k]);
+      for(const k of Object.keys(peak))peak[k]=Math.max(peak[k],q[k]);
+     }
+     update=function(dt){const active=state==='game',start=performance.now();try{return originalUpdate(dt)}finally{if(active){activeUpdates++;simSeconds+=dt;updates.push(performance.now()-start)}}};
+     render=function(){const active=state==='game',start=performance.now();try{return originalRender()}finally{if(active){activeRenders++;renders.push(performance.now()-start)}}};
+     const first=counts(),started=performance.now(),next=()=>new Promise(r=>requestAnimationFrame(r));
+     try{
+      while(performance.now()-started<45000){
+       const stamp=await next(),elapsed=(performance.now()-started)/1000;
+       if(previous&&state==='game'&&previousState==='game')intervals.push(stamp-previous);
+       if(previousState&&state!==previousState)stateChanges++;
+       previous=stamp;previousState=state;
+       if(state==='levelup'){document.querySelector('#upgradeChoices button, #upgradeChoices .upgradeChoice, #upgradeChoices > *')?.click()}
+       else if(state==='merchant')leaveMerchant();
+       else if(state==='encounter')leaveEncounter();
+       else if(state==='pause')togglePause();
+       else if(state==='game'){
+        const t=Math.floor(elapsed/4)%4,a=t*Math.PI/2;
+        touchInput.moveX=Math.cos(a);touchInput.moveY=Math.sin(a);
+        const e=nearestEnemy(player);
+        if(e){const dx=e.x-player.x,dy=e.y-player.y,n=Math.max(1,Math.hypot(dx,dy));touchInput.aimX=dx/n;touchInput.aimY=dy/n;touchInput.aimActive=true;touchInput.attack=true}
+        else touchInput.attack=false;
+       }
+       if(Math.floor(elapsed/5)!==lastSnapshot){lastSnapshot=Math.floor(elapsed/5);const q=counts();check(q);snapshots.push({elapsed,simSeconds,...q})}
+       if(state==='death'||state==='gameover')throw Error('controlled survivor died unexpectedly');
+      }
+     }finally{update=originalUpdate;render=originalRender;clearLocalInput()}
+     const last=counts();check(last);
+     const summary=a=>{const s=[...a].sort((a,b)=>a-b),at=f=>s[Math.max(0,Math.ceil(s.length*f)-1)]??null;return {n:s.length,p50:at(.5),p95:at(.95),p99:at(.99),max:s.at(-1)??null,over25ms:s.filter(v=>v>25).length}};
+     return {first,last,activeUpdates,activeRenders,simSeconds,elapsedSeconds:(performance.now()-started)/1000,stateChanges,peak,updateMs:summary(updates),renderMs:summary(renders),rafMs:summary(intervals),snapshots};
+    });
+    assert.ok(data.simSeconds>=15&&data.activeUpdates>=900&&data.activeRenders>=120,'live simulation did not sustain sufficient activity');
+    assert.ok(data.peak.enemies>0,'no combat population observed');
+    assert.ok(data.rafMs.n>=120&&Number.isFinite(data.rafMs.p99),'missing frame evidence');
+    await page.screenshot({path:path.join(out,'wave-'+scene.round+'.png')});
+    // Exercise actual pause/resume and menu teardown after live simulation.
+    if(await page.evaluate(()=>state==='game')){
+     await page.evaluate(()=>togglePause());assert.equal(await page.evaluate(()=>state),'pause');
+     const a=await page.evaluate(()=>horrorTime);await page.waitForTimeout(1000);
+     assert.equal(await page.evaluate(()=>horrorTime),a,'simulation advanced during solo pause');
+     await page.evaluate(()=>togglePause());assert.equal(await page.evaluate(()=>state),'game');
+    }
+    await page.evaluate(()=>goMenu());
+    assert.equal(await page.evaluate(()=>state),'menu');assert.deepEqual(errors,[],'runtime errors');assert.deepEqual(assetErrors,[],'asset errors');
+    rows.push({scene,...data,errors,assetErrors});report();console.log(JSON.stringify(rows.at(-1)));
+   }catch(e){rows.push({scene,error:String(e),errors,assetErrors});report();await page.screenshot({path:path.join(out,'wave-'+scene.round+'-failure.png')}).catch(()=>{});throw e}
+   finally{await context.close()}
+  }
+ }finally{await browser.close()}
+}
+main().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.close());
