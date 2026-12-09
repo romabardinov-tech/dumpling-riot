@@ -1,0 +1,45 @@
+name: Combat rendering stress evidence
+on:
+  push:
+    branches:
+      - fix/visual-polish-stage-0
+    paths:
+      - index.html
+      - scripts/browser-visual-audit.cjs
+      - .github/workflows/combat-render-stress.yml
+      - assets/**
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: combat-render-stress-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  stress:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [desktop, phone]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated Playwright
+        run: npm install --prefix "$RUNNER_TEMP/combat-test" --no-audit --no-fund playwright@1.51.1
+      - name: Install Chromium
+        run: '"$RUNNER_TEMP/combat-test/node_modules/.bin/playwright" install --with-deps chromium'
+      - name: Capture controlled late-wave render evidence
+        run: |
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/combat-test/node_modules/playwright"
+          node scripts/browser-visual-audit.cjs ${{ matrix.profile }} --stress
+      - name: Upload stress evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: combat-stress-${{ matrix.profile }}
+          path: browser-results/visual-${{ matrix.profile }}-stress/
+          if-no-files-found: warn
+          retention-days: 7
