@@ -1,0 +1,72 @@
+'use strict';
+// Visual evidence only: controlled scenes, not a full playthrough or an art-quality score.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const root=path.resolve(__dirname,'..'),profile=process.argv[2]||'desktop';
+const profiles={desktop:{width:1366,height:768,mobile:false},phone:{width:390,height:844,mobile:true}};
+const p=profiles[profile];assert.ok(p,'unknown profile');
+const out=path.join(root,'browser-results','visual-'+profile);fs.mkdirSync(out,{recursive:true});
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.svg':'image/svg+xml','.json':'application/json','.webmanifest':'application/manifest+json','.woff2':'font/woff2'};
+const server=http.createServer((req,res)=>{
+ try{
+  const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname).replace(/^\/dumpling-riot\//,'/');
+  const file=path.resolve(root,'.'+(pathname==='/'?'/index.html':pathname));
+  if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);res.end();return}
+  res.setHeader('Content-Type',mime[path.extname(file)]||'application/octet-stream');fs.createReadStream(file).pipe(res);
+ }catch(e){res.writeHead(400);res.end()}
+});
+const scenes=[...['kitchen','basement','foodcourt','slaughter','cemetery','forest'].map(map=>({name:map,map,round:0})),...[25,50,75,100].map(round=>({name:'portal-'+round,map:'kitchen',round}))];
+const rows=[];
+const report=()=>fs.writeFileSync(path.join(out,'visual-audit.json'),JSON.stringify({profile,controlledScene:true,deviceBenchmark:false,rows},null,2));
+async function main(){
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const url='http://127.0.0.1:'+server.address().port+'/',browser=await chromium.launch({headless:true});
+ try{
+  for(const scene of scenes){
+   const context=await browser.newContext({viewport:{width:p.width,height:p.height},isMobile:p.mobile,hasTouch:p.mobile,deviceScaleFactor:1,reducedMotion:'no-preference'});
+   const page=await context.newPage(),errors=[],assetErrors=[];
+   page.on('pageerror',e=>errors.push(String(e)));
+   page.on('response',r=>{if(r.status()>=400&&r.url().startsWith(url))assetErrors.push({url:r.url().slice(url.length),status:r.status()})});
+   page.on('requestfailed',r=>{if(r.url().startsWith(url))assetErrors.push({url:r.url().slice(url.length),failure:r.failure()?.errorText})});
+   try{
+    await page.addInitScript(()=>{const raf=window.requestAnimationFrame.bind(window);window.requestAnimationFrame=cb=>cb.name==='frame'?0:raf(cb)});
+    await page.goto(url,{waitUntil:'load'});await page.waitForFunction(()=>typeof state!=='undefined'&&state==='menu');
+    await page.evaluate(({map,round})=>{
+     let seed=8129+round;Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+     setLanguage('en');tutorialEnabled=false;campaignMode=false;coop=false;onlineMode=false;selectedChar='scar';selectedMap=map;selectedModifier='classic';selectedContract='normal';
+     startGame();if(state!=='game')throw Error('scene did not start');
+     if(round){wave=round;soloRun.cleared=round;waveState='clear';if(!offerDimension()||!enterDimension())throw Error('portal entry failed')}
+     player.inv=999;horrorTime=4;updateHud();render();
+    },scene);
+    await page.waitForLoadState('networkidle',{timeout:30000});
+    const settle=()=>page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));updateHud();render()});
+    if(await page.evaluate(()=>state==='pause')){await page.locator('#resumeBtn').click();await page.waitForFunction(()=>state==='game')}
+    await settle();
+    const info=await page.evaluate(()=>{
+     const canvas=document.getElementById('game'),r=canvas.getBoundingClientRect();
+     const g=canvas.getContext('2d'),im=g.getImageData(0,0,canvas.width,canvas.height).data;
+     let min=255,max=0;for(let i=0;i<im.length;i+=64){const v=(im[i]+im[i+1]+im[i+2])/3;min=Math.min(min,v);max=Math.max(max,v)}
+     return {state,map:selectedMap,portal:dimension?.spec.kind||null,wave,canvas:{width:canvas.width,height:canvas.height,cssWidth:r.width,cssHeight:r.height},sampleRange:max-min,enemies:enemies.length};
+    });
+    assert.equal(info.state,'game');assert.equal(info.map,scene.map);assert.equal(info.portal,scene.round?'portal':null);assert.ok(info.canvas.width>0&&info.canvas.height>0&&info.sampleRange>10,'blank or invalid battle raster');
+    await page.screenshot({path:path.join(out,scene.name+'-combat.png')});
+    // Export the actual static world cache for main maps, not a thumbnail or an invented overview.
+    if(!scene.round&&profile==='desktop'){
+     const png=await page.evaluate(()=>{if(!terrainCache?.canvas||terrainCache.id!==selectedMap)throw Error('terrain cache missing');return terrainCache.canvas.toDataURL('image/png').split(',')[1]});
+     fs.writeFileSync(path.join(out,scene.name+'-terrain.png'),Buffer.from(png,'base64'));
+    }
+    let warnings=null;
+    if(scene.round){
+     warnings=await page.evaluate(()=>{dimensionAttack(dimension);updateHud();render();const v=battleProjection();return {total:hazards.length,visible:hazards.filter(h=>Math.abs(h.x-camera.x)<=W/2+h.radius&&Math.abs(h.y-v.y)<=v.h/2+h.radius).length}});
+     assert.ok(warnings.total>0,'missing production portal warnings');
+     await page.screenshot({path:path.join(out,scene.name+'-warnings.png')});
+    }
+    assert.deepEqual(errors,[],'runtime errors');
+    rows.push({scene:scene.name,...info,warnings,assetErrors,errors});report();console.log(JSON.stringify(rows.at(-1)));
+   }catch(e){rows.push({scene:scene.name,error:String(e),errors,assetErrors});report();await page.screenshot({path:path.join(out,scene.name+'-failure.png')}).catch(()=>{});throw e}
+   finally{await context.close()}
+  }
+  assert.equal(rows.length,10);console.log('Visual evidence: 10 controlled worlds captured on '+profile);
+ }finally{await browser.close()}
+}
+main().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.close());
