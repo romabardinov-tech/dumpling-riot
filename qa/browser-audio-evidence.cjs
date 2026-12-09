@@ -40,7 +40,10 @@ async function main(){
     };
    }
   });
-  const drain=()=>page.waitForFunction(()=>__audioAudit.active===0&&armoryAudioVoices===0&&spatialVoices===0,{},{timeout:5000});
+  const drain=()=>page.waitForFunction(()=>{
+   const now=audioCtx.currentTime;
+   return __audioAudit.active===0&&armoryAudioVoices===0&&spatialVoices===0&&now>=(armoryAudioGate.cast??-Infinity)+.065&&now>=(armoryAudioGate.hit??-Infinity)+.105;
+  },null,{timeout:5000});
   await drain();
   for(const hero of heroes)for(let slot=0;slot<4;slot++){
    const row=await page.evaluate(({hero,slot})=>{
