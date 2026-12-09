@@ -35,8 +35,18 @@ async function main(){
      setLanguage('en');tutorialEnabled=false;campaignMode=false;coop=false;onlineMode=false;selectedChar=f.hero;selectedMap=f.map;selectedModifier='classic';selectedContract='normal';
      if(f.hero==='warden')meta.campaignWins=Math.max(1,meta.campaignWins);
      if(f.hero==='revenant'&&!journal.includes('boss:13'))journal.push('boss:13');
+     let campaign=null;
+     if(f.kind==='memory'){
+      campaign=newCampaign(f.map);
+      if(!campaign)throw Error('invalid campaign start');
+      while(campaign.chapter<f.chapter){
+       const round=campaign.chapter*5,options=routeOptions(campaign,round,()=>.42,f.hero);
+       if(!options.length||!chooseCampaignRoute(campaign,round,options[0].map))throw Error('failed synthetic campaign route');
+      }
+      selectedMap=campaign.visited.at(-1);
+     }
      startGame();if(state!=='game')throw Error('fixture did not start game');horrorFx=true;livingQuality='high';
-     if(f.kind==='memory')soloRun.campaign={chapter:f.chapter,start:f.map,visited:[f.map]};
+     if(campaign)soloRun.campaign=campaign;
      wave=f.round;soloRun.cleared=f.round;waveState='clear';
      if(!offerDimension()||!enterDimension())throw Error('real room entry failed');
      if(dimension.spec.kind!==f.kind)throw Error('wrong room kind');
