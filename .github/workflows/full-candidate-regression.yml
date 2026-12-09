@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - fix/visual-polish-stage-0
+      - fix/portal-regular-tag-bounds
     paths:
       - index.html
       - sw.js
