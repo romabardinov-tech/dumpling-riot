@@ -14,7 +14,7 @@ const server=http.createServer((req,res)=>{
  }catch(e){res.writeHead(400);res.end()}
 });
 const heroes=['scar','vesa','nyx','pelmage','assassin','golem','warden','revenant'],rows=[];
-const report=()=>fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({controlledPoseFixtures:true,liveAttacks:false,artReviewRequired:true,rows},null,2));
+const report=()=>fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({controlledPoseFixtures:true,liveAttacks:false,artReviewRequired:true,coverageMetric:'RGB difference from known background',rows},null,2));
 async function main(){
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const url='http://127.0.0.1:'+server.address().port+'/',browser=await chromium.launch({headless:true});
@@ -44,7 +44,7 @@ async function main(){
     const result=await page.evaluate(hero=>{
      const source=document.getElementById('game'),ch=chars.find(x=>x.id===hero);
      if(!ch||ctx.canvas!==source)throw Error('missing real actor renderer');
-     const cell=192,cols=8,scale=1.6;
+     const cell=256,cols=8,scale=1.6;
      if(source.width<cell||source.height<cell)throw Error('source raster too small');
      const sheet=document.createElement('canvas');sheet.width=cols*cell;sheet.height=10*(cell+22);
      const g=sheet.getContext('2d');g.fillStyle='#242027';g.fillRect(0,0,sheet.width,sheet.height);
@@ -56,15 +56,15 @@ async function main(){
       horrorTime=2+phase/6;player.x=0;player.y=0;player.dash=0;player.hurtT=0;
       ctx.save();
       try{
-       ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cell,cell);
+       ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.fillStyle='#242027';ctx.fillRect(0,0,cell,cell);
        ctx.beginPath();ctx.rect(0,0,cell,cell);ctx.clip();
        ctx.translate(cell/2,cell*.72);ctx.scale(scale,scale);
        drawHero(player,ch);
       }finally{ctx.restore()}
       const data=ctx.getImageData(0,0,cell,cell).data;
-      let opaque=0,border=0,hash=2166136261;
+      let opaque=0,border=0,hash=2166136261; // changed RGB pixels, not alpha: game canvas is opaque
       for(let y=0;y<cell;y++)for(let x=0;x<cell;x++){
-       const i=(y*cell+x)*4;if(data[i+3]){opaque++;if(x===0||y===0||x===cell-1||y===cell-1)border++}
+       const i=(y*cell+x)*4;if(data[i]!==36||data[i+1]!==32||data[i+2]!==39){opaque++;if(x===0||y===0||x===cell-1||y===cell-1)border++}
        for(let k=0;k<4;k++)hash=Math.imul(hash^data[i+k],16777619)>>>0;
       }
       if(opaque<30)throw Error('blank actor frame '+hero+' '+slot+' '+kind);
