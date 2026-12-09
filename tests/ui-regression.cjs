@@ -9,7 +9,7 @@ for(const id of ['startBtn','heroDetail','mapDetail','menuBody','runHero','runMa
 new Function('check',section('function menuViewAllowed(', "document.querySelectorAll('[data-open-menu]').forEach(b=>b.addEventListener")+`
 const tabs=['hero','map','mode'].map(x=>({dataset:{menuTab:x},setAttribute(k,v){this.pressed=v}}));
 const panels=['hero','map','mode'].map(x=>({dataset:{menuPanel:x},hidden:true})),body={scrollTop:99};
-const menu={dataset:{view:'home'},querySelector:()=>null},bar={},title={},lang='en',L=(en,ru)=>en,renderJournal=()=>{};const document={querySelectorAll:s=>s==='[data-menu-tab]'?tabs:panels,getElementById:k=>({menu,menuBody:body,menuBackBar:bar,menuCurrentTitle:title}[k])};
+const menu={dataset:{view:'home'},querySelector:()=>null},bar={},title={},lang='en',L=(en,ru)=>en,renderJournal=()=>{};const document={querySelectorAll:s=>s==='[data-menu-tab]'?tabs:panels,getElementById:k=>({menu,menuBody:body,menuBackBar:bar,menuCurrentTitle:title,menuBack:{focus(options){check(options.preventScroll===true)}}}[k])};
 for(const name of ['hero','map','mode']){check(setMenuTab(name)===true);check(panels.filter(p=>!p.hidden).length===1);check(panels.find(p=>!p.hidden).dataset.menuPanel===name);check(tabs.filter(b=>b.pressed==='true').length===1);check(body.scrollTop===0)}
 check(setMenuTab('invalid')===false);
 `)(check);
