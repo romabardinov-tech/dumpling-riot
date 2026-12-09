@@ -59,14 +59,27 @@ async function main(){
     await page.waitForFunction(()=>state==='game');
     for(const f of fixtures){
      const key=f.portal?'rift-'+f.round+'-lane-'+f.lane+'-phase-'+f.phase:'boss-'+f.id+'-phase-'+f.phase;
-     await page.evaluate(f=>{const e=window.__bossFixture(f);drawEnemy(e)},f);
+     await page.evaluate(f=>{
+      const e=window.__bossFixture(f);drawEnemy(e);
+      if(f.portal)portalPaintingLoad(portalPortraits[portalPaintingKey(e,dimension.spec)].atlas);
+      else if(f.id>=12){
+       const q=f.id===12?sourceArtForms[f.phase-1]:hiddenFormsMotion[f.id][f.phase-1];
+       for(const key of [q.main,q.body,q.part,q.tentacle,q.core].filter(Boolean))loadConceptFauna(key);
+      }
+     },f);
      await page.waitForLoadState('networkidle',{timeout:30000});
+     await page.waitForFunction(f=>{
+      if(f.portal){const a=portalPortraits[f.round+'-'+f.lane+'-'+(f.lane===2?f.phase:1)];return portalPaintingReady(portalPaintingLoad(a.atlas))}
+      if(f.id<12)return true;
+      const q=f.id===12?sourceArtForms[f.phase-1]:hiddenFormsMotion[f.id][f.phase-1];
+      return [q.main,q.body,q.part,q.tentacle,q.core].filter(Boolean).every(key=>loadConceptFauna(key)?.state==='ready');
+     },f,{timeout:15000});
      const result=await page.evaluate(f=>{
       const source=document.getElementById('game'),cell=320,cols=8,scale=1.2;
       if(ctx.canvas!==source||source.width<cell||source.height<cell)throw Error('invalid actor raster');
       const sheet=document.createElement('canvas');sheet.width=cell*cols;sheet.height=4*(cell+22);
       const g=sheet.getContext('2d');g.fillStyle='#242027';g.fillRect(0,0,sheet.width,sheet.height);
-      const samples=[],kind=f.portal?'dimension':'special';
+      const samples=[],probe=window.__bossFixture(f),kind=f.portal?(f.lane===2?'dimension':squadAttackProfiles[probe.type]?.[0]==='ranged'?'projectile':'contact'):'special';
       const center={x:player.x,y:player.y};
       function capture(e,row,col,dir,label,t){
        ctx.save();
@@ -96,7 +109,7 @@ async function main(){
        const event=hostileEmit(e,kind,dir>0?0:Math.PI);
        if(!event||!Number.isFinite(event.max))throw Error('missing presentation event');
        for(let col=0;col<cols;col++){
-        const t=event.max*col/7;horrorTime=event.t+t;e.phase=0;e.animCue=col===7?0:2;capture(e,face*2+1,col,dir,kind,t);
+        const t=event.max*col/7;horrorTime=event.t+t;e.phase=event.t*2+t*3;e.animCue=col===7?0:2;capture(e,face*2+1,col,dir,kind,t);
        }
       }
       player.x=center.x;player.y=center.y;
