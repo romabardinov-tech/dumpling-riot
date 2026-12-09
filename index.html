@@ -9426,9 +9426,14 @@ function sceneryDensity(room=false){
 function drawSceneryCache(g,canvas,x,y,w,h,view=null){
  const smoothing=g.imageSmoothingEnabled;
  g.imageSmoothingEnabled=canvas.width!==w;
- // Crop in source pixels; preserve the original source-to-world scale.
- // The gutter covers rounded camera translation and bilinear sampling.
- if(view&&w>0&&h>0&&canvas.width>0&&canvas.height>0){
+ // A cropped draw can change Canvas2D sampling at fractional scales.
+ // Only crop an exact, pixel-aligned 1:1 blit; preserve the full draw otherwise.
+ // The gutter covers rounded camera translation and camera shake.
+ const matrix=view&&typeof g.getTransform==='function'?g.getTransform():null;
+ const aligned=matrix&&matrix.a===1&&matrix.d===1&&matrix.b===0&&matrix.c===0&&
+  Number.isInteger(x+matrix.e)&&Number.isInteger(y+matrix.f)&&
+  canvas.width===w&&canvas.height===h;
+ if(aligned&&w>0&&h>0){
   const sx=canvas.width/w,sy=canvas.height/h,pad=4;
   const l=Math.max(0,Math.floor((view.x-x-pad)*sx)),t=Math.max(0,Math.floor((view.y-y-pad)*sy));
   const r=Math.min(canvas.width,Math.ceil((view.x+view.w-x+pad)*sx)),b=Math.min(canvas.height,Math.ceil((view.y+view.h-y+pad)*sy));
