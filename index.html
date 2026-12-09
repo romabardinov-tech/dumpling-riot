@@ -14050,7 +14050,9 @@ function hostileVariantClamp(n){return Math.max(0,Math.min(1,Number.isFinite(n)?
 function hostileVariantPose(e,b,spec,map) {
  const key=hostileVariantKey(e,spec,map);if(!key)return null;
  const q=e.dimensionMob,stage=q?.phase||1,kind=b?.kind||'idle';
- const wind=hostileVariantClamp(b?.wind),hit=hostileVariantClamp(b?.hit),recover=hostileVariantClamp(b?.recover),after=hostileVariantClamp(b?.after);
+ const wind=hostileVariantClamp(b?.wind),hit=hostileVariantClamp(b?.hit),recover=hostileVariantClamp(b?.recover);
+ // Follow-through is signed in hostileLiveBeat and the network pose. Preserve the return swing.
+ const after=Math.max(-1,Math.min(1,Number.isFinite(b?.after)?b.after:0));
  const dir=Number.isFinite(b?.dir)?b.dir:0,dx=b?Math.cos(dir):0,dy=b?Math.sin(dir):0;
  let push=hit*.91-wind*.48+after*.16-recover*.12,raise=wind*.88+hit*.72;
  let armor=null;
