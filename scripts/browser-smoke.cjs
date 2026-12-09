@@ -42,7 +42,18 @@ async function riftHudAudit(browser,url,out){
     assert.equal(before.portal,'portal');assert.equal(before.round,round);assert.ok(before.hazards>0,'actual portal warning fixture');
     for(const [width,height] of [[568,320],[390,844],[640,360],[844,390],[568,320]]){
      await page.setViewportSize({width,height});
-     await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));updateHud();render()});
+     const settle=()=>page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));updateHud();render()});
+     await settle();
+     // Browser viewport changes can emit blur; the game intentionally pauses solo runs on blur.
+     // Exercise the real Resume button instead of mistaking a paused control deck for a broken HUD.
+     const autoPaused=await page.evaluate(()=>state==='pause');
+     if(autoPaused){
+      assert.ok(await page.locator('#pauseOverlay').isVisible(),'automatic pause overlay missing');
+      await page.locator('#resumeBtn').click();
+      await page.waitForFunction(()=>state==='game');
+      await settle();
+     }
+     assert.equal(await page.evaluate(()=>state),'game','rift fixture not in active combat after resize');
      const m=await page.evaluate(()=>{
       const rect=e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}};
       const byId=id=>document.getElementById(id),game=byId('game'),hud=byId('rightHud'),r=rect(game),side=byId('dimensionSide');
@@ -56,7 +67,7 @@ async function riftHudAudit(browser,url,out){
       return {narrow,lane,viewHeight:view.h,logicalHeight:H,contentWidth,contentHeight,arena:r,score:rect(hud),hp:rect(document.querySelector('#hud .panel.hud')),pause:rect(byId('pauseBtn')),sideVisible:visible(side),title:side.querySelector('b').textContent,scoreVisible:visible(hud),scoreText:byId('scoreTxt').textContent,overflow,centerX:p.x,expectedX:W/2,centerY:p.y,expectedY:view.y-camera.y+H/2,active:byId('mobileControls').classList.contains('game-active'),hazards:hazards.length};
      });
      const tag=name+' '+width+'x'+height;
-     rows.push({language,round,width,height,...m});
+     rows.push({language,round,width,height,autoPaused,...m});
      assert.ok(m.active&&m.sideVisible&&m.scoreVisible&&m.title,tag+' hidden HUD');
      assert.equal(m.scoreText,'9876543',tag+' lost score');
      assert.ok(m.score.left>=-1&&m.score.top>=-1&&m.score.right<=width+1&&m.score.bottom<=height+1,tag+' HUD outside viewport');
@@ -81,6 +92,7 @@ async function riftHudAudit(browser,url,out){
       assert.equal(phase.paused.lane,phase.before.lane,tag+' lane collapsed during pause');
       assert.deepEqual(phase.paused.geometry,phase.before.geometry,tag+' arena moved during pause');
       assert.equal(phase.resumed.state,'game',tag+' resume failed');
+      assert.equal(phase.resumed.active,true,tag+' controls not restored after resume');
       assert.deepEqual(phase.resumed.geometry,phase.before.geometry,tag+' arena moved after resume');
      }else assert.equal(m.lane,'',tag+' narrow lane leaked into other layout');
      if(width===568&&height===320)await page.screenshot({path:path.join(out,'rift-'+name+'.png')});
