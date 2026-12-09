@@ -57,10 +57,25 @@ async function main(){
     }
     let warnings=null;
     if(scene.round){
-     warnings=await page.evaluate(()=>{dimensionAttack(dimension);updateHud();render();const v=battleProjection();return {total:hazards.length,visible:hazards.filter(h=>Math.abs(h.x-camera.x)<=W/2+h.radius&&Math.abs(h.y-v.y)<=v.h/2+h.radius).length}});
-     assert.ok(warnings.total>0,'missing production portal warnings');
+     warnings=await page.evaluate(()=>{
+      dimensionAttack(dimension);updateHud();
+      const v=battleProjection(),view={x:camera.x-W/2,y:v.y-v.h/2,w:W,h:v.h};
+      const eligible=hazards.filter(h=>h.kind==='dimension'&&h.damage>0&&h.radius>0&&h.remaining>0&&!h.source?.dead);
+      const visible=eligible.filter(h=>visibleWorld(h,view,h.radius));
+      // Observe the actual top-layer rendering path, not just hazard array length.
+      const original=paintHazardReadability,drawn=new Set();
+      try{
+       paintHazardReadability=function(g,h,...args){if(visible.includes(h))drawn.add(h);return original(g,h,...args)};
+       render();
+      }finally{paintHazardReadability=original}
+      return {total:hazards.length,eligible:eligible.length,visible:visible.length,drawn:drawn.size};
+     });
+     assert.ok(warnings.eligible>0,'missing active damaging portal warnings');
+     assert.ok(warnings.visible>0,'no active warning intersects the visible world');
+     assert.equal(warnings.drawn,warnings.visible,'visible warning skipped by top-layer renderer');
      await page.screenshot({path:path.join(out,scene.name+'-warnings.png')});
     }
+    assert.deepEqual(assetErrors,[],'failed same-origin asset requests');
     assert.deepEqual(errors,[],'runtime errors');
     rows.push({scene:scene.name,...info,warnings,assetErrors,errors});report();console.log(JSON.stringify(rows.at(-1)));
    }catch(e){rows.push({scene:scene.name,error:String(e),errors,assetErrors});report();await page.screenshot({path:path.join(out,scene.name+'-failure.png')}).catch(()=>{});throw e}
