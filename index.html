@@ -23951,18 +23951,22 @@ function hostileLiveBeat(e){
  if(isOnlineGuest&&onlineMode&&e.hPose!==undefined)return hostileGuestBeat(e);
  const phase=e.stage??e.dimensionMob?.phase??1,q=hostileMarks.get(e);
  const live=q&&horrorTime>=q.last?q:null;
+ // A keeper can start a real attack on the same tick as its transformation.
+ // An active, source-owned dimension warning must remain readable.
+ const keeperWarning=e.dimensionMob?.guardian&&live?.pending.some(m=>m.kind==='dimension'&&m.h.remaining>0&&hazards.includes(m.h));
  let chosen=null,rank=-1;
  if(live)for(const a of live.releases){
   if(horrorTime-a.t>=a.max||a.phase!==phase)continue;
+  if(a.kind==='phase'&&keeperWarning)continue;
   const r=hostilePoseRank[a.kind]??4;
   if(r>=rank){rank=r;chosen=a}
  }
  if(chosen&&(rank>=4||!e.committedLunge&&!e.charge&&!e.volley)){
   if(rank<=3&&live?.pending.some(m=>m.h.remaining>0&&m.phase===phase&&hazards.includes(m.h)))chosen=null;
   if(chosen){const t=hostileUnit((horrorTime-chosen.t)/chosen.max),m=1-hostileEase(t);
-   // A boss phase change is a transformation, not an attack release.
-   if(e.type==='boss'&&chosen.kind==='phase')return hostilePose('phase',chosen.dir,phase,chosen.index,t,Math.sin(t*Math.PI),0,0,0,chosen.targetX,chosen.targetY);
-   return hostilePose(chosen.kind,chosen.dir,phase,chosen.index,t,chosen.kind==='phase'?Math.sin(t*Math.PI):0,m,Math.sin(t*Math.PI*.85),Math.sin(t*Math.PI*2)*m,chosen.targetX,chosen.targetY)}
+   // Phase changes (bosses and dimension keepers) are not attack releases.
+   if(chosen.kind==='phase')return hostilePose('phase',chosen.dir,phase,chosen.index,t,Math.sin(t*Math.PI),0,0,0,chosen.targetX,chosen.targetY);
+   return hostilePose(chosen.kind,chosen.dir,phase,chosen.index,t,0,m,Math.sin(t*Math.PI*.85),Math.sin(t*Math.PI*2)*m,chosen.targetX,chosen.targetY)}
  }
  if(e.committedLunge){
   const a=e.committedLunge,c=committedLungeProfiles[e.type],dir=Math.atan2(a.y-a.fromY,a.x-a.fromX);
