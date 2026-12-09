@@ -78,6 +78,23 @@ async function main(){
     }
     let load=null;
     if(stress){
+     const cropParity=await page.evaluate(()=>{
+      const make=(w,h)=>{const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;return canvas};
+      let cases=0,maxDelta=0,changedPixels=0,totalPixels=0;
+      for(const density of [1,1.25,1.5,2]){
+       const src=make(256*density,192*density),sg=src.getContext('2d');
+       const img=sg.createImageData(src.width,src.height);
+       for(let y=0;y<src.height;y++)for(let x=0;x<src.width;x++){const i=(y*src.width+x)*4;img.data[i]=(x*13+y*7)%256;img.data[i+1]=(x*3+y*17)%256;img.data[i+2]=(x*9+y*5)%256;img.data[i+3]=255}sg.putImageData(img,0,0);
+       for(const raster of [1,1.5,2])for(const offset of [[-2.4,-3.6],[31.5,47.25],[175.4,134.8],[252,188]]){
+        const view={x:offset[0]+10,y:offset[1]+20,w:80,h:60};
+        const renderTest=crop=>{const target=make(80*raster,60*raster),g=target.getContext('2d');g.setTransform(raster,0,0,raster,-Math.round(view.x)*raster,-Math.round(view.y)*raster);g.imageSmoothingEnabled=false;drawSceneryCache(g,src,10,20,256,192,crop?view:null);if(g.imageSmoothingEnabled)throw Error('smoothing state leaked');return g.getImageData(0,0,target.width,target.height).data};
+        const full=renderTest(false),cropped=renderTest(true);cases++;
+        for(let i=0;i<full.length;i+=4){let d=0;for(let j=0;j<4;j++)d=Math.max(d,Math.abs(full[i+j]-cropped[i+j]));maxDelta=Math.max(maxDelta,d);if(d>2)changedPixels++;totalPixels++}
+       }
+      }
+      return {cases,maxDelta,changedPixels,totalPixels};
+     });
+     assert.equal(cropParity.changedPixels,0,'visible terrain changed by cropped blit: '+JSON.stringify(cropParity));
      load=await page.evaluate(async({round})=>{
       const v=battleProjection(),view={x:camera.x-W/2,y:v.y-v.h/2,w:W,h:v.h};
       if(!round){
@@ -110,6 +127,7 @@ async function main(){
       const summary=values=>{const sorted=[...values].sort((a,b)=>a-b);return {n:sorted.length,p50:sorted[Math.ceil(sorted.length*.5)-1],p95:sorted[Math.ceil(sorted.length*.95)-1],max:sorted.at(-1)}};
       return {counts,renderSubmissionMs:summary(samples),rafIntervalMs:summary(intervals),controlledRenderOnly:true};
      },scene);
+     load.cropParity=cropParity;
      assert.ok(load.counts.visibleProjectiles>=32,'stress scene lacks visible projectiles');
      assert.ok(load.counts.particles<=load.counts.particleCap,'particle budget exceeded');
      if(!scene.round)assert.ok(load.counts.visibleEnemies>=12,'stress scene lacks visible enemies');
