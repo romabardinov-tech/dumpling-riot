@@ -1,0 +1,35 @@
+name: Combat CPU profile analysis
+on:
+  push:
+    branches:
+      - fix/visual-polish-stage-0
+    paths:
+      - qa/summarize-combat-cpu.cjs
+      - .github/workflows/combat-cpu-analysis.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  summarize:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: combat-pacing-*-trace
+          path: pacing-input
+          run-id: 48360535423
+          github-token: ${{ github.token }}
+      - name: Summarize CPU samples
+        run: node qa/summarize-combat-cpu.cjs pacing-input pacing-summary.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: combat-cpu-summary
+          path: pacing-summary.json
+          if-no-files-found: warn
