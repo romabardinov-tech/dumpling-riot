@@ -18957,9 +18957,13 @@ function wardenLightShape(aim,low,phase){
 }
 function paintWardenLight(g,aim,low,phase){
  if(!horrorFx)return;const q=wardenLightShape(aim,low,reduceMotion?0:phase);g.save();g.rotate(q.angle);
- // Bounded, low-opacity stepped cone; does not hide enemies or warning circles.
- for(let i=0;i<3;i++){const x=11+i*12,w=12+i*9;g.globalAlpha=q.alpha*(1-i*.22);g.fillStyle='#eac783';g.fillRect(x,-w/2,12,w)}
- g.globalAlpha=q.alpha*.3;g.fillStyle='#eac783';g.fillRect(47,-19,q.length-47,38);g.restore();
+ // Low-opacity tapered lantern light: a connected silhouette instead of four
+ // detached-looking rectangular patches. No extra light radius or warning overlap.
+ const beam=g.createLinearGradient(11,0,q.length,0);
+ beam.addColorStop(0,'rgba(234,199,131,0)');beam.addColorStop(.14,'rgba(234,199,131,1)');
+ beam.addColorStop(.63,'rgba(234,199,131,.58)');beam.addColorStop(1,'rgba(234,199,131,0)');
+ g.globalAlpha=q.alpha*.82;g.fillStyle=beam;g.beginPath();g.moveTo(11,-4);g.lineTo(q.length,-19);g.lineTo(q.length,19);g.lineTo(11,4);g.closePath();g.fill();
+ g.globalAlpha=q.alpha*.18;g.beginPath();g.moveTo(11,-2);g.lineTo(q.length,-9);g.lineTo(q.length,9);g.lineTo(11,2);g.closePath();g.fill();g.restore();
 }
 function paintWardenStar(g,x,y,col){g.fillStyle=col;g.fillRect(x-1,y-3,2,7);g.fillRect(x-3,y-1,7,2);g.fillStyle='#fff5d0';g.fillRect(x,y,1,1)}
 function paintWardenAttack(g,slot,angle,t){
