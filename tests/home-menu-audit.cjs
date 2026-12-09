@@ -8,7 +8,7 @@ for(const id of ['startBtn','continueRunBtn','discardRunBtn','checkpointNotice']
 for(const id of ['altarHome','journalHome','dailyHome','abyssHome','settingsHome'])check(home.includes('id="'+id+'"'));
 new Function('check',section('function menuViewAllowed(', "document.querySelectorAll('[data-open-menu]').forEach(b=>b.addEventListener")+`
 const names=['home','hero','map','mode','altar','journal','settings'],panels=names.map(x=>({dataset:{menuPanel:x},hidden:true})),menu={dataset:{view:'home'},querySelector:()=>null},bar={},body={},title={},lang='en',L=x=>x,renderJournal=()=>{};
-const document={querySelectorAll:s=>s==='[data-menu-tab]'?[]:panels,getElementById:k=>({menu,menuBody:body,menuBackBar:bar,menuCurrentTitle:title}[k])};
+const document={querySelectorAll:s=>s==='[data-menu-tab]'?[]:panels,getElementById:k=>({menu,menuBody:body,menuBackBar:bar,menuCurrentTitle:title,menuBack:{focus(options){check(options.preventScroll===true)}}}[k])};
 for(const name of names){check(setMenuTab(name));check(panels.filter(p=>!p.hidden).length===1);check(panels.find(p=>!p.hidden).dataset.menuPanel===name);check(bar.hidden===(name==='home'))}
 check(setMenuTab('settings')&&title.textContent==='Settings');check(!setMenuTab('invalid'));
 `)(check);
