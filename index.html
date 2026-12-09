@@ -7457,21 +7457,21 @@ function basementFullPlan(){
    const k=q.props[n],im=basementFullArt[k];if(!im)continue;
    const near=x0+(x1-x0)*(n+1)/(q.props.length+1),big=n===0?138:106;
    let best=null,score=Infinity;
-   function tryAt(x,y,w,h,cost){
+   function tryAt(x,y,w,h,cost,facing){
     if(cost>=score||!basementFullSolid(x,y,w,h)||a.some(p=>x<p.x+p.w+8&&x+w+8>p.x&&y<p.y+p.h+4&&y+h+4>p.y))return;
-    best={zone,key:k,x,y,w,h};score=cost;
+    best={zone,key:k,x,y,w,h,facing};score=cost;
    }
    for(const maxW of [big,Math.round(big*.76),Math.round(big*.54),47]){
     const s=Math.min(maxW/im.naturalWidth,(maxW===47?36:89)/im.naturalHeight),w=Math.ceil(im.naturalWidth*s),h=Math.ceil(im.naturalHeight*s);
     const shrink=(big-maxW)*.95;
     for(let cx=x0+24;cx<x1-22;cx+=8){
      const x=Math.round(cx-w/2);if(x<x0-12||x+w>x1+12)continue;
-     if(mazeCell(cx>>5,t))tryAt(x,y0-h-1,w,h,Math.abs(cx-near)+shrink);
-     if(mazeCell(cx>>5,b-1))tryAt(x,y1+1,w,h,42+Math.abs(cx-near)*.60+shrink);
+     if(mazeCell(cx>>5,t))tryAt(x,y0-h-1,w,h,Math.abs(cx-near)+shrink,'s');
+     if(mazeCell(cx>>5,b-1))tryAt(x,y1+1,w,h,42+Math.abs(cx-near)*.60+shrink,'n');
     }
     for(let cy=y0+26;cy<y1-21;cy+=10){const y=Math.round(cy-h/2),cost=65+Math.abs(cy-(y0+y1)/2)*.55+shrink;
-     if(mazeCell(l,cy>>5))tryAt(x0-w-1,y,w,h,cost);
-     if(mazeCell(r-1,cy>>5))tryAt(x1+1,y,w,h,cost+1);}
+     if(mazeCell(l,cy>>5))tryAt(x0-w-1,y,w,h,cost,'e');
+     if(mazeCell(r-1,cy>>5))tryAt(x1+1,y,w,h,cost+1,'w');}
    }
    if(best)a.push(best);
   }
@@ -7489,7 +7489,14 @@ function paintBasementFullTerrain(g,left,top,width,height){
    const x=cx*32,y=cy*32,z=terrainHash(cx,cy,829),n=basementFullZone(cx,cy),q=basementFullZones[n];
    const up=mazeCell(cx,cy-1),lo=mazeCell(cx,cy+1),a=mazeCell(cx-1,cy),b=mazeCell(cx+1,cy);
    if(!mazeCell(cx,cy)){
-    if(!wallworkMazeCell(g,'basement',cx,cy)&&mazeCell(cx,cy+2))wallworkBacking(g,'basement',cx,cy);
+    if(!wallworkMazeCell(g,'basement',cx,cy)&&mazeCell(cx,cy+2)){
+     wallworkBacking(g,'basement',cx,cy);
+     // Quiet second plane: pipe run behind the exposed wall, inside the original solid mask.
+     const py=y+9+Math.floor(terrainHash(0,cy,1971)*7);
+     R('#111d2494',x,y+3,32,25);
+     R('#101b22ba',x,py,32,5);R('#607d783d',x,py+1,32,1);
+     if(cx%5===2){R('#18262bb5',x+11,py-2,7,9);R('#84958b40',x+12,py-1,2,7);}
+    }
     continue;
    }
    R(q.floor[z>.75?2:z>.24?1:0],x,y,32,32);
@@ -7561,7 +7568,10 @@ function paintBasementFullTerrain(g,left,top,width,height){
  for(const p of basementFullPlacements){
   if(p.x+p.w<left||p.x>xmax||p.y+p.h<top||p.y>ymax)continue;
   if(p.key==='sewer-gate')seamSewerGate(g,basementFullArt[p.key],p);
-  else setScenery(g,basementFullArt[p.key],'basement',p.x,p.y,p.w,p.h,'s',['sluice','grille-pit'].includes(p.key)?.51:0);
+  else {
+   // Side-mounted equipment uses its actual orientation for the existing contact shadow.
+   setScenery(g,basementFullArt[p.key],'basement',p.x,p.y,p.w,p.h,p.facing,['sluice','grille-pit'].includes(p.key)?.51:0);
+  }
  }
 }
 function basementFullLightAt(i){
