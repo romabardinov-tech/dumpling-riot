@@ -7387,8 +7387,14 @@ function indRefineTile(g,id,x,y,cx,cy,zone,z){
   key=zone!==2&&zone!==6&&z>.955?'bas-drain':z>.69?'bas-dirty':'bas-floor';
   opacity=zone===1||zone===3||zone===5?.63:.53;
  }else if(id==='foodcourt'){
-  if(zone===0||zone===7){key=z>.78?'mall-dirty':'mall-floor';opacity=.27}
-  else {key=z>.84&&((cx+cy)%3!==0)?'mall-reflect':z>.65?'mall-dirty':'mall-floor';opacity=.57}
+  // Material atlas follows the same zone styles as paintMallFullTerrain.
+  const style=mallFullZones[zone]?.style;
+  const wear=terrainHash(cx,cy,1993),patch=.5+.5*Math.sin(cx*.21+cy*.13)*Math.cos(cy*.19-cx*.17);
+  if(style==='carpet')return; // Preserve woven marks; a stone atlas would erase the material distinction.
+  if(style==='polish'&&z>.84&&patch>.45&&wear>.36){key='mall-reflect';opacity=.43+patch*.12}
+  else {key=z>.65?'mall-dirty':'mall-floor';opacity=style==='grout'?.48:.55}
+  indAtlasPaint(g,key,x,y,32,32,opacity,wear>.5);
+  return;
  }else{
   key=z>.65?'fac-dirty':'fac-floor';opacity=.63;
  }
