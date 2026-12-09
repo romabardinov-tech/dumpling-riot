@@ -9756,9 +9756,14 @@ function seamCloseBacking(g,id,i,j,extra=0){
  g.drawImage(sample,(i%6)*64,0,64,64,x,y,32,32);
  wallworkColor(g,x,y,32,32,id==='kitchen'?'#27202326':'#28212612',id==='kitchen'?'#231d2178':'#1b171b63');
  if(id==='slaughter'){
-  const yy=y+9+(j%2)*7;
-  dxRect(g,'#1c181cdc',x,yy,32,4);dxRect(g,'#78605070',x,yy+1,32,1);
-  if(i%3===0){dxRect(g,'#1b171c',x+4,y,4,32);dxRect(g,'#82645768',x+4,y+3,1,25);}
+  // Backing is a recessed technical bay, not another equally bright wall face.
+  const row=terrainHash(0,j,2017),yy=y+8+Math.floor(row*10);
+  dxRect(g,'#141217c9',x,y+3,32,24);
+  dxRect(g,'#2d2528c0',x,y+5,32,3);
+  dxRect(g,'#171519ed',x,yy,32,5);dxRect(g,extra?'#68524735':'#78605060',x,yy+1,32,1);
+  const bay=Math.floor(i/6),support=bay*6+1+Math.floor(terrainHash(bay,j,2019)*3);
+  if(i===support){dxRect(g,'#1b171c',x+4,y,6,32);dxRect(g,extra?'#82645735':'#82645768',x+4,y+3,1,25);}
+  if(extra)wallworkColor(g,x,y,32,32,'#100e1538','#100e1580');
  }else if(s>.66)dxLine(g,'#6b554363',.9,[x+3,y+6,x+11,y+7,x+17,y+5,x+28,y+6]);
  g.restore();districtWallRelief(g,id,i,j,false,false,false,false,true);
 }
@@ -9960,7 +9965,7 @@ function districtWallRelief(g,id,i,j,n,e,s,w,deep=false){
   }
  }else if(id==='slaughter'){
   // Beam spacing and fasteners break the cloned sheet-metal grid, but don't open a visual doorway.
-  const brace=(i+j%2)%6===1;
+  const bay=Math.floor(i/6),brace=i===bay*6+1+Math.floor(terrainHash(bay,j,2019)*3);
   if(brace){
    r('#201c20',8,0,14,32);r(edge+'83',9,0,1.4,32);r(ink,12,0,7,32);r('#231e20b1',18,0,3,32);
    for(const b of [7,24]){r('#1a181b',13,b,4,3);r(edge+'91',13,b,2,1.3);}
