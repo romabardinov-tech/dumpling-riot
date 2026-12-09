@@ -71,6 +71,17 @@ async function riftHudAudit(browser,url,out){
       assert.ok(m.lane,tag+' missing lane');
       assert.equal(m.viewHeight,m.logicalHeight,tag+' changed landscape projection');
       assert.ok(m.contentWidth>=width*.60,tag+' arena became too narrow');
+      const phase=await page.evaluate(()=>{
+       const game=document.getElementById('game'),score=document.getElementById('rightHud');
+       const snapshot=()=>{const r=game.getBoundingClientRect(),s=score.getBoundingClientRect();return {state,active:document.getElementById('mobileControls').classList.contains('game-active'),lane:getComputedStyle(game).getPropertyValue('--dr-rift-lane').trim(),geometry:[r.x,r.y,r.width,r.height,s.x,s.y,s.width,s.height]}};
+       const before=snapshot();togglePause();const paused=snapshot();togglePause();return {before,paused,resumed:snapshot()};
+      });
+      assert.equal(phase.paused.state,'pause',tag+' pause failed');
+      assert.equal(phase.paused.active,false,tag+' controls still active during pause');
+      assert.equal(phase.paused.lane,phase.before.lane,tag+' lane collapsed during pause');
+      assert.deepEqual(phase.paused.geometry,phase.before.geometry,tag+' arena moved during pause');
+      assert.equal(phase.resumed.state,'game',tag+' resume failed');
+      assert.deepEqual(phase.resumed.geometry,phase.before.geometry,tag+' arena moved after resume');
      }else assert.equal(m.lane,'',tag+' narrow lane leaked into other layout');
      if(width===568&&height===320)await page.screenshot({path:path.join(out,'rift-'+name+'.png')});
      assert.deepEqual(errors,[],tag+' runtime errors');
