@@ -1,0 +1,45 @@
+name: Portal readability verification
+on:
+  push:
+    branches: [fix/portal-combat-readability]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm test
+  visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [desktop, phone]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned Playwright
+        run: npm install --prefix "$RUNNER_TEMP/visual-test" --no-audit --no-fund playwright@1.51.1
+      - name: Install Chromium
+        run: '"$RUNNER_TEMP/visual-test/node_modules/.bin/playwright" install --with-deps chromium'
+      - name: Verify ten worlds and early rift tags
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/visual-test/node_modules/playwright
+        run: |
+          node --check scripts/browser-visual-audit.cjs
+          node scripts/browser-visual-audit.cjs ${{ matrix.profile }} --stress
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: portal-readability-${{ matrix.profile }}
+          path: browser-results/visual-${{ matrix.profile }}-stress/
+          if-no-files-found: warn
+          retention-days: 7
