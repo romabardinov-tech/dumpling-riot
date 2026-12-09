@@ -38,7 +38,8 @@ jobs:
       - name: Install isolated Playwright
         run: npm install --prefix "$RUNNER_TEMP/rift-test" --no-audit --no-fund playwright@1.51.1
       - name: Install browser
-        run: "$RUNNER_TEMP/rift-test/node_modules/.bin/playwright" install --with-deps ${{ matrix.engine }}
+        run: |
+          "$RUNNER_TEMP/rift-test/node_modules/.bin/playwright" install --with-deps ${{ matrix.engine }}
       - name: Test targeted portal HUD
         run: |
           export PLAYWRIGHT_MODULE="$RUNNER_TEMP/rift-test/node_modules/playwright"
