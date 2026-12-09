@@ -1,0 +1,115 @@
+name: Full candidate regression
+on:
+  push:
+    branches:
+      - fix/visual-polish-stage-0
+    paths:
+      - index.html
+      - sw.js
+      - package.json
+      - manifest.webmanifest
+      - capacitor.config.json
+      - scripts/**
+      - tests/**
+      - assets/**
+      - .github/workflows/full-candidate-regression.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: full-candidate-regression-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run every unit suite
+        run: |
+          set -o pipefail
+          mkdir -p regression-results
+          npm test | tee regression-results/unit.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: regression-unit
+          path: regression-results/
+          if-no-files-found: warn
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned Playwright
+        run: npm install --prefix "$RUNNER_TEMP/full-test" --no-audit --no-fund playwright@1.51.1
+      - name: Install browser
+        run: '"$RUNNER_TEMP/full-test/node_modules/.bin/playwright" install --with-deps ${{ matrix.engine }}'
+      - name: Execute full browser suite
+        run: |
+          set -o pipefail
+          mkdir -p browser-results/${{ matrix.engine }}
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/full-test/node_modules/playwright"
+          npm run test:browser -- ${{ matrix.engine }} 2>&1 | tee browser-results/${{ matrix.engine }}/regression.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: regression-browser-${{ matrix.engine }}
+          path: browser-results/${{ matrix.engine }}/
+          if-no-files-found: warn
+          retention-days: 7
+  mobile-bundle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify offline-release bundle
+        run: |
+          npm run build:mobile
+          npm run check:mobile
+          mkdir -p regression-results
+          cp www/build-profile.json regression-results/offline-release.json
+      - name: Install only pinned PeerJS for online-dev profile
+        run: |
+          npm install --prefix "$RUNNER_TEMP/mobile-test" --no-audit --no-fund peerjs@1.5.4
+          mkdir -p node_modules
+          ln -s "$RUNNER_TEMP/mobile-test/node_modules/peerjs" node_modules/peerjs
+      - name: Verify online-dev bundle (not for distribution)
+        run: |
+          npm run build:mobile:online-dev
+          npm run check:mobile -- --online-dev
+          cp www/build-profile.json regression-results/online-dev.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: regression-mobile-profiles
+          path: regression-results/
+          if-no-files-found: warn
+  gate:
+    runs-on: ubuntu-24.04
+    if: always()
+    needs: [unit, browser, mobile-bundle]
+    steps:
+      - name: Require all regression jobs
+        env:
+          UNIT: ${{ needs.unit.result }}
+          BROWSER: ${{ needs.browser.result }}
+          MOBILE: ${{ needs.mobile-bundle.result }}
+        run: |
+          printf 'unit=%s browser=%s mobile-bundle=%s\n' "$UNIT" "$BROWSER" "$MOBILE"
+          test "$UNIT" = success
+          test "$BROWSER" = success
+          test "$MOBILE" = success
