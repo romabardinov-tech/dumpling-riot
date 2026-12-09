@@ -203,6 +203,11 @@ async function main(){
      assert.ok(load.counts.particles<=load.counts.particleCap,'particle budget exceeded');
      if(!scene.round)assert.ok(load.counts.visibleEnemies>=12,'stress scene lacks visible enemies');
      for(const m of [load.renderSubmissionMs,load.rafIntervalMs])assert.ok(m.n>=120&&Number.isFinite(m.p95)&&Number.isFinite(m.p99)&&m.p99>=m.p95&&m.p95>=0,'invalid timing sample');
+     // The stress fixture changes wave directly while the game loop is frozen.
+     // Synchronize and verify the actual HUD before saving evidence.
+     load.hud=await page.evaluate(()=>{updateHud();render();return {wave,displayedWave:Number(document.getElementById('waveTxt').textContent),displayedEnemies:document.getElementById('targetTxt').textContent};});
+     assert.equal(load.hud.wave,scene.round||100,'stress wave fixture mismatch');
+     assert.equal(load.hud.displayedWave,load.hud.wave,'stale stress HUD');
      await page.screenshot({path:path.join(out,scene.name+'-stress.png')});
     }
     assert.deepEqual(assetErrors,[],'failed same-origin asset requests');
