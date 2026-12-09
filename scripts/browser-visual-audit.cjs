@@ -175,6 +175,28 @@ async function main(){
       return {counts,renderSubmissionMs:summary(samples),rafIntervalMs:summary(intervals),controlledRenderOnly:true};
      },scene);
      load.cropParity=cropParity;
+     load.readability=await page.evaluate(()=>{
+      const view={x:0,y:0,w:480,h:270},hero={x:240,y:140,dead:false};
+      const make=(text,x,y,priority)=>({text,x,y,hw:25,hh:5,priority});
+      const candidates=[make('overlapping elite',70,70,2),make('priority pursuer',75,72,4),make('free champion',130,100,3),make('hero overlap',240,125,4),make('clipped',8,60,4)];
+      const picked=selectArenaNames(candidates,view,[hero]).map(q=>q.text);
+      if(JSON.stringify(picked)!==JSON.stringify(['priority pursuer','free champion']))throw Error('name selection priority/overlap: '+JSON.stringify(picked));
+      if(heroCrowded(hero,[])||heroCrowded(hero,[{x:270,y:140}])||!heroCrowded(hero,[{x:250,y:140}])||!heroCrowded(hero,[{x:270,y:140},{x:210,y:140}])||heroCrowded({...hero,dead:true},[{x:240,y:140}]))throw Error('crowd cue threshold');
+      const p=player,localEnemy=enemies.find(e=>!e.dead);
+      if(!localEnemy)throw Error('readability fixture needs enemy');
+      const before={x:localEnemy.x,y:localEnemy.y},originalCue=paintCrowdedHeroCue,originalWarning=paintHazardReadability;
+      const events=[];
+      try{
+       localEnemy.x=p.x+6;localEnemy.y=p.y+6;
+       paintCrowdedHeroCue=function(g,q){events.push('cue');return originalCue(g,q)};
+       paintHazardReadability=function(g,h,...args){events.push('warning');return originalWarning(g,h,...args)};
+       render();
+      }finally{Object.assign(localEnemy,before);paintCrowdedHeroCue=originalCue;paintHazardReadability=originalWarning}
+      if(events.filter(x=>x==='cue').length!==1)throw Error('actual crowded hero cue missing');
+      if(events.indexOf('warning')>=0&&events.indexOf('warning')<events.indexOf('cue'))throw Error('hero cue painted over warnings');
+      render();
+      return {selected:picked,collisionChecks:5,actualCue:true,warningOrder:events.includes('warning')?'verified':'not present'};
+     });
      assert.ok(load.counts.visibleProjectiles>=32,'stress scene lacks visible projectiles');
      assert.ok(load.counts.particles<=load.counts.particleCap,'particle budget exceeded');
      if(!scene.round)assert.ok(load.counts.visibleEnemies>=12,'stress scene lacks visible enemies');
