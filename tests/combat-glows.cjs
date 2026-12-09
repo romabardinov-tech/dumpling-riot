@@ -8,6 +8,14 @@ const shots=Array.from({length:100},(_,i)=>({x:20+(i%10)*48,y:24+Math.floor(i/10
 check(selectCombatGlows(rings,shots,view,false).length===0);
 const lights=selectCombatGlows(rings,shots,view,true);
 check(lights.length===6);check(lights.some(q=>q.kind==='fire'));check(lights.some(q=>q.kind==='enemy'));
+check(lights.filter(q=>q.kind==='enemy').length>=2);
+const overlapping=Array.from({length:30},(_,i)=>({x:24+(i%6)*48,y:24,r:30,life:1,maxlife:1,artHero:'scar',element:'fire'}));
+const threatening=[{x:24,y:24,life:1,enemy:true},{x:72,y:24,life:1,enemy:true}];
+const contested=selectCombatGlows(overlapping,threatening,view,true);
+check(contested.length===6);check(contested[0].kind==='enemy'&&contested[1].kind==='enemy');
+check(contested.filter(q=>q.kind==='enemy').length===2);
+check(selectCombatGlows([], [{x:24,y:24,life:NaN,enemy:true},{x:72,y:24,life:Infinity,artHero:'scar'}],view,true).length===0);
+
 check(new Set(lights.map(q=>Math.floor(q.x/48)+':'+Math.floor(q.y/48))).size===lights.length);
 for(const q of lights){check(q.alpha>0&&q.alpha<=.14);check(q.r>=16&&q.r<=65)}
 check(selectCombatGlows([{x:900,y:900,r:10,life:1,maxlife:1,artHero:'scar'}],[],view,true).length===0);

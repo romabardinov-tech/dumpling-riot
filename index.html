@@ -23577,24 +23577,31 @@ const combatGlowPalette={fire:'#ff9860',poison:'#a2db75',frost:'#8ed9ff',shock:'
 const combatGlowLimit=10,combatGlowScan=160;
 function selectCombatGlows(ringList,shotList,view,enabled){
  if(!enabled)return [];
- const lights=[],cells=new Set();
+ const lights=[],cells=new Set(),limit=shotList.length>25||ringList.length>16?6:combatGlowLimit;
  const add=(q,kind,r,alpha)=>{
-  if(lights.length>=(shotList.length>25||ringList.length>16?6:combatGlowLimit)||!Number.isFinite(q.x)||!Number.isFinite(q.y)||!Number.isFinite(r)||!Number.isFinite(alpha)||r<=0||alpha<=0)return false;
+  if(lights.length>=limit||!Number.isFinite(q.x)||!Number.isFinite(q.y)||!Number.isFinite(r)||!Number.isFinite(alpha)||r<=0||alpha<=0)return false;
   if(q.x+r<view.x||q.x-r>view.x+view.w||q.y+r<view.y||q.y-r>view.y+view.h)return false;
   const cell=Math.floor(q.x/48)+':'+Math.floor(q.y/48);if(cells.has(cell))return false;
   cells.add(cell);lights.push({x:q.x,y:q.y,r,alpha,kind});return true;
  };
- // Prioritize large attack impacts, reserve room for hostile shots.
- for(let i=ringList.length-1,n=0;i>=0&&n<combatGlowScan&&lights.length<5;i--,n++){
-  const q=ringList[i];if(!q.artHero||!Number.isFinite(q.r)||!Number.isFinite(q.maxlife)||q.maxlife<=0||q.life<=0)continue;
+ // Reserve two cells for hostile projectiles before optional friendly effects.
+ let shotIndex=shotList.length-1,scanned=0;
+ const hostileUntil=target=>{
+  for(;shotIndex>=0&&scanned<combatGlowScan&&lights.length<target;shotIndex--,scanned++){
+   const q=shotList[shotIndex];if(!q.enemy||!Number.isFinite(q.life)||q.life<=0)continue;
+   add(q,'enemy',19,.12);
+  }
+ };
+ hostileUntil(2);
+ const ringTarget=Math.min(limit,lights.length+Math.min(5,limit-lights.length));
+ for(let i=ringList.length-1,n=0;i>=0&&n<combatGlowScan&&lights.length<ringTarget;i--,n++){
+  const q=ringList[i];if(!q.artHero||!Number.isFinite(q.r)||!Number.isFinite(q.life)||!Number.isFinite(q.maxlife)||q.maxlife<=0||q.life<=0)continue;
   const kind=Object.hasOwn(combatGlowPalette,q.element)?q.element:'physical',fade=Math.min(1,Math.max(0,q.life/q.maxlife));
   add(q,kind,Math.max(18,Math.min(65,q.r+14)),.14*fade);
  }
- for(let i=shotList.length-1,n=0;i>=0&&n<combatGlowScan&&lights.length<8;i--,n++){
-  const q=shotList[i];if(!q.enemy||q.life<=0)continue;add(q,'enemy',19,.12);
- }
- for(let i=shotList.length-1,n=0;i>=0&&n<combatGlowScan&&lights.length<combatGlowLimit;i--,n++){
-  const q=shotList[i];if(q.enemy||!q.artHero||q.life<=0)continue;
+ hostileUntil(Math.min(8,limit));
+ for(let i=shotList.length-1,n=0;i>=0&&n<combatGlowScan&&lights.length<limit;i--,n++){
+  const q=shotList[i];if(q.enemy||!q.artHero||!Number.isFinite(q.life)||q.life<=0)continue;
   const kind=Object.hasOwn(combatGlowPalette,q.element)?q.element:'physical';add(q,kind,Math.max(16,Math.min(28,(q.r||2)*4+8)),.13);
  }
  return lights;
