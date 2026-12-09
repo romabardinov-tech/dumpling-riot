@@ -1,6 +1,6 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-title Dumpling Riot - Beyond the Wall
+title Dumpling Riot - Field Notes 0.82.34
 pushd "%~dp0" 2>nul || goto folder
 if not exist "serve.cjs" goto extract
 if not exist "index.html" goto extract
@@ -9,7 +9,7 @@ set "DR_PORT=8095"
 set "DR_NODE=%ProgramFiles%\nodejs\node.exe"
 if not exist "%DR_NODE%" set "DR_NODE=node.exe"
 "%DR_NODE%" --version >nul 2>&1 || goto missing
-echo Dumpling Riot 0.82.19
+echo Dumpling Riot 0.82.34
 echo Game address: http://127.0.0.1:8095/
 echo Keep this window open while playing.
 "%DR_NODE%" "%CD%\serve.cjs" --open

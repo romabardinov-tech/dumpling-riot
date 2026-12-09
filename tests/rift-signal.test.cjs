@@ -1,0 +1,22 @@
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const h=fs.readFileSync('index.html','utf8');
+const lib=h.slice(h.indexOf('function riftSignalPlan('),h.indexOf('function polishWarningBeat('));
+new Function('a', 'const TAU=Math.PI*2,clamp=(n,x,y)=>Math.min(y,Math.max(x,n));'+lib+`
+const view={x:0,y:0,w:480,h:260},h={x:100,y:100,radius:36,remaining:.7,duration:1,damage:12};
+const plan=(mark,list,kind='portal')=>riftSignalPlan({spec:{kind,mark}},view,list);
+a.equal(plan(0,[h]),null);a.equal(plan(1,[h]),null);a.equal(plan(3,[h],'memory'),null);
+a.equal(plan(2,[]),null);a.equal(plan(2,[{...h,source:{dead:true}},{...h,damage:0},{...h,remaining:0},{...h,x:999}]),null);
+const mirror=plan(2,[h]);a.equal(mirror.tint,'mirror');a.equal(plan(3,[h]).tint,'heart');
+a.equal(plan(2,Array(11).fill(h)).zones.length,8);
+a.equal(riftSignalQuiet(mirror,136,100),true);
+a.equal(riftSignalQuiet(mirror,140,100),false);
+a.equal(riftSignalQuiet(mirror,140,100,4),true);
+a.equal(riftSignalQuiet(null,100,100,100),false);
+const moves=[],fills=[],paints=[];let depth=0;
+const g={beginPath(){},arc(...x){moves.push(x);},stroke(){paints.push([this.strokeStyle,this.lineWidth]);},fillRect(...x){fills.push(x);},save(){depth++;},restore(){depth--;},setLineDash(){throw new Error('Warning interrupted');}};
+const before=JSON.stringify(h);paintRiftSignal(g,h,'mirror');
+a.equal(JSON.stringify(h),before);a.equal(depth,0);a.deepEqual(moves,[[100,100,36,0,TAU]]);
+a.deepEqual(paints,[['#100c19',4.8],['#d9faff',1.8]]);
+a.deepEqual(fills.at(-1),[94,103,12*.7,1.5]);
+`)(assert);
+console.log('Rift Signal: late portal scope, capped render queries, exact hit radius and timer verified.');

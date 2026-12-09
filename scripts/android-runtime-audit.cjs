@@ -1,6 +1,7 @@
 'use strict';
 // Run the compiled APK, not the web site. ADB for OS lifecycle, CDP for WebView checks.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{execFileSync,spawn}=require('node:child_process');
+const {confirmImmersiveHint}=require('./android-immersive.cjs');
 const out='native-runtime-results',pkg='com.dumplingriot.game',activity=pkg+'/.MainActivity',rows=[];
 fs.mkdirSync(out,{recursive:true});
 const adb=(...args)=>execFileSync('adb',args,{encoding:'utf8',timeout:30000,maxBuffer:8*1024*1024}).trim();
@@ -90,23 +91,7 @@ async function main(){
   };
   await verifyImmersive('menu');
   if(immersiveExpected){
-   // A first-run SystemUI coach mark covers real pixels but CDP can bypass it.
-   // Confirm it via Android input, not a WebView click or a secure-setting override.
-   const setting=()=>adb('shell','settings','get','secure','immersive_mode_confirmations');
-   if(setting()!=='confirmed'){
-    shot('system-immersive-hint');
-    const button=await until(()=>{
-     adb('shell','uiautomator','dump','/sdcard/dr-immersive-ui.xml');
-     const xml=adb('shell','cat','/sdcard/dr-immersive-ui.xml');
-     fs.writeFileSync(path.join(out,'immersive-ui.xml'),xml);
-     const node=(xml.match(/<node\b[^>]*>/g)||[]).find(n=>/package="com\.android\.systemui"/.test(n)&&/text="Got it"/i.test(n));
-     const b=node?.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
-     return b?b.slice(1).map(Number):false;
-    },'Android fullscreen system confirmation button',20000);
-    adb('shell','input','tap',String(Math.round((button[0]+button[2])/2)),String(Math.round((button[1]+button[3])/2)));
-    await until(()=>setting()==='confirmed','Android fullscreen hint dismissed',10000);
-    mark('system-immersive-hint-dismissed');
-   }else mark('system-immersive-hint-already-confirmed');
+   await confirmImmersiveHint({adb,until,shot,mark,saveXml:xml=>fs.writeFileSync(path.join(out,'immersive-ui.xml'),xml)});
    await delay(500);
    await verifyImmersive('after-system-hint');
   }

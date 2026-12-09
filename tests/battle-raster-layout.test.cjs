@@ -1,0 +1,38 @@
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const html=fs.readFileSync('index.html','utf8');
+const read=(a,b)=>{const s=html.indexOf(a),e=html.indexOf(b,s);assert.ok(s>=0&&e>s);return html.slice(s,e)};
+const exercise=new Function('observe',`
+ const W=480,H=270,clamp=(n,a,b)=>Math.max(a,Math.min(n,b)),camera={y:440},world={h:1000};
+ let rect={width:402,height:513},rectReads=0,styleReads=0,writes=[],portrait='1',resizeCB;
+ const getComputedStyle=()=>{styleReads++;return {getPropertyValue:()=>portrait}};
+ const window={devicePixelRatio:3,visualViewport:{addEventListener(){}}};
+ const events={};
+ const addEventListener=(name,cb)=>events[name]=cb;
+ const ResizeObserver=observe?class{constructor(cb){resizeCB=cb}observe(n){if(n!==c)throw Error('wrong canvas')}}:undefined;
+ const livingCoarse={matches:true};let livingQuality='auto';
+ let width=480,height=270;
+ const c={getBoundingClientRect:()=>{rectReads++;return rect},get width(){return width},get height(){return height},set width(n){writes.push('w');width=n},set height(n){writes.push('h');height=n}};
+ const ctx={setTransform(){}};
+ `+read('function battleProjectionHeight(', 'function draw(){')+`
+ const first=syncBattleRaster(),dims=[width,height];
+ writes=[];camera.y=500;
+ const second=syncBattleRaster(),stableReads=[rectReads,styleReads];
+ rect={width:402,height:483};resizeCB?.();const before=writes.length;
+ const resized=syncBattleRaster(),heightWrites=writes.slice(before);
+ rect={width:875,height:402};portrait='';events.resize?.();const wide=syncBattleRaster();
+ rect={width:0,height:0};events.pageshow?.();syncBattleRaster();
+ rect={width:402,height:513};portrait='1';const restored=syncBattleRaster();
+ return {first,dims,second,stableReads,resized,heightWrites,wide,restored};
+ `);
+const a=exercise(true),b=exercise(false);
+assert.deepEqual(a.stableReads,[1,1]);
+assert.deepEqual(b.stableReads,[2,2]);
+assert.deepEqual(a.first,b.first);
+assert.deepEqual(a.second,b.second);
+assert.equal(a.second.y,500);
+assert.deepEqual(a.heightWrites,['h']);
+assert.equal(a.wide.h,270);
+assert.deepEqual(a.restored,a.second);
+assert.deepEqual(a.restored,b.restored);
+console.log('Battle raster layout: observer, resize, camera, fallback and height-only reallocation passed.');

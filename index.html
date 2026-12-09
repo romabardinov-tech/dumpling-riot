@@ -2239,11 +2239,244 @@ html.inGame body:has(#merchantOverlay:not([hidden])){touch-action:pan-y}
  #combatSpeech{left:max(8px,env(safe-area-inset-left));bottom:calc(clamp(234px,29dvh,249px) + env(safe-area-inset-bottom) - 28px);transform:none;max-width:calc(100% - 129px);font-size:10px;padding:4px 6px}
  #wrap:has(#mobileControls[data-hand=left]) #combatSpeech{left:auto;right:max(8px,env(safe-area-inset-right))}
 }
+/* Mobile fear is a read-only meter docked in the health grid, not a floating panel. */
+#hud .panel.hud > #fearHud{
+ position:static;inset:auto;transform:none;z-index:auto;grid-column:1/-1;
+ display:flex;align-items:center;gap:6px;min-width:0;width:100%;max-width:none;min-height:0;
+ margin:-1px 0 0;padding:2px 0 0;border:0;border-top:1px solid #73506c70;
+ background:none;box-shadow:none;pointer-events:none;color:#e5ccf0;font:700 9px/12px system-ui;
+}
+#hud .panel.hud > #fearHud .fearHead{display:contents}
+#hud .panel.hud > #fearHud #fearLabel{order:0;white-space:nowrap;letter-spacing:.025em}
+#hud .panel.hud > #fearHud .fearTrack{order:1;flex:1;min-width:24px;height:5px;margin:0;border-color:#685575;background:#30253c;border-radius:1px}
+#hud .panel.hud > #fearHud #fearValue{order:2;min-width:3.3ch;font:800 10px/12px system-ui;text-align:right;font-variant-numeric:tabular-nums}
+#hud .panel.hud > #fearHud[data-stage="1"] #fearValue{color:#ffd39e}
+#hud .panel.hud > #fearHud[data-stage="2"] #fearValue{color:#ffa5b7}
+#hud .panel.hud > #fearHud.panic{border-top-color:#a86a87}
+#hud .panel.hud > #fearHud :is(#fearStatus,#fearRefuge){position:absolute;width:1px;height:1px;margin:-1px;padding:0;clip-path:inset(50%);white-space:nowrap;overflow:hidden;display:block}
 @media(max-width:380px) and (orientation:portrait){
  #levelup .upgradeHead>div{grid-template-columns:minmax(0,1fr);gap:2px}
  #levelup .upgradeHead h2{white-space:nowrap;overflow-wrap:normal}
  #levelup .upgradeHead .tag{max-width:none;text-align:left;letter-spacing:.035em}
  #levelup #upgradeChoices .upgrade .upgradeEffect{white-space:nowrap;max-width:unset;font-size:9px;letter-spacing:0}
+}
+
+/* Touch landscape: a 44px portal button without a taller arena overlay. */
+@media(orientation:landscape) and (pointer:coarse){
+ #hud > #dimensionHud:not([hidden]):has(> #dimensionSkip:not([hidden])){
+  display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;
+  align-content:center;align-items:center;column-gap:8px;
+  min-height:46px;padding:4px 8px;text-align:left;
+ }
+ #hud > #dimensionHud:has(> #dimensionSkip:not([hidden])) > :is(b,span){grid-column:1}
+ #hud > #dimensionHud:has(> #dimensionSkip:not([hidden])) > b{align-self:end}
+ #hud > #dimensionHud:has(> #dimensionSkip:not([hidden])) > span{align-self:start}
+ #hud > #dimensionHud:has(> #dimensionSkip:not([hidden])) > #dimensionSkip{
+  grid-column:2;grid-row:1/3;min-width:44px;min-height:44px;margin:0;padding:4px 8px;
+ }
+ #hud:has(> #dimensionHud:not([hidden]) > #dimensionSkip:not([hidden])) > #toast[data-notice="dimension-offer"]{display:none}
+}
+
+/* Narrow touch landscape: fit the portal between the live HUD panels. */
+@media(max-width:640px) and (orientation:landscape) and (pointer:coarse){
+ #hud > #dimensionHud[data-offer-lane]:not([hidden]){
+  box-sizing:border-box;left:var(--offer-left);width:var(--offer-width);
+  max-width:none;transform:none;padding-inline:5px;column-gap:5px;
+  font-size:10px;line-height:1.2;
+ }
+ #hud > #dimensionHud[data-offer-lane]:not([hidden]) > b{font-size:11px}
+ #hud > #dimensionHud[data-offer-lane]:not([hidden]) > #dimensionSkip{padding-inline:6px}
+ /* Keep the scoreboard measured so opening/closing the notice cannot make the lane oscillate. */
+ #hud:has(> #dimensionHud[data-offer-lane="quiet"]:not([hidden])) > #rightHud{visibility:hidden}
+}
+
+/* Touch portrait: keep orientation labels inside the sticks, above the weapon row. */
+@media(max-width:650px) and (orientation:portrait) and (pointer:coarse){
+ #mobileControls:not(.coop-active) .mobilePad .padLabel{
+  bottom:10%;color:#e5d7ca;text-shadow:0 1px 2px #0e090f;white-space:nowrap;
+ }
+ #mobileControls:not(.coop-active) .mobilePad .mobileKnob{z-index:1}
+}
+
+/* Portrait combat: budget the deck from the actual controls, not viewport height. */
+@media(max-width:650px) and (orientation:portrait){
+ body:has(>#mobileControls:not(.coop-active)) #wrap{
+  --dr-deck-scale:1;
+  --dr-deck-pad:clamp(92px,27vw,116px);
+  --dr-portrait-top:calc(max(8px,env(safe-area-inset-top)) + clamp(94px,12.7dvh,111px));
+  --dr-portrait-bottom:calc(max(8px,env(safe-area-inset-bottom)) + 60px + var(--dr-deck-pad) * var(--dr-deck-scale) + 8px + max(44px,48px * var(--dr-deck-scale)) + 9px);
+ }
+ body:has(>#mobileControls:not(.coop-active)[data-size=compact]) #wrap{--dr-deck-scale:.88}
+ body:has(>#mobileControls:not(.coop-active)[data-size=large]) #wrap{--dr-deck-scale:1.12}
+ body:has(>#mobileControls:not(.coop-active)) #wrap #game{
+  top:var(--dr-portrait-top);
+  height:min(154.15vw,max(204px,calc(100% - var(--dr-portrait-top) - var(--dr-portrait-bottom))));
+ }
+ #mobileControls:not(.coop-active){--pad-bottom:60px}
+ #mobileControls:not(.coop-active) :is(#dashBtn,#bombBtn){
+  bottom:calc(max(8px,env(safe-area-inset-bottom)) + var(--pad-bottom) + var(--pad-base) * var(--touch-scale) + 8px);
+ }
+ body:has(>#mobileControls:not(.coop-active)) #wrap #hud #rightHud{
+  padding:3px 6px;max-width:38%;
+ }
+ @media(pointer:coarse){
+  /* The portal notice owns the quiet strip only while offering entry or return. */
+  #hud:has(> #dimensionHud:not([hidden]):not([data-running=true])) > :is(#rightHud,#toast){display:none}
+  #hud:has(> #dimensionHud:not([hidden]):not([data-running=true])) > .panel.hud{
+   padding-block:2px;row-gap:1px;line-height:1.15;
+  }
+  #hud > #dimensionHud:not([hidden]):not([data-running=true]){
+   top:calc(max(8px,env(safe-area-inset-top)) + 46px);
+   left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));
+   width:auto;max-width:none;transform:none;
+   display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;
+   align-content:center;align-items:center;column-gap:8px;
+   min-height:46px;padding:0 6px;border-radius:4px;
+   text-align:left;font-size:10px;line-height:1.2;
+  }
+  #hud > #dimensionHud:not([hidden]):not([data-running=true]) > :is(b,span){grid-column:1}
+  #hud > #dimensionHud:not([hidden]):not([data-running=true]) > b{align-self:end;font-size:11px;color:#edcdeb}
+  #hud > #dimensionHud:not([hidden]):not([data-running=true]) > span{align-self:start;color:#e3cfc5}
+  #hud > #dimensionHud:not([hidden]):not([data-running=true]) > #dimensionSkip{
+   grid-column:2;grid-row:1/3;min-width:44px;min-height:44px;margin:0;padding:4px 8px;
+  }
+  /* Inside a rift, reuse the empty strip below HP and Pause rather than the arena. */
+  body:has(>#mobileControls:not(.coop-active)) #wrap #hud #rightHud:has(#dimensionSide:not([hidden])){
+   top:calc(max(8px,env(safe-area-inset-top)) + 48px);
+   left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));
+   width:auto;max-width:none;display:grid;grid-template-columns:repeat(4,minmax(0,auto));
+   justify-content:space-between;align-items:center;text-align:left;gap:2px 5px;
+   padding:3px 6px;font-size:9px;line-height:1.2;
+  }
+  body:has(>#mobileControls:not(.coop-active)) #wrap #hud #rightHud:has(#dimensionSide:not([hidden])) > :is(#uiWaveClock,#coinHud){padding:0;text-align:right}
+  body:has(>#mobileControls:not(.coop-active)) #wrap #hud #rightHud:has(#dimensionSide:not([hidden])) #dimensionSide{
+   grid-column:1/3;grid-row:2;display:flex;flex-wrap:wrap;gap:0 6px;
+   margin:0;padding:0;border:0;line-height:1.2;
+  }
+  body:has(>#mobileControls:not(.coop-active)) #wrap #hud #rightHud:has(#dimensionSide:not([hidden])) #dimensionSide span{margin:0}
+  body:has(>#mobileControls:not(.coop-active)) #wrap #hud #rightHud:has(#dimensionSide:not([hidden])) #lootHud{
+   grid-column:3/5;grid-row:2;text-align:right;
+  }
+  body:has(>#mobileControls:not(.coop-active)) #wrap #hud #rightHud:has(#dimensionSide:not([hidden])) > :is(#campaignHud,#trialHud){grid-column:1/-1}
+  body:has(>#mobileControls:not(.coop-active)) #wrap #hud #rightHud:has(#dimensionSide:not([hidden])) > :is(:first-child,#targetTxt,#uiWaveClock,#coinHud){grid-row:1}
+ }
+ body:has(>#mobileControls:not(.coop-active)) #wrap #hud #combatStatus #tutorialHud{bottom:calc(var(--dr-portrait-bottom) + 6px)}
+ body:has(>#mobileControls:not(.coop-active)) #wrap #combatSpeech{
+  bottom:calc(var(--dr-portrait-bottom) - 25px);
+  max-width:min(calc(100% - 155px),245px);
+ }
+ body:has(>#mobileControls:not(.coop-active)[data-hand=left]) #wrap #combatSpeech{left:auto;right:max(8px,env(safe-area-inset-right))}
+}
+
+/* Ordinary portrait combat: put the score and objectives in the strip above the arena. */
+@media(max-width:650px) and (orientation:portrait) and (pointer:coarse){
+ body:has(>#mobileControls:not(.coop-active)) #wrap #hud:not(:has(> #dimensionHud:not([hidden]):not([data-running=true]))) #rightHud:has(> #dimensionSide[hidden]){
+  top:calc(max(8px,env(safe-area-inset-top)) + 56px);
+  left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));
+  width:auto;max-width:none;min-width:0;display:grid;grid-template-columns:minmax(max-content,1.08fr) minmax(max-content,1fr) minmax(max-content,.62fr) minmax(max-content,1.1fr);
+  align-items:center;text-align:left;gap:0 5px;
+  padding:2px 6px;font-size:9px;line-height:1.15;
+ }
+ body:has(>#mobileControls:not(.coop-active)) #wrap #hud #rightHud:has(> #dimensionSide[hidden]) > :is(:first-child,#targetTxt,#uiWaveClock,#coinHud){
+  grid-row:1;white-space:nowrap;padding:0;
+ }
+ body:has(>#mobileControls:not(.coop-active)) #wrap #hud #rightHud:has(> #dimensionSide[hidden]) > :is(#uiWaveClock,#coinHud,#trialHud){text-align:right}
+ body:has(>#mobileControls:not(.coop-active)) #wrap #hud #rightHud:has(> #dimensionSide[hidden]) > #lootHud{grid-column:1/-1;grid-row:2}
+ body:has(>#mobileControls:not(.coop-active)) #wrap #hud #rightHud:has(> #dimensionSide[hidden] ~ #trialHud:not([hidden])) > #lootHud{grid-column:1/3}
+ body:has(>#mobileControls:not(.coop-active)) #wrap #hud #rightHud:has(> #dimensionSide[hidden]) > #trialHud{grid-column:3/5;grid-row:2}
+ body:has(>#mobileControls:not(.coop-active)) #wrap #hud #rightHud:has(> #dimensionSide[hidden]) > #campaignHud{grid-column:1/-1;grid-row:3}
+ /* Story boss phases need all three lines above the separate boss panel. */
+ body:has(>#mobileControls:not(.coop-active)) #wrap #hud:has(> #bossHud[style*="block"]) #rightHud:has(> #dimensionSide[hidden] ~ #campaignHud:not([hidden])){
+  padding-block:1px;font-size:8px;line-height:1;
+ }
+ body:has(>#mobileControls:not(.coop-active)) #wrap #hud:has(> #bossHud[style*="block"]) #rightHud:has(> #dimensionSide[hidden] ~ #campaignHud:not([hidden])) > .small{line-height:1}
+
+}
+
+/* Training is a touch control-deck instruction, not a battlefield overlay. */
+@media(pointer:coarse){
+ #hud #combatStatus #tutorialHud:not([hidden]){
+  display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto 3px;
+  align-content:center;column-gap:6px;row-gap:1px;
+  padding:2px 3px 2px 6px;text-align:left;box-sizing:border-box;
+ }
+ #tutorialHud .tutorialTop{display:contents}
+ #tutorialHud #tutorialCount{grid-column:1;align-self:end;color:#eac993;font-size:9px}
+ #tutorialHud #tutorialTask{grid-column:1;align-self:start;line-height:1.1;font-size:11px}
+ #tutorialHud #tutorialSkip{grid-column:2;grid-row:1/4;min-height:44px;min-width:44px;padding-inline:5px}
+ #tutorialHud .tutorialTrack{grid-column:1;margin:0}
+ #tutorialHud #tutorialSkip{font-size:10px}
+}
+@media(max-width:650px) and (orientation:portrait) and (pointer:coarse){
+ body:has(>#mobileControls:not(.coop-active)) #wrap #hud #combatStatus #tutorialHud{
+  left:max(8px,env(safe-area-inset-left));right:calc(max(12px,env(safe-area-inset-right)) + 125px);
+  width:auto;max-width:320px;bottom:calc(var(--dr-portrait-bottom) - 59px);min-height:50px;transform:none;
+ }
+ body:has(>#mobileControls:not(.coop-active)[data-hand=left]) #wrap #hud #combatStatus #tutorialHud{
+  right:max(8px,env(safe-area-inset-right));left:calc(max(12px,env(safe-area-inset-left)) + 125px);margin-left:auto;
+ }
+ #hud:has(#tutorialHud:not([hidden])) > #combatSpeech{display:none}
+}
+
+/* Touch portrait keeps the boss readout in the neutral gap between the sticks. */
+@media(max-width:650px) and (orientation:portrait) and (pointer:coarse){
+ body:has(>#mobileControls.game-active:not(.coop-active)) #wrap #hud > #bossHud{
+  --dr-boss-pad:calc(var(--dr-deck-pad) * var(--dr-deck-scale));
+  top:auto;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 60px + var(--dr-boss-pad) / 2);
+  left:calc(50% + (max(12px,env(safe-area-inset-left)) - max(12px,env(safe-area-inset-right))) / 2);right:auto;
+  width:min(204px,calc(100% - max(12px,env(safe-area-inset-left)) - max(12px,env(safe-area-inset-right)) - var(--dr-boss-pad) * 2 - 12px));
+  min-width:0;max-width:none;box-sizing:border-box;transform:translate(-50%,50%);
+  padding:4px 5px;text-align:center;pointer-events:none;
+ }
+ body:has(>#mobileControls.game-active:not(.coop-active)) #wrap #hud > #bossHud .bossTitle{
+  font-size:clamp(9px,2.7vw,12px);line-height:1.10;letter-spacing:0;overflow-wrap:anywhere;
+ }
+ body:has(>#mobileControls.game-active:not(.coop-active)) #wrap #hud > #bossHud .bossState{
+  font-size:clamp(8px,2.4vw,10px);line-height:1.12;letter-spacing:0;overflow-wrap:anywhere;
+ }
+ body:has(>#mobileControls.game-active:not(.coop-active)) #wrap #hud > #bossHud .bossbar{height:5px;margin-top:3px}
+}
+
+/* Rare mutations retain their full name in the neutral portrait control-deck gap. */
+@media(max-width:650px) and (orientation:portrait) and (pointer:coarse){
+ body:has(>#mobileControls.game-active:not(.coop-active)) #wrap #hud > #toast[data-notice="rare-mutation"]{
+  --dr-notice-pad:calc(var(--dr-deck-pad) * var(--dr-deck-scale));
+  top:auto;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 60px + var(--dr-notice-pad) / 2);
+  left:calc(50% + (max(12px,env(safe-area-inset-left)) - max(12px,env(safe-area-inset-right))) / 2);
+  width:min(204px,calc(100% - max(12px,env(safe-area-inset-left)) - max(12px,env(safe-area-inset-right)) - var(--dr-notice-pad) * 2 - 12px));
+  min-width:0;max-width:none;transform:translate(-50%,50%);box-sizing:border-box;
+  padding:4px;text-align:center;white-space:normal;overflow-wrap:anywhere;line-height:1.15;
+  font-size:clamp(10px,2.7vw,12px);text-wrap:balance;
+ }
+}
+
+/* Hero barks wrap inward on the quiet side of the control deck. */
+@media(max-width:650px) and (orientation:portrait) and (pointer:coarse){
+ body:has(>#mobileControls.game-active:not(.coop-active)) #wrap #hud > #combatSpeech[data-kind="hero"]{
+  top:calc(100% - var(--dr-portrait-bottom) + 10px);bottom:auto;
+  white-space:normal;overflow-wrap:anywhere;line-height:1.15;
+ }
+}
+
+/* Campaign traces belong above the arena, outside both the action and the pads. */
+@media(max-width:650px) and (orientation:portrait) and (pointer:coarse){
+ body:has(>#mobileControls.game-active:not(.coop-active)) #wrap #hud > #personalStoryHud:not([hidden]){
+  top:auto;bottom:calc(100% - var(--dr-portrait-top) + 1px);
+  left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));
+  width:auto;max-width:none;transform:none;padding:1px 5px;text-align:left;
+  font-size:10.5px;line-height:1.00;
+ }
+ body:has(>#mobileControls.game-active:not(.coop-active)) #wrap #hud > #personalStoryHud b{
+  display:inline;font-size:10px;line-height:inherit;margin:0;
+ }
+ body:has(>#mobileControls.game-active:not(.coop-active)) #wrap #hud > #personalStoryHud b::after{content:" · "}
+ body:has(>#mobileControls.game-active:not(.coop-active)) #wrap #hud:has(> #personalStoryHud:not([hidden])) > #rightHud:has(> #dimensionSide[hidden]){
+  visibility:hidden;
+ }
+ /* The existing portal offer, exit and running-rift readout take priority. */
+ body:has(>#mobileControls.game-active:not(.coop-active)) #wrap #hud:has(> #dimensionHud:not([hidden]), #dimensionSide:not([hidden])) > #personalStoryHud{
+  display:none;
+ }
 }
 
 /* Scale only the composed battle canvas without hard nearest-neighbour stair steps. */
@@ -3790,6 +4023,19 @@ const tutorialSteps=[
  {id:'xp',en:'Pick up a green XP crystal. Choose an upgrade when you level up.',ru:'Подбери зелёный кристалл опыта. При новом уровне выбери улучшение.'},
  {id:'wave',en:'Clear a wave. Keep moving and avoid marked hazards.',ru:'Зачисти волну. Двигайся и обходи отмеченные опасные зоны.'}
 ];
+// Keep touch instructions short enough for the control deck in either hand layout.
+const tutorialTouchText={
+ en:['Use the move stick.','Use the aim stick to attack.','Tap Dash.','Tap another weapon.','Collect green XP. Pick a bonus.','Clear the wave. Avoid danger.'],
+ ru:['Двигайся джойстиком.','Атакуй джойстиком прицела.','Нажми «Рывок».','Смени оружие.','Зелёный опыт → бонус.','Зачисти волну. Обходи метки.'],
+ fi:['Liiku liikesauvalla.','Hyökkää tähtäyssauvalla.','Napauta väistöä.','Vaihda asetta.','Vihreä XP → parannus.','Selvitä aalto. Vältä vaaroja.'],
+ de:['Nutze den Laufstick.','Angriff mit dem Zielstick.','Tippe auf Ausweichen.','Wechsle die Waffe.','Grüne EP → Upgrade.','Überstehe die Welle. Meide Gefahr.'],
+ fr:['Utilise le stick de mouvement.','Attaque avec le stick de visée.','Touche Esquive.','Change d’arme.','XP verte → bonus.','Survis. Évite les pièges.'],
+ es:['Usa el mando de movimiento.','Ataca con el mando de puntería.','Toca Esquivar.','Cambia de arma.','XP verde → mejora.','Vence la oleada. Evita peligros.'],
+ pt:['Use o controle de movimento.','Ataque com o controle de mira.','Toque em Esquiva.','Troque de arma.','XP verde → melhoria.','Vença a onda. Evite perigos.'],
+ pl:['Użyj drążka ruchu.','Atakuj drążkiem celowania.','Naciśnij Unik.','Zmień broń.','Zielone PD → ulepszenie.','Przetrwaj falę. Omijaj zagrożenia.'],
+ uk:['Рухайся джойстиком.','Атакуй джойстиком прицілу.','Натисни «Ривок».','Зміни зброю.','Зелений досвід → бонус.','Зачисть хвилю. Оминай мітки.']
+};
+const tutorialTouchQuery=matchMedia('(pointer:coarse)');
 function makeTutorial(enabled,solo){return enabled&&solo?{index:0,move:0,done:[],finished:false}:null}
 function advanceTutorial(q,id,value=1){
  if(!q||q.finished||!tutorialSteps.some(s=>s.id===id)||!Number.isFinite(value)||value<=0)return false;
@@ -3804,9 +4050,9 @@ function tutorialEvent(id,value=1){if(!soloRun||state!=='game'||!tutorial)return
 function renderTutorial(){
  const el=document.getElementById('tutorialHud'),visible=!!tutorial&&state==='game'&&!tutorial.finished;el.hidden=!visible;
  if(!visible){tutorialSignature='';return}
- const q=tutorialSteps[tutorial.index],signature=lang+':'+tutorial.index;if(signature===tutorialSignature)return;tutorialSignature=signature;
+ const q=tutorialSteps[tutorial.index],touch=tutorialTouchQuery.matches,signature=lang+':'+tutorial.index+':'+touch;if(signature===tutorialSignature)return;tutorialSignature=signature;
  document.getElementById('tutorialCount').textContent=L('TRAINING','ОБУЧЕНИЕ')+' '+(tutorial.index+1)+'/'+tutorialSteps.length;
- document.getElementById('tutorialTask').textContent=L(q.en,q.ru);
+ document.getElementById('tutorialTask').textContent=touch?(tutorialTouchText[lang]||tutorialTouchText.en)[tutorial.index]:L(q.en,q.ru);
  document.getElementById('tutorialSkip').textContent=L('Skip','Пропустить');
  document.getElementById('tutorialFill').style.width=(tutorial.index/tutorialSteps.length*100)+'%';
 }
@@ -9685,6 +9931,24 @@ function dxArenaFront(g,id,l,t,w,h){
  const S=dxStyles[id];if(!S)return;
  const [ink,mid,,,,key,acc]=S,lo=livingQuality==='low'||livingQuality==='off',j0=Math.max(0,Math.floor(t/32)),i0=Math.max(0,Math.floor(l/32));
  const inside=(x,y)=>mazeCell(x/32,y/32);
+ if(id==='basement'){
+  g.save();g.clip(dxPath(i0*32,j0*32,Math.ceil((l+w)/32)*32,Math.ceil((t+h)/32)*32,(x,y)=>!inside(x,y)));
+  for(const q of livingRegistry.basement||[]){
+   if(q.type!=='indPump')continue;
+   const {x,y}=q;
+   // Tie the float-mounted art to the wall with a real-looking shelf and downpipe.
+   dxLight(g,'#0e181e',x+2,y,53,24,.82);
+   dxLine(g,'#111a22',8,[x-29,y-19,x-40,y-19,x-43,y-14,x-43,y+37,x-48,y+42,x-58,y+42]);
+   dxLine(g,'#3f5855',4,[x-29,y-20,x-40,y-20,x-44,y-14,x-44,y+36,x-48,y+41,x-58,y+41]);
+   dxLine(g,'#64776b',1,[x-45,y-12,x-45,y+35]);
+   for(const oy of [10,28]){dxRect(g,'#202e30',x-49,y+oy,10,3);dxRect(g,'#60716a',x-48,y+oy,8,1);}
+   dxLine(g,'#121b21',4,[x-26,y+1,x-26,y+12,x-15,y+2]);
+   dxLine(g,'#121b21',4,[x+22,y+1,x+22,y+12,x+11,y+2]);
+   dxLine(g,'#3a5152',2,[x-35,y+1,x+32,y+1]);
+   dxLine(g,'#657669',.6,[x-35,y,x+30,y]);
+  }
+  g.restore();
+ }
  g.save();g.clip(dxPath(i0*32,j0*32,Math.ceil((l+w)/32)*32,Math.ceil((t+h)/32)*32,inside));
  for(let j=j0;j<Math.min(mazeRows,Math.ceil((t+h)/32));j++)for(let i=i0;i<Math.min(mazeCols,Math.ceil((l+w)/32));i++){
   if(!mazeCell(i,j))continue;
@@ -9707,10 +9971,21 @@ function dxArenaFront(g,id,l,t,w,h){
  }
  if(id==='basement')for(const q of livingRegistry.basement||[]){
   if(q.type!=='indPump')continue;
-  dxLight(g,ink,q.x+3,q.y-2,55,18,.90);
-  dxLine(g,ink+'99',4,[q.x-43,q.y-10,q.x-16,q.y-10,q.x-5,q.y-15,q.x+23,q.y-15]);
-  dxLine(g,acc+'66',1,[q.x-43,q.y-11,q.x-16,q.y-11,q.x-5,q.y-16,q.x+23,q.y-16]);
-  dxScuff(g,'wet',q.x+21,q.y+9,.7,key,ink,mid,acc);
+  // Project the same work light as the pump head onto the nearest open floor.
+  // This is painted once into the existing, walkable-only scene cache.
+  const sides=[[0,1],[1,0],[-1,0],[0,-1]];
+  let dir=sides[0],distance=Infinity;
+  for(const d of sides)for(const step of [22,34,46,58])if(step<distance&&inside(q.x+d[0]*step,q.y+d[1]*step)){
+   distance=step;dir=d;break;
+  }
+  if(!Number.isFinite(distance))continue;
+  const [u,v]=dir,reach=distance+18,fx=q.x+u*reach,fy=q.y+v*reach;
+  dxLight(g,'#0c161b',q.x+u*distance,q.y+v*distance,53,18,.87);
+  dxLight(g,'#a8794e',fx,fy,47,22,.73);
+  for(let i=0;i<5;i++){
+   const j=(i-2)*5,z=terrainHash(Math.floor(q.x)+i,Math.floor(q.y),628),xx=fx+j*1.35,yy=fy+j*.65;
+   dxLine(g,z>.5?'#b68e5954':'#9287643a',.6+z*.55,[xx-7-z*6,yy,xx+4+z*4,yy]);
+  }
  }
  g.restore();
 }
@@ -10306,7 +10581,7 @@ function paintLiveMenu(now,force=false){
 }
 function refreshMenuHome(hero,map,mode){
  const en=lang==='en',f=arenaFeatures[map.id];
- const labels={coldEdition:L("DISTRICTS · 0.82.19","РАЙОНЫ · 0.82.19"),ticketLabel:L("Prepare the run","Подготовка забега"),homeEyebrow:L("AFTER CLOSING","ПОСЛЕ ЗАКРЫТИЯ"),homeHeading:L("Ready for the riot?","Готов к бунту?"),homeHeroLabel:L("HERO","ГЕРОЙ"),homeMapLabel:L("ARENA","АРЕНА"),homeModeLabel:L("MODE","РЕЖИМ"),homeHeroName:locName(hero),homeHeroStats:'HP '+hero.hp+' · '+(L("Speed ","Скорость "))+hero.speed,homeMapName:locName(map).split(' — ')[0],homeMapFeature:L(f.en,f.ru),homeModeName:mode==='online'?(L("Online co-op","Онлайн")) : mode==='local'?(L("Local co-op","2 игрока")):campaignMode?CMW(0)+' · '+L(...storyFor(hero.id).title):L('Endless survival','Выживание'),settingsHomeLabel:L('Settings','Настройки'),settingsHomeValue:L('Sound, controls, privacy','Звук, управление, приватность'),settingsHeading:L('Game settings','Настройки игры'),menuBackLabel:L("Back","Назад"),menuDone:L("Done","Готово")};
+ const labels={coldEdition:L("FIELD NOTES · 0.82.34","ПОЛЕВЫЕ ЗАПИСКИ · 0.82.34"),ticketLabel:L("Prepare the run","Подготовка забега"),homeEyebrow:L("AFTER CLOSING","ПОСЛЕ ЗАКРЫТИЯ"),homeHeading:L("Ready for the riot?","Готов к бунту?"),homeHeroLabel:L("HERO","ГЕРОЙ"),homeMapLabel:L("ARENA","АРЕНА"),homeModeLabel:L("MODE","РЕЖИМ"),homeHeroName:locName(hero),homeHeroStats:'HP '+hero.hp+' · '+(L("Speed ","Скорость "))+hero.speed,homeMapName:locName(map).split(' — ')[0],homeMapFeature:L(f.en,f.ru),homeModeName:mode==='online'?(L("Online co-op","Онлайн")) : mode==='local'?(L("Local co-op","2 игрока")):campaignMode?CMW(0)+' · '+L(...storyFor(hero.id).title):L('Endless survival','Выживание'),settingsHomeLabel:L('Settings','Настройки'),settingsHomeValue:L('Sound, controls, privacy','Звук, управление, приватность'),settingsHeading:L('Game settings','Настройки игры'),menuBackLabel:L("Back","Назад"),menuDone:L("Done","Готово")};
  for(const [id,value] of Object.entries(labels))document.getElementById(id).textContent=value;
  document.getElementById('homeModeIcon').innerHTML=uiPixelIcon(mode);
  for(const key of ['altar','journal','daily','abyss','settings'])document.getElementById(key+'HomeIcon').innerHTML=uiPixelIcon(key);
@@ -10795,9 +11070,17 @@ function indFoot(g,x,y,w){
 }
 function indDrawPump(g,o,s,q,a,k){
  if(!industrialRefineReady())return false;
- peFoot(g,1,-1,77,18,.87);
+ peFoot(g,1,-1,75,15,.74);
  indFoot(g,0,-3,31);
+ // Matte steel brackets and the pipe unions sit behind the painted housing.
+ // Only the two exposed tips frame the body; no rectangular image backing.
+ l(g,'#122226',[-32,-11,-32,-21,-23,-24],6);
+ l(g,'#46615c',[-32,-12,-32,-21,-23,-24],2);
+ l(g,'#15262b',[23,-15,29,-17,32,-24,32,-32],6);
+ l(g,'#4e6258',[23,-16,29,-18,32,-25,32,-32],2);
  indAtlasPaint(g,'pump',-32,-35,64,32);
+ r(g,'#27231c',-28,-33,6,3);r(g,'#c6a579',-27,-32,4,1);
+ l(g,'#b592694f',[-22,-31,-12,-32,3,-32,12,-30],.75);
  // The opaque artwork is only the outer housing. Linked piston and crank live in a clipped service recess.
  g.save();g.beginPath();g.rect(-17,-18,33,11);g.clip();
  r(g,'#231a1b',-17,-18,33,11);
@@ -11839,7 +12122,7 @@ function makeMenu(){
 const restoredMenuChoice=menuChoiceDefaults(readStorage('dumpling-riot-hero',''),readStorage('dumpling-riot-arena',''));selectedChar=restoredMenuChoice.hero;selectedMap=restoredMenuChoice.map;
 // Menu initialization runs after all renderer constants are initialized, below.
 
-function toast(s){const el=document.getElementById('toast');el.textContent=s;el.classList.add('show');toastTimer=.9}
+function toast(s,notice=''){const el=document.getElementById('toast');if(notice)el.dataset.notice=notice;else if(el.dataset.notice)delete el.dataset.notice;el.textContent=s;el.classList.add('show');toastTimer=.9}
 function setMobileControls(on){
  const mc=document.getElementById('mobileControls');if(!mc)return;
  const localTwoPlayer=!!(on&&coop&&!onlineMode);
@@ -12130,11 +12413,55 @@ function dimensionSpec(run,w,map){
  }
  return null;
 }
+const dimensionOfferMedia=matchMedia('(max-width:640px) and (orientation:landscape) and (pointer:coarse)');
+function fitDimensionOffer(){
+ const pane=document.getElementById('dimensionHud');
+ const button=document.getElementById('dimensionSkip');
+ if(!dimensionOfferMedia.matches||pane.hidden||button.hidden){
+  if(pane.dataset.offerLane)delete pane.dataset.offerLane;
+  return;
+ }
+ const hud=document.getElementById('hud');
+ const hp=hud.querySelector('.panel.hud').getBoundingClientRect();
+ const score=document.getElementById('rightHud').getBoundingClientRect();
+ const pause=document.getElementById('pauseBtn').getBoundingClientRect();
+ const frame=hud.getBoundingClientRect(),width=frame.width;
+ if(!width)return;
+ const left=Math.max(8,Math.ceil(hp.right-frame.left)+6);
+ const scoreEdge=(score.width?Math.floor(score.left-frame.left)-6:width-8);
+ const pauseEdge=(pause.width?Math.floor(pause.left-frame.left)-6:width-8);
+ const ordered=Math.min(scoreEdge,pauseEdge);
+ const calm=(ordered-left)<192;
+ const space=Math.max(0,(calm?pauseEdge:ordered)-left);
+ if(!space)return;
+ const size=Math.min(300,space);
+ const at=left+Math.floor((space-size)/2);
+ const l=at+'px',w=size+'px',mode=calm?'quiet':'clear';
+ if(pane.style.getPropertyValue('--offer-left')!==l)pane.style.setProperty('--offer-left',l);
+ if(pane.style.getPropertyValue('--offer-width')!==w)pane.style.setProperty('--offer-width',w);
+ if(pane.dataset.offerLane!==mode)pane.dataset.offerLane=mode;
+}
+if(typeof ResizeObserver==='function'){
+ const dimensionOfferFitObserver=new ResizeObserver(fitDimensionOffer);
+ for(const id of ['hud','rightHud','pauseBtn'])dimensionOfferFitObserver.observe(document.getElementById(id));
+ dimensionOfferFitObserver.observe(document.querySelector('#hud .panel.hud'));
+}
+dimensionOfferMedia.addEventListener?.('change',fitDimensionOffer);
+let dimensionOfferText='';
+function refreshDimensionOfferOnHudChange(){
+ if(!dimensionGate||!dimensionOfferMedia.matches){dimensionOfferText='';return}
+ const hud=document.getElementById('hud');
+ const measured=hud.querySelector('.panel.hud').textContent+'|'+document.getElementById('rightHud').textContent;
+ if(measured===dimensionOfferText)return;
+ dimensionOfferText=measured;fitDimensionOffer();
+}
+
 function dimensionHud(title,detail,skip=false){
  const h=document.getElementById('dimensionHud');const compact=!!title&&!!dimension&&!dimension.done&&!skip;const signature=[title,detail,skip,lang,compact].join('|');if(h.dataset.signature===signature)return;h.dataset.signature=signature;h.hidden=!title;h.querySelector('b').textContent=title||'';h.querySelector('span').textContent=detail||'';const b=h.querySelector('button');b.hidden=!skip;b.textContent=L('Skip','Пропустить');
  const side=document.getElementById('dimensionSide');side.hidden=!compact;h.dataset.running=compact?'true':'false';
  side.querySelector('b').textContent=compact?title:'';
  side.querySelector('span').textContent=compact?(dimension.pack?L('Assault','Натиск')+' '+Math.min(2,dimension.pack)+'/2':L('Prepare','Приготовься')):'';
+ fitDimensionOffer();
 }
 function resetDimensions(){dimension=null;dimensionGate=null;dimensionOffered=0;Object.assign(arena,mainArenaBounds);dimensionHud('','')}
 function dimensionGatePosition(p,bounds){
@@ -12148,10 +12475,12 @@ function offerDimension(){
  dimensionOffered=wave;dimensionGate={...dimensionGatePosition(player,arena),spec,time:24};mazeFix(dimensionGate,20);
  between=Math.max(between,24);
  dimensionHud(metaLabel(spec),L('Walk into the marked gate, or skip.','Подойди к отмеченному входу или пропусти.'),true);
- toast(L('A SECRET PASSAGE HAS OPENED','ОТКРЫЛСЯ ТАЙНЫЙ ПРОХОД'));toastTimer=4;return true;
+ toast(L('A SECRET PASSAGE HAS OPENED','ОТКРЫЛСЯ ТАЙНЫЙ ПРОХОД'),'dimension-offer');toastTimer=4;return true;
 }
 function skipDimensionGate(){
  if(!dimensionGate||dimension)return;dimensionGate=null;between=Math.min(between,1);dimensionHud('','');
+ const t=document.getElementById('toast');
+ if(t.dataset.notice==='dimension-offer'){delete t.dataset.notice;t.classList.remove('show');toastTimer=0;}
 }
 document.getElementById('dimensionSkip').onclick=skipDimensionGate;
 
@@ -12424,19 +12753,20 @@ function paintMirrorFloor(g,d,view){
  if(!d.mirrorTerrain){const cv=document.createElement('canvas');cv.width=mirrorBounds.r-mirrorBounds.l;cv.height=mirrorBounds.b-mirrorBounds.t;const gg=cv.getContext('2d',{alpha:false});gg.translate(-mirrorBounds.l,-mirrorBounds.t);paintMirrorTerrain(gg,mirrorBounds.l,mirrorBounds.t,cv.width,cv.height);d.mirrorTerrain=cv}
  g.fillStyle='#0b0916';g.fillRect(view.x-3,view.y-3,view.w+6,view.h+6);g.drawImage(d.mirrorTerrain,mirrorBounds.l,mirrorBounds.t);
 }
-function paintMirrorFX(g,d,view,time,less,enabled){
+function paintMirrorFX(g,d,view,time,less,enabled,signal=null){
  useMaze('mirror');const t=less?0:time,phase=Math.max(1,...enemies.filter(e=>!e.dead&&e.dimensionMob?.guardian).map(e=>e.dimensionMob.phase||1)),R=(c,x,y,w,h)=>districtRect(g,c,x,y,w,h);g.save();
  for(let i=0;i<mirrorLights.length;i++){
   const [x,y]=mirrorLights[i];if(!fixtureVisible(x,y,112,view))continue;const col=phase>=3?'#eaa6cc':i%3===0?'#a4bce6':'#c5a0e8',a=less||!enabled?1:.82+.18*Math.sin(t*.9+i*2.1);
-  g.globalAlpha= .26*a;g.drawImage(lightSprite('mirror:'+col,col),x-103,y-103,206,206);g.globalAlpha= .56*a;R(col,x-3,y-2,6,3);
-  if(enabled&&!less){
+  const quiet=riftSignalQuiet(signal,x,y,49);
+  g.globalAlpha= .26*a*(quiet?.46:1);g.drawImage(lightSprite('mirror:'+col,col),x-103,y-103,206,206);g.globalAlpha= .56*a*(quiet?.55:1);R(col,x-3,y-2,6,3);
+  if(enabled&&!less&&!quiet){
    for(let k=0;k<5;k++){const age=((t*5+k*11+i*7)%55+55)%55,px=x+Math.sin(k*3+age*.11)*21,py=y-age*.56;if(mazePoint(px,py,0)){g.globalAlpha=(1-age/55)*.55;districtPoly(g,col,[px,py-2,px+1.5,py,px,py+2,px-1.5,py])}}
    const u=((t+i*2.8)%12+12)%12;
    if(u<3){g.globalAlpha=Math.sin(u/3*Math.PI)**2*.24;districtLine(g,col,[x-18,y+14,x+18,y-14],2);districtLine(g,'#e0d2ef',[x-12,y+16,x+24,y-12],1)}
   }
  }
  if(enabled&&!less)for(let cy=Math.floor(view.y/84)*84;cy<view.y+view.h+40;cy+=84)for(let cx=Math.floor(view.x/105)*105;cx<view.x+view.w+40;cx+=105){
-  const z=terrainHash(cx,cy,441),x=cx+18+z*64,y=cy+14+z*50;if(!mazePoint(x,y,16))continue;
+  const z=terrainHash(cx,cy,441),x=cx+18+z*64,y=cy+14+z*50;if(!mazePoint(x,y,16)||riftSignalQuiet(signal,x,y,25))continue;
   const age=((t*4+z*28)%32+32)%32;g.globalAlpha=(.05+phase*.012)*(1-age/32);R('#c1b0d8',x-17+Math.sin(t*.4+z*7)*8,y-age*.18,34,2);
   if(z>.7){const a=((t+z*23)%22+22)%22;if(a<4){const f=Math.sin(a/4*Math.PI)**2;
    // Reflections are intentionally pale, floor-level and have no hitbox.
@@ -12487,20 +12817,21 @@ function paintHeartFloor(g,d,view){
  if(!d.heartTerrain){const cv=document.createElement('canvas');cv.width=heartBounds.r-heartBounds.l;cv.height=heartBounds.b-heartBounds.t;const gg=cv.getContext('2d',{alpha:false});gg.translate(-heartBounds.l,-heartBounds.t);paintHeartTerrain(gg,heartBounds.l,heartBounds.t,cv.width,cv.height);d.heartTerrain=cv}
  g.fillStyle='#100912';g.fillRect(view.x-3,view.y-3,view.w+6,view.h+6);g.drawImage(d.heartTerrain,heartBounds.l,heartBounds.t);
 }
-function paintHeartFX(g,d,view,time,less,enabled){
+function paintHeartFX(g,d,view,time,less,enabled,signal=null){
  useMaze('heart');const t=less?0:time,phase=Math.max(1,...enemies.filter(e=>!e.dead&&e.dimensionMob?.guardian).map(e=>e.dimensionMob.phase||1)),R=(c,x,y,w,h)=>districtRect(g,c,x,y,w,h);
  const low=livingQuality==='low',bt=low?Math.floor(t*12)/12:t;
  const beat=less||!enabled?.5:(.5+.5*Math.sin(bt*(1.7+phase*.45)))**3;g.save();
  for(let i=0;i<heartLights.length;i++){
   const [x,y]=heartLights[i];if(!fixtureVisible(x,y,120,view))continue;
   const col=phase>=3?'#ff8aab':i%3===0?'#c387ab':'#d06a83',a=less||!enabled?1:.79+.21*Math.sin(t*.9+i*2.1);
-  g.globalAlpha=(.26+beat*.13)*a;g.drawImage(lightSprite('heart:'+col,col),x-110,y-110,220,220);
-  g.globalAlpha=.6;districtEllipse(g,col,x,y,3+beat*2,2+beat);
-  if(enabled&&!less)for(let k=0,n=low?3:7;k<n;k++){const age=((bt*7+k*(low?17:8)+i*6)%56+56)%56,px=x+Math.sin(k*3+age*.12)*22,py=y-age*.58;if(mazePoint(px,py,0)){g.globalAlpha=(1-age/56)*.47;R(k%2?'#edb4c1':'#b788bd',px,py,1,2)}}
+  const quiet=riftSignalQuiet(signal,x,y,51);
+  g.globalAlpha=(.26+beat*.13)*a*(quiet?.44:1);g.drawImage(lightSprite('heart:'+col,col),x-110,y-110,220,220);
+  g.globalAlpha=quiet?.29:.6;districtEllipse(g,col,x,y,3+beat*2,2+beat);
+  if(enabled&&!less&&!quiet)for(let k=0,n=low?3:7;k<n;k++){const age=((bt*7+k*(low?17:8)+i*6)%56+56)%56,px=x+Math.sin(k*3+age*.12)*22,py=y-age*.58;if(mazePoint(px,py,0)){g.globalAlpha=(1-age/56)*.47;R(k%2?'#edb4c1':'#b788bd',px,py,1,2)}}
  }
  const sy=low?112:80,sx=low?144:98;
  if(enabled&&!less)for(let cy=Math.floor(view.y/sy)*sy;cy<view.y+view.h+40;cy+=sy)for(let cx=Math.floor(view.x/sx)*sx;cx<view.x+view.w+40;cx+=sx){
-  const z=terrainHash(cx,cy,918),x=cx+18+z*60,y=cy+14+z*50;if(!mazePoint(x,y,14))continue;const age=((t*3+z*28)%32+32)%32;
+  const z=terrainHash(cx,cy,918),x=cx+18+z*60,y=cy+14+z*50;if(!mazePoint(x,y,14)||riftSignalQuiet(signal,x,y,24))continue;const age=((t*3+z*28)%32+32)%32;
   g.globalAlpha=(.08+phase*.027)*(1-age/32);R('#bd879d',x-18+Math.sin(t*.4+z*7)*8,y-age*.18,36,3);
   if(z>.56){const pulse=.5+.5*Math.sin(t*(1.6+phase*.35)+z*10);g.globalAlpha=.1+pulse*.24;districtLine(g,'#d17e94',[x-16,y+6,x-5,y-3,x+5,y+2,x+16,y-7],1+pulse);R('#e7a0ad',x-5,y-3,2,1)}
  }
@@ -14078,7 +14409,7 @@ function beginWave(){
  const first=Math.min(waveSpawnBudget(wave,coop,targetCount),soloRun?soloActiveLimit(wave):Math.min(48,Math.ceil(soloActiveLimit(wave)*1.35)));
  const localPool=arenaEnemyPool(selectedMap,wave);if(soloRun&&eliteWave(wave)&&spawned<first){const e=spawnEnemy(localPool[localPool.length-1]);empowerElite(e,selectedMap);spawned++;}const mutation=mutantOffer(selectedMap,wave,!!soloRun,bossWave,!!hidden);if(mutation&&spawned<first){empowerMutant(spawnEnemy(mutation.type),selectedMap);spawned++}let localIndex=0;while(spawned<first){spawnWaveEnemy(localIndex<localPool.length?localPool[localIndex]:null);localIndex++;spawned++}
  waveTime=0;offerCursedRoom();
- toast((L("WAVE ","ВОЛНА "))+wave+(bossWave?(L(" · BOSS INCOMING"," · БОСС")) : activeOmen.id!=='none'?' · '+metaLabel(activeOmen):''));if(activeOmen.id!=='none')toastTimer=3;if(secretEncounter){toast(L('HIDDEN CACHE NEARBY','ПОБЛИЗОСТИ ТАЙНИК'));toastTimer=3;}if(soloRun&&eliteWave(wave)){toast(L('ELITE HUNT','ОХОТА НА ЭЛИТУ')+' · '+metaLabel(eliteProfiles[selectedMap]));toastTimer=3.5;}if(hidden){toast(L('HIDDEN HORROR','СКРЫТЫЙ УЖАС')+' · '+L(hidden.name,hidden.ru));toastTimer=4;}if(mutation){toast(L('RARE MUTATION','РЕДКАЯ МУТАЦИЯ')+' · '+metaLabel(mutation));toastTimer=3.5;}
+ toast((L("WAVE ","ВОЛНА "))+wave+(bossWave?(L(" · BOSS INCOMING"," · БОСС")) : activeOmen.id!=='none'?' · '+metaLabel(activeOmen):''));if(activeOmen.id!=='none')toastTimer=3;if(secretEncounter){toast(L('HIDDEN CACHE NEARBY','ПОБЛИЗОСТИ ТАЙНИК'));toastTimer=3;}if(soloRun&&eliteWave(wave)){toast(L('ELITE HUNT','ОХОТА НА ЭЛИТУ')+' · '+metaLabel(eliteProfiles[selectedMap]));toastTimer=3.5;}if(hidden){toast(L('HIDDEN HORROR','СКРЫТЫЙ УЖАС')+' · '+L(hidden.name,hidden.ru));toastTimer=4;}if(mutation){toast(L('RARE MUTATION','РЕДКАЯ МУТАЦИЯ')+' · '+metaLabel(mutation),'rare-mutation');toastTimer=3.5;}
  if(!openHeroStory()&&(wave===1||bossWave||hidden))queueHeroBark(bossWave||hidden?'boss':'start',true);
 }
 function makeBoss(w,hidden=null){
@@ -14721,9 +15052,28 @@ function updateArenaTrial(dt){
  if(result==='won'){const amount=claimTrial(q,soloRun,player,addCoins);toast(L('TRIAL COMPLETE','ИСПЫТАНИЕ ПРОЙДЕНО')+' · +'+amount+' '+L('coins','монет'));toastTimer=2.5}
  if(result==='failed'){toast(L('TRIAL ENDED · KEEP FIGHTING','ИСПЫТАНИЕ ОКОНЧЕНО · ПРОДОЛЖАЙ БОЙ'));toastTimer=2}
 }
-function trialHudText(q){
+const compactBattleScore=matchMedia('(max-width:650px) and (orientation:portrait) and (pointer:coarse)');
+const shortBattleGoals={
+ en:['Trial: reach seal','Read note','Reach the echo','Optional cache','Chapter boss','Final boss'],
+ ru:['Испытание: к печати','Читай записку','Подойди к призраку','Тайник (необяз.)','Босс главы','Финальный босс'],
+ fi:['Koe: sinetille','Lue viesti','Lähesty ilmestystä','Valinnainen kätkö','Luvun pomo','Loppupomo'],
+ de:['Prüfung: zum Siegel','Notiz lesen','Zum Echo','Optionales Versteck','Kapitelboss','Endboss'],
+ fr:['Épreuve : au sceau','Lire la note','Approcher l’écho','Cache facultative','Boss du chapitre','Boss final'],
+ es:['Prueba: busca el sello','Lee la nota','Acércate al eco','Escondite opcional','Jefe del capítulo','Jefe final'],
+ pt:['Prova: vá ao selo','Leia a nota','Aproxime-se do eco','Esconderijo opcional','Chefe do capítulo','Chefe final'],
+ pl:['Próba: do pieczęci','Przeczytaj notatkę','Podejdź do echa','Opcjonalna skrytka','Boss rozdziału','Boss finałowy'],
+ uk:['Випробування: до печаті','Прочитай записку','Підійди до привида','Необов’язкова схованка','Бос розділу','Фінальний бос']
+};
+function compactStoryObjective(run,w,event){
+ const c=run.campaign,r=campaignRound(run,w),labels=shortBattleGoals[lang]||shortBattleGoals.en;
+ const goal=r===5?labels[w===FINAL_WAVE?5:4]:r===2&&!c.clues.includes(selectedMap)?labels[3]:SU(11);
+ const special=event&&!event.done?' · '+labels[event.kind==='note'?1:2]:'';
+ return SU(1)+' '+c.chapter+'/3 · '+r+'/5 · '+SU(13)+' '+c.clues.length+'/3 · '+goal+special;
+}
+function trialHudText(q,compact=false){
  if(!q||!['offered','active'].includes(q.status))return '';
  const m=trialModes.find(v=>v.id===q.mode);
+ if(q.status==='offered'&&compact)return (shortBattleGoals[lang]||shortBattleGoals.en)[0];
  if(q.status==='offered')return L('Optional trial','Доп. испытание')+' · '+L('Approach seal','Подойди к печати');
  const progress=q.mode==='relay'?q.progress+'/3':q.mode==='hold'?Math.floor(q.progress)+'/'+q.goal+'s':'';
  return L(m.en,m.ru)+' · '+Math.ceil(q.left)+'s'+(progress?' · '+progress:'');
@@ -19985,6 +20335,7 @@ function drEnemyOrdinaryActorPose(e,form,pose,beat,less){
  if(less)return original;
  const q=drEnemyAttackRead(e,beat),special=drEnemyAttackMat(e);
  if(!q||!hostileBasicEligible(e)&&!special)return original;
+ if(!special&&q.kind==='hazard'&&(e.type==='maw'||e.type==='butcher'))return original;
  const [lead,follow,reach,weight]=drEnemyAttackStyles[ordinaryRigMeta[e.type]?.family]||drEnemyAttackStyles.fighter;
  const {wind,hit,settle,pend,kind,dir}=q;
  const charge=kind==='mutant-rush'||kind==='lunge',regen=kind==='regen'||kind==='heal'||kind==='regen-cancel',armor=kind==='armor';
@@ -22538,15 +22889,54 @@ function polishHostileCore(g,p){
  g.fillStyle='#170f19';g.fillRect(-radius-2,-radius-2,radius*2+4,radius*2+4);
  g.fillStyle='#fff0c8';g.fillRect(-1,-radius-2,3,1);g.fillRect(-1,radius+1,3,1);g.restore();
 }
-function polishWarningBeat(g,h,kindColor){
+// Render-only signal priority for the two late rifts; no game timers or hazard records are written.
+function riftSignalPlan(d,view,list){
+ const tint=d?.spec?.kind==='portal'&&!d.done?(d.spec.mark===2?'mirror':d.spec.mark===3?'heart':null):null;
+ if(!tint)return null;
+ const zones=[];
+ for(const h of list){
+  if(!(h.remaining>0&&h.radius>0&&h.damage>0)||h.source?.dead)continue;
+  const r=h.radius+74;
+  if(h.x+r<view.x||h.y+r<view.y||h.x-r>view.x+view.w||h.y-r>view.y+view.h)continue;
+  zones.push(h);if(zones.length===8)break; // Bounded decor queries, not a limit on warnings drawn.
+ }
+ return zones.length?{tint,zones}:null;
+}
+function riftSignalQuiet(signal,x,y,pad=0){
+ if(!signal)return false;
+ return signal.zones.some(h=>(h.x-x)**2+(h.y-y)**2<=(h.radius+pad)**2);
+}
+function riftSignalColor(tint){
+ return tint==='mirror'?'#d9faff':'#ffe6b7';
+}
+function paintRiftSignal(g,h,tint){
+ const remain=clamp(h.remaining/Math.max(.01,h.duration),0,1),col=riftSignalColor(tint);
+ g.save();g.beginPath();g.arc(h.x,h.y,h.radius,0,TAU);
+ g.lineWidth=4.8;g.strokeStyle='#100c19';g.stroke();
+ g.lineWidth=1.8;g.strokeStyle=col;g.stroke();
+ // Inward notches identify the actual damage boundary even without hue or motion.
+ const r=h.radius,w=4;g.fillStyle=col;
+ g.fillRect(Math.round(h.x-w/2),Math.round(h.y-r),w,4);
+ g.fillRect(Math.round(h.x-w/2),Math.round(h.y+r)-3,w,4);
+ g.fillRect(Math.round(h.x-r),Math.round(h.y-w/2),4,w);
+ g.fillRect(Math.round(h.x+r)-3,Math.round(h.y-w/2),4,w);
+ // A small timer at the origin avoids drawing a misleading shrinking blast radius.
+ const x=Math.round(h.x),y=Math.round(h.y);
+ g.fillStyle='#160f20';g.fillRect(x-9,y-7,18,14);
+ g.fillStyle=col;g.fillRect(x-1,y-5,2,4);g.fillRect(x-1,y,2,1.5);
+ g.fillStyle='#483947';g.fillRect(x-6,y+3,12,1.5);
+ g.fillStyle=col;g.fillRect(x-6,y+3,12*remain,1.5);
+ g.restore();
+}
+function polishWarningBeat(g,h,kindColor,foundry=false){
  if(h.remaining<=0||h.source?.dead||!Number.isFinite(h.radius)||h.radius<=0)return;
  const remain=clamp(h.remaining/Math.max(.01,h.duration),0,1);
  const late=h.kind==='dimension'&&wave>=75;
  const danger=remain<=.28;
  // True boundary, separate elapsed sweep. No shake, flashing or apparent hitbox expansion.
- g.save();g.lineWidth=late?4:3;g.strokeStyle='#130e17';g.beginPath();g.arc(h.x,h.y,h.radius,0,TAU);g.stroke();
- g.lineWidth=late?1.5:1;g.strokeStyle=danger?'#fff1c8':h.kind==='dimension'?'#ffb071':kindColor;
- if(!reduceMotion&&horrorFx&&!danger)g.setLineDash([4,3]);g.stroke();g.setLineDash([]);
+ g.save();g.lineWidth=late||foundry?4:3;g.strokeStyle='#130e17';g.beginPath();g.arc(h.x,h.y,h.radius,0,TAU);g.stroke();
+ g.lineWidth=late||foundry?1.5:1;g.strokeStyle=danger?'#fff1c8':foundry?'#ffe5bc':h.kind==='dimension'?'#ffb071':kindColor;
+ if(!reduceMotion&&horrorFx&&!danger&&!foundry)g.setLineDash([4,3]);g.stroke();g.setLineDash([]);
  if(!reduceMotion&&horrorFx){g.beginPath();g.arc(h.x,h.y,h.radius,-Math.PI/2,-Math.PI/2+TAU*(1-remain));g.strokeStyle=danger?'#ffd3a0':'#ff6957';g.stroke();}
  // Additional center mark only for dimension hazards. Existing mechanics-specific symbols remain.
  if(h.kind==='dimension'){
@@ -22770,11 +23160,12 @@ function paintBossVolleyOpening(g,e,view){
  g.lineWidth=2;g.strokeStyle='#d5f3d9';g.stroke();
  g.restore();
 }
-function paintHazardReadability(g,h){
+function paintHazardReadability(g,h,factory=false,tint=null){
  if(h.remaining<=0||h.source?.dead)return;
+ if(tint&&h.kind==='dimension'&&h.radius>0&&h.damage>0){paintRiftSignal(g,h,tint);return;}
  const steam=typeof h.kind==='string'&&h.kind.startsWith(furnaceSteamKind),under=basementMarkKind(h.kind)?h.kind.split(':'):null,foodGlow=foodcourtMarkKind(h.kind)?h.kind.split(':'):null,factoryGlyph=factoryMarkKind(h.kind)?h.kind.split(':'):null,yardGlyph=yardMarkKind(h.kind)?h.kind.split(':'):null,forestGlyph=forestMarkKind(h.kind)?h.kind.split(':'):null,hiddenGlyph=hiddenMarkKind(h.kind)?h.kind.split(':'):null,sourceGlyph=sourceMarkKind(h.kind)?h.kind.split(':'):null;
  const col=steam?'#ffe9a7':sourceGlyph?({'kitchen':'#ffe0b9','basement':'#bdeaff','foodcourt':'#ffbdf1','slaughter':'#ffce99','cemetery':'#e9d8ff','forest':'#dcf7ab'}[sourceGlyph[1]]||'#ffe8fa'):hiddenGlyph?(hiddenGlyph[1]==='13'?'#ffdab1':'#c7faeb'):forestGlyph?(forestGlyph[1]==='10'?'#d9f9af':'#ffe4c1'):yardGlyph?(yardGlyph[1]==='8'?'#f2cdff':'#f9efd6'):factoryGlyph?(factoryGlyph[1]==='6'?'#ffcdaf':'#ffc27c'):foodGlow?(foodGlow[1]==='4'?'#ffbff0':'#ffdf95'):under?(under[1]==='2'?'#b8e4ff':'#b8f5db'):h.kind==='foodcourt'?'#c9f2bd':'#ffd5c0';
- g.save();polishWarningBeat(g,h,col);
+ g.save();polishWarningBeat(g,h,col,factory&&h.source?.type==='maw');
  // Four radial corner ticks make danger visible regardless of hue.
  g.fillStyle=col;for(let i=0;i<4;i++){const a=i*Math.PI/2;g.fillRect(Math.round(h.x+Math.cos(a)*h.radius)-1,Math.round(h.y+Math.sin(a)*h.radius)-1,3,3)}
  if(h.kind?.startsWith(butcherComboKind)){
@@ -22899,23 +23290,50 @@ function selectCombatGlows(ringList,shotList,view,enabled){
  }
  return lights;
 }
-function paintCombatGlows(g,ringList,shotList,view,enabled){
+function paintCombatGlows(g,ringList,shotList,view,enabled,signal=null){
  const lights=selectCombatGlows(ringList,shotList,view,enabled);if(!lights.length)return;
- g.save();for(const q of lights){g.globalAlpha=q.alpha;g.drawImage(fxGlowSprite('combat:'+q.kind,combatGlowPalette[q.kind]),Math.round(q.x-q.r),Math.round(q.y-q.r),q.r*2,q.r*2)}g.restore();
+ g.save();for(const q of lights){g.globalAlpha=q.alpha*(signal&&q.kind!=='enemy'&&riftSignalQuiet(signal,q.x,q.y,q.r)?.32:1);g.drawImage(fxGlowSprite('combat:'+q.kind,combatGlowPalette[q.kind]),Math.round(q.x-q.r),Math.round(q.y-q.r),q.r*2,q.r*2)}g.restore();
 }
 // Physical pixels are independent of input, viewport in world units, and saved positions.
-function battleProjection(r=c.getBoundingClientRect()){
- const h=r.width>0&&r.width<=651&&getComputedStyle(c).getPropertyValue("--portrait-battle").trim()==="1"?clamp(Math.round(r.height/r.width*W),H,740):H;
+function battleProjectionHeight(r){
+ return r.width>0&&r.width<=651&&getComputedStyle(c).getPropertyValue("--portrait-battle").trim()==="1"?clamp(Math.round(r.height/r.width*W),H,740):H;
+}
+function battleViewAt(h){
  return {h,y:h===H?camera.y:clamp(camera.y,h/2,world.h-h/2)};
 }
+function battleProjection(r=c.getBoundingClientRect()){
+ return battleViewAt(battleProjectionHeight(r));
+}
+// Rendering needs only layout dimensions. Input still reads the live canvas position.
+let battleRasterLayout=null;
+const battleRasterObserved=typeof ResizeObserver==='function';
+function invalidateBattleRasterLayout(){battleRasterLayout=null;}
+if(battleRasterObserved){
+ const observer=new ResizeObserver(invalidateBattleRasterLayout);
+ observer.observe(c);
+ addEventListener('resize',invalidateBattleRasterLayout);
+ addEventListener('pageshow',invalidateBattleRasterLayout);
+ window.visualViewport?.addEventListener('resize',invalidateBattleRasterLayout);
+}
+function getBattleRasterLayout(){
+ if(battleRasterLayout)return battleRasterLayout;
+ const r=c.getBoundingClientRect(),data={width:r.width,height:r.height,h:battleProjectionHeight(r)};
+ if(battleRasterObserved&&data.width>0&&data.height>0)battleRasterLayout=data;
+ return data;
+}
 function syncBattleRaster(){
- const physical=window.devicePixelRatio||1,r=c.getBoundingClientRect(),projection=battleProjection(r),h=projection.h;
+ const physical=window.devicePixelRatio||1,r=getBattleRasterLayout(),h=r.h,projection=battleViewAt(h);
  const expected=Math.min(r.width/W,r.height/h)*physical;
- const coarse=window.matchMedia('(pointer:coarse)').matches;
+ const coarse=livingCoarse.matches;
  const limit=coarse?(livingQuality==='low'?1:1.5):2;
- const d=Math.min(limit,expected>=1.55?2:1);
+ // In between the old 1×/1.5× steps a 2× phone could get only 480 px.
+ // Match the visible content, not the letterbox, without raising the existing cap.
+ const adaptive=coarse&&livingQuality!=='low'&&livingQuality!=='off'&&expected>0;
+ const autoBudget=1.30+Math.max(0,expected-1.55)*.70;
+ const d=adaptive?clamp(Math.min(expected,livingQuality==='auto'?autoBudget:limit),1,limit):Math.min(limit,expected>=1.55?2:1);
  const pw=Math.round(W*d),ph=Math.round(h*d);
- if(c.width!==pw||c.height!==ph){c.width=pw;c.height=ph;}
+ if(c.width!==pw)c.width=pw;
+ if(c.height!==ph)c.height=ph;
  ctx.setTransform(pw/W,0,0,ph/h,0,0);
  ctx.imageSmoothingEnabled=false;
  return projection;
@@ -22928,7 +23346,9 @@ function draw(){
  ctx.save();
  ctx.translate(Math.round(W/2-camera.x),Math.round(H/2-viewCenterY));
  // Cached world scenery; actors and attack warnings are still rendered above it.
- const view={x:camera.x-W/2,y:viewCenterY-H/2,w:W,h:H};if(dimension){paintDimensionFloor(ctx,dimension,view);if(heartPortal(dimension))paintHeartFX(ctx,dimension,view,horrorTime,reduceMotion,horrorFx);else if(mirrorPortal(dimension))paintMirrorFX(ctx,dimension,view,horrorTime,reduceMotion,horrorFx);else if(circuitPortal(dimension))paintCircuitFX(ctx,dimension,view,horrorTime,reduceMotion,horrorFx);else if(ashPortal(dimension))paintAshFX(ctx,dimension,view,horrorTime,reduceMotion,horrorFx);else if(horrorFx)paintNightmareDimension(ctx,dimension,view,horrorTime,reduceMotion)}else if(m.id==='forest'){drawSceneryCache(ctx,getTerrain(m.id),0,0,world.w,world.h);if(nightMapReady['forest'])nightMapFX(ctx,'forest',view,horrorTime,wave,boss,reduceMotion,horrorFx);else paintForestMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='cemetery'){drawSceneryCache(ctx,getTerrain(m.id),0,0,world.w,world.h);if(nightMapReady['cemetery'])nightMapFX(ctx,'cemetery',view,horrorTime,wave,boss,reduceMotion,horrorFx);else paintCemeteryMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='slaughter'){drawSceneryCache(ctx,getTerrain(m.id),0,0,world.w,world.h);if(nightMapReady['slaughter'])nightMapFX(ctx,'slaughter',view,horrorTime,wave,boss,reduceMotion,horrorFx);else paintFactoryMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='foodcourt'){drawSceneryCache(ctx,getTerrain(m.id),0,0,world.w,world.h);if(mallFullReady)paintMallFullFX(ctx,view,horrorTime,boss,reduceMotion,horrorFx);else paintFoodcourtMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='kitchen'){drawSceneryCache(ctx,getTerrain(m.id),0,0,world.w,world.h);if(kitchenFullReady&&kitchenSliceReady)paintKitchenFullFX(ctx,view,horrorTime,boss,reduceMotion,horrorFx);else{paintKitchenMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintKitchenSliceFX(ctx,view,horrorTime,boss,reduceMotion,horrorFx);}paintBreakables(ctx,view)}else if(m.id==='basement'){drawSceneryCache(ctx,getTerrain(m.id),0,0,world.w,world.h);if(basementFullReady)paintBasementFullFX(ctx,view,horrorTime,boss,reduceMotion,horrorFx);else paintBasementMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else{drawSceneryCache(ctx,getTerrain(m.id),0,0,world.w,world.h);paintArenaLighting(ctx,m,view);paintArchitectureLights(ctx,m.id,view,horrorTime,true);paintArenaAtmosphere(ctx,m.id,view,horrorTime);paintArenaSignature(ctx,m.id,view,horrorTime);if(horrorFx)paintArenaDreadTension(ctx,m.id,view,horrorTime,boss,reduceMotion);if(horrorFx){paintDistrictAtmosphere(ctx,m.id,view,horrorTime,wave,reduceMotion);paintArchitectureDread(ctx,m.id,view,horrorTime,wave,boss,reduceMotion)}paintBreakables(ctx,view)}
+ const view={x:camera.x-W/2,y:viewCenterY-H/2,w:W,h:H};
+ const riftSignal=state==='game'&&waveState==='fighting'?riftSignalPlan(dimension,view,hazards):null;
+ if(dimension){paintDimensionFloor(ctx,dimension,view);if(heartPortal(dimension))paintHeartFX(ctx,dimension,view,horrorTime,reduceMotion,horrorFx,riftSignal);else if(mirrorPortal(dimension))paintMirrorFX(ctx,dimension,view,horrorTime,reduceMotion,horrorFx,riftSignal);else if(circuitPortal(dimension))paintCircuitFX(ctx,dimension,view,horrorTime,reduceMotion,horrorFx);else if(ashPortal(dimension))paintAshFX(ctx,dimension,view,horrorTime,reduceMotion,horrorFx);else if(horrorFx)paintNightmareDimension(ctx,dimension,view,horrorTime,reduceMotion)}else if(m.id==='forest'){drawSceneryCache(ctx,getTerrain(m.id),0,0,world.w,world.h);if(nightMapReady['forest'])nightMapFX(ctx,'forest',view,horrorTime,wave,boss,reduceMotion,horrorFx);else paintForestMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='cemetery'){drawSceneryCache(ctx,getTerrain(m.id),0,0,world.w,world.h);if(nightMapReady['cemetery'])nightMapFX(ctx,'cemetery',view,horrorTime,wave,boss,reduceMotion,horrorFx);else paintCemeteryMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='slaughter'){drawSceneryCache(ctx,getTerrain(m.id),0,0,world.w,world.h);if(nightMapReady['slaughter'])nightMapFX(ctx,'slaughter',view,horrorTime,wave,boss,reduceMotion,horrorFx);else paintFactoryMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='foodcourt'){drawSceneryCache(ctx,getTerrain(m.id),0,0,world.w,world.h);if(mallFullReady)paintMallFullFX(ctx,view,horrorTime,boss,reduceMotion,horrorFx);else paintFoodcourtMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else if(m.id==='kitchen'){drawSceneryCache(ctx,getTerrain(m.id),0,0,world.w,world.h);if(kitchenFullReady&&kitchenSliceReady)paintKitchenFullFX(ctx,view,horrorTime,boss,reduceMotion,horrorFx);else{paintKitchenMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintKitchenSliceFX(ctx,view,horrorTime,boss,reduceMotion,horrorFx);}paintBreakables(ctx,view)}else if(m.id==='basement'){drawSceneryCache(ctx,getTerrain(m.id),0,0,world.w,world.h);if(basementFullReady)paintBasementFullFX(ctx,view,horrorTime,boss,reduceMotion,horrorFx);else paintBasementMazeFX(ctx,view,horrorTime,wave,boss,reduceMotion,horrorFx);paintBreakables(ctx,view)}else{drawSceneryCache(ctx,getTerrain(m.id),0,0,world.w,world.h);paintArenaLighting(ctx,m,view);paintArchitectureLights(ctx,m.id,view,horrorTime,true);paintArenaAtmosphere(ctx,m.id,view,horrorTime);paintArenaSignature(ctx,m.id,view,horrorTime);if(horrorFx)paintArenaDreadTension(ctx,m.id,view,horrorTime,boss,reduceMotion);if(horrorFx){paintDistrictAtmosphere(ctx,m.id,view,horrorTime,wave,reduceMotion);paintArchitectureDread(ctx,m.id,view,horrorTime,wave,boss,reduceMotion)}paintBreakables(ctx,view)}
  if(!dimension){const lp=onlineMode&&isOnlineGuest?player2:coop&&player.dead?player2:player;livingPaint(ctx,m.id,view,horrorTime,lp,boss,wave,reduceMotion,horrorFx);}
  livingPaintWorld(ctx,dimension,view,horrorTime,reduceMotion,horrorFx);
  const ownMemoryGrade=dimension?.spec.kind==='memory'&&memoryStages[dimension.spec.hero];
@@ -22941,7 +23361,7 @@ function draw(){
  if(heartPortal(dimension))paintHeartReadabilityBase(ctx,view,player);
  if(!dimension)directorBossFlare(ctx,boss,view,reduceMotion,horrorFx);
  if(!dimension){paintNightmareWeather(ctx,m.id,view,player);paintCorridorOmen(ctx,m.id,view,player);paintBossCinemaWorld(ctx,view);}
- paintCombatGlows(ctx,rings,projectiles,view,horrorFx&&!reduceMotion&&state==='game'&&waveState==='fighting');
+ paintCombatGlows(ctx,rings,projectiles,view,horrorFx&&!reduceMotion&&state==='game'&&waveState==='fighting',riftSignal);
  const local=onlineMode&&isOnlineGuest?player2:coop&&player.dead&&!player2.dead?player2:player;
  if(nightmare)paintNightmareFloor(ctx,nightmare,nightmareThemes[m.id]);
  if(waveState==='fighting'){paintLivingStations(ctx,m.id,view);paintCursedRoom(ctx,view);}
@@ -22954,6 +23374,11 @@ function draw(){
  // enemy warnings: fixed radius, shrinking countdown ring, no reliance on color alone
  for(const h of hazards){
    if(h.remaining<=0||h.source?.dead||!visibleWorld(h,view,h.radius+16))continue;
+   if(riftSignal&&h.kind==='dimension'&&h.damage>0&&h.radius>0){
+    // Full radius, muted floor only. Actors and true outline are drawn separately.
+    ctx.save();ctx.fillStyle=riftSignal.tint==='mirror'?'#17162845':'#27132045';
+    ctx.beginPath();ctx.arc(h.x,h.y,h.radius,0,TAU);ctx.fill();ctx.restore();continue;
+   }
    const progress=clamp(h.remaining/h.duration,0,1);
    const dread=dreadHazardFor(h.kind)||bossArenaHazardFor(h.kind),feature=arenaFeatures[h.kind]||dread||strainHazardFor(h.kind)||cursedRoomHazardFor(h.kind)||pursuerHazardFor(h.kind),col=feature?.color||'#ff6371';ctx.save();ctx.fillStyle=feature?col:'rgba(250,78,65,.066)';ctx.globalAlpha=feature?.color?.length===7 ? .075 : 1;ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(h.x,h.y,h.radius,0,TAU);ctx.fill();ctx.globalAlpha=1;
    ctx.strokeStyle='#f9c9a7';ctx.globalAlpha=.38;ctx.beginPath();ctx.arc(h.x,h.y,h.radius*progress,0,TAU);ctx.stroke();ctx.globalAlpha=1;
@@ -22965,7 +23390,7 @@ function draw(){
  if(nightmare){paintNightmareActors(ctx,nightmare);paintFearAnomaly(ctx,nightmare)}
  for(const d of drops)if(visibleWorld(d,view,24))paintCombatDrop(ctx,d,horrorTime);
  polishedLootBursts(ctx,view);
- for(const r of rings){if(!visibleWorld(r,view,r.r+8))continue;ctx.strokeStyle=r.color;const fade=clamp(r.life/r.maxlife,0,1);ctx.beginPath();ctx.arc(r.x,r.y,r.r,0,TAU);if(!reduceMotion&&horrorFx&&rings.length<18){ctx.globalAlpha=fade*.14;ctx.lineWidth=4;ctx.stroke()}ctx.globalAlpha=fade*.88;ctx.lineWidth=1.35;ctx.stroke();ctx.globalAlpha=1;if(rings.length<24)paintWeaponRing(ctx,r,fade)}
+ for(const r of rings){if(!visibleWorld(r,view,r.r+8))continue;ctx.strokeStyle=r.color;const fade=clamp(r.life/r.maxlife,0,1)*(r.artHero&&riftSignalQuiet(riftSignal,r.x,r.y,r.r+6)?.42:1);ctx.beginPath();ctx.arc(r.x,r.y,r.r,0,TAU);if(!reduceMotion&&horrorFx&&rings.length<18){ctx.globalAlpha=fade*.14;ctx.lineWidth=4;ctx.stroke()}ctx.globalAlpha=fade*.88;ctx.lineWidth=1.35;ctx.stroke();ctx.globalAlpha=1;if(rings.length<24)paintWeaponRing(ctx,r,fade)}
  const fearFront=nightmare?.fear>20,frontCut=fearFront?fearSightRadius(nightmare.fear)+25:0;
  const frontShot=p=>p.enemy&&(!fearFront||Math.hypot(p.x-local.x,p.y-local.y)<frontCut);
  for(const p of projectiles)if(!frontShot(p)&&visibleWorld(p,view,20))paintCombatProjectile(ctx,p);
@@ -22979,7 +23404,7 @@ function draw(){
  for(const p of projectiles)if(frontShot(p)&&visibleWorld(p,view,20))paintCombatProjectile(ctx,p);
  // Warning edges stay above actors, particles and floor darkness.
  if(state==='game'&&waveState==='fighting'){
-  for(const h of hazards)if(visibleWorld(h,view,h.radius+8))paintHazardReadability(ctx,h);
+  for(const h of hazards)if(visibleWorld(h,view,h.radius+8))paintHazardReadability(ctx,h,!dimension&&m.id==='slaughter',riftSignal?.tint);
   for(const e of enemies)if(e.committedLunge)paintCommittedLunge(ctx,e,view);
   if(boss&&fearActorVisible(boss,local,nightmare))paintBossVolleyOpening(ctx,boss,view);
   paintScarGuard(ctx,local,view);
@@ -23028,6 +23453,17 @@ function drawRemoteArrow(){
 function render(){drawRemoteArrow();ctx.save();if(shake>0&&!reduceMotion&&horrorFx){const extent=Math.min(3,Math.ceil(shake*10));ctx.translate(rndi(-extent,extent),rndi(-extent,extent))}draw();ctx.restore();}
 
 function updateTouchHud(p,selected,ability){const dash=document.getElementById('dashBtn'),bomb=document.getElementById('bombBtn');dash.style.setProperty('--charge',String(clamp(1-p.dash/(soloRun?artifactDashCooldown(p,ability.cooldown):ability.cooldown),0,1)));dash.classList.toggle('cooling',p.dash>0);document.getElementById('touchDashValue').textContent=p.dash>0?p.dash.toFixed(1):'';bomb.classList.toggle('empty',p.bomb<=0);document.getElementById('touchBombValue').textContent=p.bomb;for(const b of document.querySelectorAll('#mobileWeapons .mw')){const i=Number(b.dataset.weapon);b.classList.toggle('sel',i===selected);b.setAttribute('aria-pressed',String(i===selected));b.querySelector('.mwLv').textContent=(p.legendarySlot===i?'✧':p.evolved?.[i]?'✦':'')+(p.weaponLevels?.[i]||1);b.classList.toggle('evolved',!!p.evolved?.[i]);b.classList.toggle('legendary',p.legendarySlot===i);b.querySelector('.mwCharge').style.width=(100*clamp(p.weaponCharge?.[i]??1,0,1))+'%';b.setAttribute('aria-label',locName(heroWeaponStats(p,i))+(soloRun?' · '+metaLabel(elements[weaponElement(p.charId,i)]):''));b.style.setProperty('--element-color',soloRun?elements[weaponElement(p.charId,i)].color:'transparent');b.classList.toggle('elemental',!!soloRun)}}
+function dockMobileFear(){
+ // Keep a single meter and its live value when iOS rotates or a desktop window gets narrower.
+ if(typeof matchMedia!=='function')return;
+ const meter=document.getElementById('fearHud'),status=document.getElementById('combatStatus'),health=document.querySelector('#hud > .panel.hud');
+ if(!meter||typeof status?.insertBefore!=='function'||typeof health?.insertBefore!=='function')return;
+ const small=matchMedia('(pointer:coarse), (max-width:650px) and (orientation:portrait)');
+ const sync=()=>{const parent=small.matches?health:status;if(meter.parentNode!==parent)parent.insertBefore(meter,small.matches?null:status.firstChild);};
+ sync();
+ if(small.addEventListener)small.addEventListener('change',sync);else small.addListener?.(sync);
+}
+dockMobileFear();
 function updateFearHud(n){
  const fh=document.getElementById('fearHud');fh.hidden=!n;if(!n)return;
  const pct=Math.round(fearClamp(n.fear)),stage=pct>=85?2:pct>=55?1:0;
@@ -23036,7 +23472,7 @@ function updateFearHud(n){
  document.getElementById('fearValue').textContent=pct+'%';document.getElementById('fearFill').style.width=pct+'%';document.getElementById('fearStatus').textContent=txt;
  document.getElementById('fearRefuge').textContent=n.charge>0?L('Light','Свет')+' · '+Math.ceil(n.charge)+'s':L('LIGHT SPENT','СВЕТ ПОГАС');fh.dataset.stage=String(stage);fh.dataset.detail=pct>=25||n.inside||n.anomaly||n.hunter?'on':'off';fh.classList.toggle('panic',stage===2);
 }
-function updateHud(){const localP=onlineMode&&isOnlineGuest?player2:player;updateFearHud(nightmare);const loot=document.getElementById('lootHud');loot.hidden=!soloRun;const lootText=soloRun?'◆ '+soloRun.earned+' · '+L('Loot','Артефакты')+' '+(localP.artifacts?.length||0)+'/'+runArtifacts.length+(secretEncounter?.stage==='sealed'&&waveState==='fighting'?' · '+L('Cache','Тайник'):secretEncounter?.stage==='ambush'?' · '+L('Guards','Стражи')+' '+secretEncounter.remaining:''):'';if(loot.textContent!==lootText)loot.textContent=lootText;const rule=modifierFor(soloRun?.modifier),ruleHud=document.getElementById('modifierHud');ruleHud.hidden=!soloRun||rule.id==='classic'&&!soloRun.abyss;const ruleText=(soloRun?.abyss?L('Abyss','Бездна')+' '+soloRun.abyss+' · '+Math.min(wave,ABYSS_GOAL)+'/'+ABYSS_GOAL+' · '+abyssStageText(soloRun,wave):'')+(soloRun?.daily?L('Daily','День')+' '+Math.min(wave,DAILY_GOAL)+'/'+DAILY_GOAL+' · ':'')+(rule.id==='classic'?'':'◇ '+metaLabel(rule));if(ruleHud.textContent!==ruleText)ruleHud.textContent=ruleText;ruleHud.title=rule.id==='classic'?'':metaDesc(rule);const curse=activeCurse(soloRun,wave),curseHud=document.getElementById('curseHud');curseHud.hidden=!curse;const curseText=curse?'☠ '+metaLabel(curse)+' · '+Math.max(0,soloRun.curse.start+CURSE_LENGTH-1-soloRun.cleared)+' '+L('waves','волн'):'';if(curseHud.textContent!==curseText)curseHud.textContent=curseText;curseHud.title=curse?metaDesc(curse)+' · +3 '+L('shards per clear','осколка за волну'):'';const qh=document.getElementById('heroQuestHud'),hq=questFor(soloRun?.hero),progress=soloRun?.quest;qh.hidden=!hq||!progress;const qtext=hq&&progress?metaLabel(hq)+' · '+(progress.claimed?'✓':Math.floor(progress.progress)+'/'+hq.goal+(progress.progress>=hq.goal?' · '+L('Clear wave','Зачисти волну'):'')):'';if(qh.textContent!==qtext)qh.textContent=qtext;qh.title=(hq?metaDesc(hq)+' · +'+HERO_QUEST_COINS+' '+L('coins','монет'):'')+(soloRun&&heroSpecialties[localP.charId]?' · '+metaLabel(heroSpecialties[localP.charId])+': '+metaDesc(heroSpecialties[localP.charId]):'');const trial=document.getElementById('trialHud'),trialText=state==='game'&&waveState==='fighting'?trialHudText(arenaTrial):'';trial.hidden=!trialText;if(trial.textContent!==trialText)trial.textContent=trialText;const campaignHud=document.getElementById('campaignHud');campaignHud.hidden=!soloRun?.campaign;if(soloRun?.campaign){const txt=storyObjective(soloRun,wave)+(personalStoryEvent&&!personalStoryEvent.done?' · '+FSU(personalStoryEvent.kind==='note'?4:5):'');campaignHud.title=SU(15);if(campaignHud.textContent!==txt)campaignHud.textContent=txt}const coins=document.getElementById('coinHud');coins.hidden=!soloRun;if(soloRun){const value='◈ '+soloRun.coins;if(coins.textContent!==value)coins.textContent=value;}const dashReady=localP.dash<=0,ability=dashProfiles[localP.charId]||dashProfiles.scar;document.getElementById('dashHudLabel').textContent=locName(ability);const dashValue=document.getElementById('dashHudValue');dashValue.textContent=dashReady?(L("READY","ГОТОВ")):localP.dash.toFixed(1)+'s';dashValue.classList.toggle('abilityReady',dashReady);document.getElementById('dashHudFill').style.width=(clamp(1-localP.dash/(soloRun?artifactDashCooldown(localP,ability.cooldown):ability.cooldown),0,1)*100)+'%';document.getElementById('bombHudLabel').textContent=L("BOMBS","БОМБЫ");document.getElementById('bombHudValue').textContent=localP.bomb;const remoteP=onlineMode&&isOnlineGuest?player:player2;const deathV=document.getElementById('remoteDeathVignette');if(deathV)deathV.style.display=(state==='game'&&coop&&remoteP.dead&&alivePlayers().length>0)?'block':'none';const p2txt=document.getElementById('p2HpTxt');if(p2txt)p2txt.textContent=coop?Math.max(0,Math.ceil(player2.hp)):'0';const p2fill=document.getElementById('p2HpFill');if(p2fill)p2fill.style.width=coop?clamp(player2.hp/player2.maxhp*100,0,100)+'%':'0%';const wrapEl=document.getElementById('wrap');if(wrapEl)wrapEl.classList.toggle('low-hp',state==='game'&&localP.hp/localP.maxhp<.32);const relicEl=document.getElementById('relicHud');if(relicEl){relicEl.style.display='none';relicEl.classList.remove('relic-pulse')}const relicLabel=document.getElementById('relicLabel');if(relicLabel)relicLabel.textContent=T('relic');document.getElementById('hpTxt').textContent=Math.max(0,Math.ceil(localP.hp));document.getElementById('xpTxt').textContent=`${Math.floor(localP.xp)}/${localP.next}`;document.getElementById('lvlTxt').textContent=localP.lvl;const lp=document.getElementById('localLevelPanel');if(lp)lp.style.display=onlineMode?'block':'none';const ll=document.getElementById('localLvlTxt');if(ll)ll.textContent=localP.lvl;const lx=document.getElementById('localXpTxt');if(lx)lx.textContent=`${Math.floor(localP.xp)}/${localP.next}`;const lf=document.getElementById('localXpFill');if(lf)lf.style.width=clamp(localP.xp/localP.next*100,0,100)+'%';document.getElementById('waveTxt').textContent=wave;document.getElementById('scoreTxt').textContent=Math.floor(score);document.getElementById('targetTxt').textContent=T('enemies')+': '+(enemies.length+Math.max(0,targetCount-spawned));document.getElementById('hpFill').style.width=clamp(localP.hp/localP.maxhp*100,0,100)+'%';document.getElementById('xpFill').style.width=clamp(localP.xp/localP.next*100,0,100)+'%';
+function updateHud(){const localP=onlineMode&&isOnlineGuest?player2:player;updateFearHud(nightmare);const loot=document.getElementById('lootHud');loot.hidden=!soloRun;const lootText=soloRun?'◆ '+soloRun.earned+' · '+L('Loot','Артефакты')+' '+(localP.artifacts?.length||0)+'/'+runArtifacts.length+(secretEncounter?.stage==='sealed'&&waveState==='fighting'?' · '+L('Cache','Тайник'):secretEncounter?.stage==='ambush'?' · '+L('Guards','Стражи')+' '+secretEncounter.remaining:''):'';if(loot.textContent!==lootText)loot.textContent=lootText;const rule=modifierFor(soloRun?.modifier),ruleHud=document.getElementById('modifierHud');ruleHud.hidden=!soloRun||rule.id==='classic'&&!soloRun.abyss;const ruleText=(soloRun?.abyss?L('Abyss','Бездна')+' '+soloRun.abyss+' · '+Math.min(wave,ABYSS_GOAL)+'/'+ABYSS_GOAL+' · '+abyssStageText(soloRun,wave):'')+(soloRun?.daily?L('Daily','День')+' '+Math.min(wave,DAILY_GOAL)+'/'+DAILY_GOAL+' · ':'')+(rule.id==='classic'?'':'◇ '+metaLabel(rule));if(ruleHud.textContent!==ruleText)ruleHud.textContent=ruleText;ruleHud.title=rule.id==='classic'?'':metaDesc(rule);const curse=activeCurse(soloRun,wave),curseHud=document.getElementById('curseHud');curseHud.hidden=!curse;const curseText=curse?'☠ '+metaLabel(curse)+' · '+Math.max(0,soloRun.curse.start+CURSE_LENGTH-1-soloRun.cleared)+' '+L('waves','волн'):'';if(curseHud.textContent!==curseText)curseHud.textContent=curseText;curseHud.title=curse?metaDesc(curse)+' · +3 '+L('shards per clear','осколка за волну'):'';const qh=document.getElementById('heroQuestHud'),hq=questFor(soloRun?.hero),progress=soloRun?.quest;qh.hidden=!hq||!progress;const qtext=hq&&progress?metaLabel(hq)+' · '+(progress.claimed?'✓':Math.floor(progress.progress)+'/'+hq.goal+(progress.progress>=hq.goal?' · '+L('Clear wave','Зачисти волну'):'')):'';if(qh.textContent!==qtext)qh.textContent=qtext;qh.title=(hq?metaDesc(hq)+' · +'+HERO_QUEST_COINS+' '+L('coins','монет'):'')+(soloRun&&heroSpecialties[localP.charId]?' · '+metaLabel(heroSpecialties[localP.charId])+': '+metaDesc(heroSpecialties[localP.charId]):'');const compactScore=compactBattleScore.matches&&!dimension;const trial=document.getElementById('trialHud'),fullTrial=state==='game'&&waveState==='fighting'?trialHudText(arenaTrial):'',trialText=fullTrial&&compactScore?trialHudText(arenaTrial,true):fullTrial;trial.hidden=!trialText;if(trial.textContent!==trialText)trial.textContent=trialText;const trialTitle=compactScore?fullTrial:'';if(trial.title!==trialTitle)trial.title=trialTitle;const campaignHud=document.getElementById('campaignHud');campaignHud.hidden=!soloRun?.campaign;if(soloRun?.campaign){const txt=storyObjective(soloRun,wave)+(personalStoryEvent&&!personalStoryEvent.done?' · '+FSU(personalStoryEvent.kind==='note'?4:5):'');const display=compactScore?compactStoryObjective(soloRun,wave,personalStoryEvent):txt;campaignHud.title=compactScore?txt:SU(15);if(campaignHud.textContent!==display)campaignHud.textContent=display}const coins=document.getElementById('coinHud');coins.hidden=!soloRun;if(soloRun){const value='◈ '+soloRun.coins;if(coins.textContent!==value)coins.textContent=value;}const dashReady=localP.dash<=0,ability=dashProfiles[localP.charId]||dashProfiles.scar;document.getElementById('dashHudLabel').textContent=locName(ability);const dashValue=document.getElementById('dashHudValue');dashValue.textContent=dashReady?(L("READY","ГОТОВ")):localP.dash.toFixed(1)+'s';dashValue.classList.toggle('abilityReady',dashReady);document.getElementById('dashHudFill').style.width=(clamp(1-localP.dash/(soloRun?artifactDashCooldown(localP,ability.cooldown):ability.cooldown),0,1)*100)+'%';document.getElementById('bombHudLabel').textContent=L("BOMBS","БОМБЫ");document.getElementById('bombHudValue').textContent=localP.bomb;const remoteP=onlineMode&&isOnlineGuest?player:player2;const deathV=document.getElementById('remoteDeathVignette');if(deathV)deathV.style.display=(state==='game'&&coop&&remoteP.dead&&alivePlayers().length>0)?'block':'none';const p2txt=document.getElementById('p2HpTxt');if(p2txt)p2txt.textContent=coop?Math.max(0,Math.ceil(player2.hp)):'0';const p2fill=document.getElementById('p2HpFill');if(p2fill)p2fill.style.width=coop?clamp(player2.hp/player2.maxhp*100,0,100)+'%':'0%';const wrapEl=document.getElementById('wrap');if(wrapEl)wrapEl.classList.toggle('low-hp',state==='game'&&localP.hp/localP.maxhp<.32);const relicEl=document.getElementById('relicHud');if(relicEl){relicEl.style.display='none';relicEl.classList.remove('relic-pulse')}const relicLabel=document.getElementById('relicLabel');if(relicLabel)relicLabel.textContent=T('relic');document.getElementById('hpTxt').textContent=Math.max(0,Math.ceil(localP.hp));document.getElementById('xpTxt').textContent=`${Math.floor(localP.xp)}/${localP.next}`;document.getElementById('lvlTxt').textContent=localP.lvl;const lp=document.getElementById('localLevelPanel');if(lp)lp.style.display=onlineMode?'block':'none';const ll=document.getElementById('localLvlTxt');if(ll)ll.textContent=localP.lvl;const lx=document.getElementById('localXpTxt');if(lx)lx.textContent=`${Math.floor(localP.xp)}/${localP.next}`;const lf=document.getElementById('localXpFill');if(lf)lf.style.width=clamp(localP.xp/localP.next*100,0,100)+'%';document.getElementById('waveTxt').textContent=wave;document.getElementById('scoreTxt').textContent=Math.floor(score);document.getElementById('targetTxt').textContent=T('enemies')+': '+(enemies.length+Math.max(0,targetCount-spawned));document.getElementById('hpFill').style.width=clamp(localP.hp/localP.maxhp*100,0,100)+'%';document.getElementById('xpFill').style.width=clamp(localP.xp/localP.next*100,0,100)+'%';
  if(boss){document.getElementById('bossHud').style.display='block';document.getElementById('bossName').textContent=locName(boss)+' · '+T('boss');document.getElementById('bossFill').style.width=clamp(boss.hp/boss.maxhp*100,0,100)+'%';
   const label=document.getElementById('bossState'),enabled=!!soloRun&&!coop&&!onlineMode,mode=bossEncounterState(boss,enabled);
   label.hidden=!enabled;label.dataset.mode=mode;
@@ -23044,7 +23480,7 @@ function updateHud(){const localP=onlineMode&&isOnlineGuest?player2:player;updat
   const style=adaptiveBossEnabled(boss,enabled)&&boss.adaptive?.hidden===0?boss.adaptive.mode:'hunt';
   label.textContent=L('Phase','Фаза')+' '+(boss.stage||1)+'/3 · '+status+(nightmareBossArmored(boss,enabled)?' · '+L('Armor','Броня'):'')+(style==='kite'?' · '+L('Pursuit','Преследование'):style==='close'?' · '+L('Area control','Контроль зоны'):style==='strafe'?' · '+L('Intercept','Перехват'):'');
  }else document.getElementById('bossHud').style.display='none';
- const selectedWeapon=onlineMode&&isOnlineGuest?player2.weapon:weapon;const eh=document.getElementById('elementHud');eh.hidden=!soloRun;if(soloRun){const el=elements[weaponElement(localP.charId,selectedWeapon)],count=activeCombos(localP).length;const label=metaLabel(el)+(count?' · '+L('Combos','Связки')+' '+count:'')+(localP.legendarySlot===selectedWeapon?' · ✧ '+metaLabel(legendaryPaths[selectedWeapon]):'')+(masteryFor(localP,selectedWeapon,true)!==neutralMastery?' · ◇ '+metaLabel(masteryFor(localP,selectedWeapon,true)):'');if(eh.textContent!==label)eh.textContent=label;eh.style.color=el.color}updateTouchHud(localP,selectedWeapon,ability);const wh=document.getElementById('weaponHud');if(!wh.childNodes.length){weapons.forEach((w,i)=>{const d=document.createElement('div');d.className='weapon';d.dataset.weapon=String(i);d.tabIndex=0;d.setAttribute('role','button');d.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&state==='game'){e.preventDefault();e.stopPropagation();d.click()}});d.innerHTML=`<b>${w.key}</b> <span class="wn">${chars.find(c=>c.id===player.charId)?.weaponNames?.[i]||locName(w)}</span><span class="wlv">УР. ${weaponLevels[i]} · ${Math.round(heroWeaponStats(player,i).dmg)} DMG</span><span class="weaponCharge"><i></i></span><i class="cd"></i>`;d.onclick=()=>{if(onlineMode&&isOnlineGuest)player2.weapon=i;else weapon=i};wh.appendChild(d)})}Array.from(wh.children).forEach((d,i)=>{d.classList.toggle('sel',i===selectedWeapon);d.classList.toggle('evolved',!!localP.evolved?.[i]);d.classList.toggle('legendary',localP.legendarySlot===i);d.querySelector('.wn').textContent=locName(heroWeaponStats(localP,i));d.querySelector('.wlv').textContent=`${L("LV","УР.")} ${localP.weaponLevels[i]} · ${Math.round(heroWeaponStats(localP,i).dmg*localP.boost.dmg*(soloRun&&hasCombo(localP,'predator')?1.15:1))} DMG`;const chargeEl=d.querySelector('.weaponCharge i');const charge=clamp(localP.weaponCharge?.[i]??1,0,1);chargeEl.style.width=(charge*100)+'%';d.classList.toggle('charging',charge<.999);d.querySelector('.cd').textContent=i===selectedWeapon&&localP.fire>0?localP.fire.toFixed(1):''});syncInventoryArt(localP);drUiHud(localP,selectedWeapon)}
+ const selectedWeapon=onlineMode&&isOnlineGuest?player2.weapon:weapon;const eh=document.getElementById('elementHud');eh.hidden=!soloRun;if(soloRun){const el=elements[weaponElement(localP.charId,selectedWeapon)],count=activeCombos(localP).length;const label=metaLabel(el)+(count?' · '+L('Combos','Связки')+' '+count:'')+(localP.legendarySlot===selectedWeapon?' · ✧ '+metaLabel(legendaryPaths[selectedWeapon]):'')+(masteryFor(localP,selectedWeapon,true)!==neutralMastery?' · ◇ '+metaLabel(masteryFor(localP,selectedWeapon,true)):'');if(eh.textContent!==label)eh.textContent=label;eh.style.color=el.color}updateTouchHud(localP,selectedWeapon,ability);const wh=document.getElementById('weaponHud');if(!wh.childNodes.length){weapons.forEach((w,i)=>{const d=document.createElement('div');d.className='weapon';d.dataset.weapon=String(i);d.tabIndex=0;d.setAttribute('role','button');d.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&state==='game'){e.preventDefault();e.stopPropagation();d.click()}});d.innerHTML=`<b>${w.key}</b> <span class="wn">${chars.find(c=>c.id===player.charId)?.weaponNames?.[i]||locName(w)}</span><span class="wlv">УР. ${weaponLevels[i]} · ${Math.round(heroWeaponStats(player,i).dmg)} DMG</span><span class="weaponCharge"><i></i></span><i class="cd"></i>`;d.onclick=()=>{if(onlineMode&&isOnlineGuest)player2.weapon=i;else weapon=i};wh.appendChild(d)})}Array.from(wh.children).forEach((d,i)=>{d.classList.toggle('sel',i===selectedWeapon);d.classList.toggle('evolved',!!localP.evolved?.[i]);d.classList.toggle('legendary',localP.legendarySlot===i);d.querySelector('.wn').textContent=locName(heroWeaponStats(localP,i));d.querySelector('.wlv').textContent=`${L("LV","УР.")} ${localP.weaponLevels[i]} · ${Math.round(heroWeaponStats(localP,i).dmg*localP.boost.dmg*(soloRun&&hasCombo(localP,'predator')?1.15:1))} DMG`;const chargeEl=d.querySelector('.weaponCharge i');const charge=clamp(localP.weaponCharge?.[i]??1,0,1);chargeEl.style.width=(charge*100)+'%';d.classList.toggle('charging',charge<.999);d.querySelector('.cd').textContent=i===selectedWeapon&&localP.fire>0?localP.fire.toFixed(1):''});syncInventoryArt(localP);drUiHud(localP,selectedWeapon);refreshDimensionOfferOnHudChange();}
 
 addEventListener('keydown',e=>{
  if(e.target instanceof HTMLInputElement||e.target instanceof HTMLTextAreaElement||e.target?.isContentEditable)return;
@@ -23402,6 +23838,25 @@ function hostileBasicPose(e,form,pose,beat,less){
  let {wind,hit,back}=b;
  // Weight moves before release, but sparks, chips, and muzzle flash stay event-gated.
  const isSwing=b.kind==='hazard'&&['butcher','maw','feaster','boneWalker','rootHorror'].includes(e.type);
+ if(isSwing&&(e.type==='maw'||e.type==='butcher')){
+  // Pose from the real warning clock. The visual strike cannot lead damage.
+  const load=hit>0?0:hostileBasicS(hostileBasicUnit(b.progress/.79));
+  const idle=1-.94*Math.max(load,hit,back),settle=Math.sin(Math.PI*back)*(1-hit);
+  if(e.type==='maw'){
+   // Cut 1 is the upper jaw; cut 2 is the lower rack. The feet stay planted.
+   return {...pose,heading,wind:load,release:hit,hostileBasic:b,baseY:pose.baseY*idle,
+    a:pose.a*idle-.39*load+.085*hit-.07*settle,
+    b:pose.b*idle+.31*load-.07*hit+.055*settle,
+    ax:pose.ax*idle,bx:pose.bx*idle,ay:pose.ay*idle,by:pose.by*idle};
+  }
+  // The held cleaver and wrist are one cut, rotating around the same shoulder.
+  // The torso rises into the load and settles into the forward follow-through.
+  return {...pose,heading,wind:load,release:hit,hostileBasic:b,
+   a:pose.a*idle+.54*load-.59*hit-.086*settle,
+   b:pose.b*idle-.20*load+.24*hit-.09*settle,
+   ax:pose.ax*idle*.28,bx:pose.bx*idle*.28,ay:pose.ay*idle*.32,by:pose.by*idle*.32,
+   baseY:pose.baseY*idle-1.6*load+1.3*hit+.44*settle};
+ }
  const acceleration=!hit&&wind&&b.progress>.69?hostileBasicS(hostileBasicUnit((b.progress-.69)/.31)):0;
  const stroke=Math.max(hit,acceleration*(isSwing?.92:b.kind==='projectile'?.67:.55));
  wind*=1-acceleration*(isSwing?.94:.85);
