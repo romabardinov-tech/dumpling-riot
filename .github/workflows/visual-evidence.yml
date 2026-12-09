@@ -4,6 +4,7 @@ on:
     branches:
       - fix/visual-polish-stage-0
     paths:
+      - index.html
       - scripts/browser-visual-audit.cjs
       - .github/workflows/visual-evidence.yml
 permissions:
