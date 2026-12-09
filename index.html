@@ -23403,18 +23403,28 @@ function paintNightmareWeather(g,id,view,focus){
  g.restore();
 }
 
-function paintFloorVignette(g,id,view,focus,enabled){
- if(!enabled)return;
- const q=lightingProfile(id),cv=lightSprite(id+':shade',q.shade,true),r=focus?250:290;
- const x=focus?focus.x:view.x+view.w/2,y=focus?focus.y:view.y+view.h/2;
- // Fill the visible floor outside the texture with the same outer shade.
- g.save();g.globalAlpha=.46;g.fillStyle=q.shade+'a0';
+// Floor grade is clipped to the camera even when the focus leaves the viewport.
+function floorGradePlan(id,view,focus,rift=false){
+ const q=lightingProfile(id),valid=focus&&Number.isFinite(focus.x)&&Number.isFinite(focus.y);
+ const x=valid?focus.x:view.x+view.w/2,y=valid?focus.y:view.y+view.h/2;
+ const r=valid?250:290;
+ // Mirror/heart and other portal worlds retain their own palette, not the entrance map's.
+ const shade=rift?'#181522':q.shade,alpha=rift?.24:.46;
  const left=x-r,right=x+r,top=y-r,bottom=y+r,vr=view.x+view.w,vb=view.y+view.h;
- if(left>view.x)g.fillRect(view.x,view.y,Math.min(left,vr)-view.x,view.h);
- if(right<vr)g.fillRect(Math.max(right,view.x),view.y,vr-Math.max(right,view.x),view.h);
- const l=Math.max(left,view.x),rr=Math.min(right,vr);
- if(rr>l){if(top>view.y)g.fillRect(l,view.y,rr-l,Math.min(top,vb)-view.y);if(bottom<vb)g.fillRect(l,Math.max(bottom,view.y),rr-l,vb-Math.max(bottom,view.y))}
- g.drawImage(cv,left,top,r*2,r*2);g.restore();
+ const strips=[];
+ const add=(l,t,rr,bb)=>{l=Math.max(l,view.x);t=Math.max(t,view.y);rr=Math.min(rr,vr);bb=Math.min(bb,vb);if(rr>l&&bb>t)strips.push([l,t,rr-l,bb-t])};
+ add(view.x,view.y,left,vb);add(right,view.y,vr,vb);
+ add(left,view.y,right,top);add(left,bottom,right,vb);
+ return {shade,alpha,left,top,r,strips};
+}
+function paintFloorVignette(g,id,view,focus,enabled,rift=false){
+ if(!enabled)return;
+ const q=floorGradePlan(id,view,focus,rift);
+ const cv=lightSprite((rift?'rift':id)+':shade',q.shade,true);
+ g.save();g.beginPath();g.rect(view.x,view.y,view.w,view.h);g.clip();
+ g.globalAlpha=q.alpha;g.fillStyle=q.shade+'a0';
+ for(const strip of q.strips)g.fillRect(...strip);
+ g.drawImage(cv,q.left,q.top,q.r*2,q.r*2);g.restore();
 }
 function paintActorContact(g,id,r,y){
  const q=lightingProfile(id),w=Math.max(6,Math.round(r)),[dx,dy]=q.shadow;
@@ -23655,7 +23665,7 @@ function draw(){
  else directorAtmosphere(ctx,portalMazeId(dimension)||m.id,view,soloRun&&state!=='death'?player:null,reduceMotion,horrorFx,!!dimension);
  if(!dimension){paintDynamicHorror(ctx,m.id,view);paintLivingLabyrinth(ctx,m.id,view,player,wave,horrorTime,reduceMotion);dxAir(ctx,m.id,view,horrorTime);dxOpenThroat(ctx,m.id,view);drawPassageShortcuts(ctx,m.id,view);paintBossDominion(ctx,m.id,view,horrorTime,boss,reduceMotion);}
  // Local light falloff is behind actors and warning rings, never over threat indicators.
- if(!ownMemoryGrade)paintFloorVignette(ctx,m.id,view,soloRun&&state!=='death'?player:null,horrorFx);
+ if(!ownMemoryGrade)paintFloorVignette(ctx,m.id,view,soloRun&&state!=='death'?player:null,horrorFx,!!dimension);
  directorTransitions(ctx,dimension,player,reduceMotion,horrorFx);
  if(heartPortal(dimension))paintHeartReadabilityBase(ctx,view,player);
  if(!dimension)directorBossFlare(ctx,boss,view,reduceMotion,horrorFx);
