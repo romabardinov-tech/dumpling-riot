@@ -18326,7 +18326,7 @@ function drHeroAttackFollowThrough(id,slot,hit,rig){
  return rig;
 }
 
-function drHeroRigPose(id,step,phase,limp,live,amount,clock,recoil,slot,dash=false){
+function drHeroRigPose(id,step,phase,limp,live,amount,clock,recoil,slot,dash=false,gait=null){
  const q=drHeroRig[id]; if(!q||!live)return null;
  const n=drHeroAbsClamp(amount,1),p=Number.isFinite(phase)?phase:0,t=Number.isFinite(clock)?clock:0;
  const wind=Math.sin(t*(id==='golem'?1.5:2.1)+p*.80),wave=Math.sin(p),roll=Math.cos(p);
@@ -18339,11 +18339,16 @@ function drHeroRigPose(id,step,phase,limp,live,amount,clock,recoil,slot,dash=fal
  const lean=roll*amp*.031*body+weight*(charge*-.056+release*.035)+dodge*.057;
  const left=Math.max(0,wave),right=Math.max(0,-wave),gripX=(slot===3?-.7:.68)*amp*wave+weight*(-charge*2.05+release*1.6)*arm;
  const gripY=bounce+.32*wind*(1-n)-weight*release*(id==='pelmage'?3.15:1.6)*arm;
+ // Swing advances the foot; stance travels backwards relative to the body.
+ // Cancel the whole-body gait bob for grounded feet, not floating heroes or dashes.
+ const direction=gait?drHeroAbsClamp(gait.direction,1):1,groundBob=gait&&Number.isFinite(gait.bob)?gait.bob:0;
  const planted=side=>{const lift=side===1?left:right,isLeft=side===1,m=limp?(isLeft?Number(limp.left)||0:Number(limp.right)||0):0;
-  let x=side*wave*amp*leg*2.38*(limp&&!isLeft?.48:1);
-  let y=-(lift*lift)*amp*(id==='golem'?1.1:2.0)*leg+m*.45;
-  if(floaty){x+=(.42*wind)*side;y=bounce*(.87+.04*side)-.28*lift}
-  return [x,y,side*amp*wave*.105*leg+m*.013+dodge*.05*side]
+  const stride=amp*leg*2.38*(limp&&!isLeft?.48:1),swing=lift*lift*(3-2*lift);
+  let x=-side*roll*stride*direction;
+  let y=groundBob*(1-dodge)-swing*amp*(id==='golem'?1.1:2.0)*leg+m*.45;
+  let angle=side*roll*swing*amp*.105*leg*direction+m*.013+dodge*.05*side;
+  if(floaty){x=side*wave*stride+(.42*wind)*side;y=bounce*(.87+.04*side)-.28*lift;angle=side*amp*wave*.105*leg+m*.013+dodge*.05*side}
+  return [x,y,angle]
  };
  return drHeroAttackFollowThrough(id,slot,hit,{torso:[0,bounce,lean],trail:[-dodge*1.10,bounce+wind*.55*cloth,lean+wind*.07*cloth-amp*.073*flair-dodge*.15+release*.17],off:[-.56*wave*amp,bounce+.50*wave*amp,lean-wave*.130*amp*arm+charge*.19*heft],hand:[gripX,gripY,lean+wave*.091*amp*arm+weight*(-charge*.16+release*.41)*arm],left:planted(1),right:planted(-1),weapon:[gripX,gripY,weight*(release*.050-charge*.027)*arm]});
 }
@@ -19316,9 +19321,11 @@ function drawHero(p=player,ch=chars.find(x=>x.id===selectedChar),isP2=false){
  // Resolve motion against the same ready body that the held-art renderer selects.
  const armoryBody=armoryLoaded[ch.id]?.body;
  const rigEntry=ch.id==='vesa'&&vesaArmsAtlas&&vesaBattleArt?.state==='ready'&&vesaArmKeys[wi]?vesaBattleArt:armoryBody?.state==='ready'&&armoryProfiles[ch.id]?.[wi]?armoryBody:conceptHeroArt[ch.id];
- const fullMotion=!(reduceMotion||!horrorFx);
- let liveRig=rigEntry?.rig&&!rigEntry.sourceRect&&drHeroRigPose(ch.id,walk,phase,gait.limp,fullMotion,motion,horrorTime,active?p.recoilT:0,wi,p.dash>0);
- const aim=active&&fullMotion&&Number.isFinite(p.recoilAim)?p.recoilAim:(p.aim||0),scarf=ch.id==='scar'?scarfArmsPose(p,wi,liveRig,aim,!(reduceMotion||!horrorFx),active):null;
+ const fullMotion=!(reduceMotion||!horrorFx),aim=active&&fullMotion&&Number.isFinite(p.recoilAim)?p.recoilAim:(p.aim||0);
+ const speed=Math.hypot(p.vx||0,p.vy||0),face=Math.cos(aim)<0?-1:1;
+ const gaitDirection=speed>1?face*(p.vx||0)/speed:0;
+ let liveRig=rigEntry?.rig&&!rigEntry.sourceRect&&drHeroRigPose(ch.id,walk,phase,gait.limp,fullMotion,motion,horrorTime,active?p.recoilT:0,wi,p.dash>0,{bob:gait.bob,direction:gaitDirection});
+ const scarf=ch.id==='scar'?scarfArmsPose(p,wi,liveRig,aim,!(reduceMotion||!horrorFx),active):null;
  const vesa=ch.id==='vesa'?vesaArmsPose(p,wi,liveRig,aim,!(reduceMotion||!horrorFx),active):null;
  if(scarf?.rig)liveRig=scarf.rig;
  if(vesa?.rig)liveRig=vesa.rig;
