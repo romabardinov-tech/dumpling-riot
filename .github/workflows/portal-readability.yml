@@ -43,3 +43,32 @@ jobs:
           path: browser-results/visual-${{ matrix.profile }}-stress/
           if-no-files-found: warn
           retention-days: 7
+  live-visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [desktop, phone]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned Playwright
+        run: npm install --prefix "$RUNNER_TEMP/soak-test" --no-audit --no-fund playwright@1.51.1
+      - name: Install Chromium
+        run: '"$RUNNER_TEMP/soak-test/node_modules/.bin/playwright" install --with-deps chromium'
+      - name: Capture active combat without changing gameplay rules
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/soak-test/node_modules/playwright
+        run: |
+          node --check scripts/browser-live-soak.cjs
+          node scripts/browser-live-soak.cjs ${{ matrix.profile }} --visual-samples
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-combat-visual-${{ matrix.profile }}
+          path: browser-results/live-soak-${{ matrix.profile }}-visual/
+          if-no-files-found: warn
+          retention-days: 7
