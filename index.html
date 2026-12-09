@@ -22933,7 +22933,7 @@ function paintCrowdedHeroCue(g,p){
  g.strokeStyle='#120e18';g.lineWidth=4;g.stroke();
  g.strokeStyle=p.dash<=0?'#dcebd0':'#e5b48c';g.lineWidth=1.6;g.stroke();g.restore();
 }
-function drawEnemy(e,commander=null){
+function drawEnemy(e,commander=null,view=null){
  hostileFocusActor=e;hostileFocusPose=undefined;
  const motion=enemyMotionPose(e,reduceMotion||!horrorFx),phase=motion.phase,boss=e.type==='boss';
  const variantRoom=kitchenE1Headroom(e),lessVariant=reduceMotion||!horrorFx;
@@ -22993,7 +22993,7 @@ function drawEnemy(e,commander=null){
   }else if(!soloRun&&(e.comboWindup||0)<=0&&(e.comboRecover||0)>0){const w=24*Math.min(1,e.comboRecover/bossComboFor(e.bossId)[1]);ctx.fillStyle='#17251f';ctx.fillRect(-13,-61,26,4);ctx.fillStyle='#b3e1b1';ctx.fillRect(-12,-60,w,2)}
  }
  if(e.champion){const q=championProfiles[e.champion];queueArenaName(e,L(q.en,q.ru),-53-variantRoom,q.color,3);ctx.fillStyle='#20141d';ctx.fillRect(-18,-45-variantRoom,36,4);ctx.fillStyle=q.color;ctx.fillRect(-17,-44-variantRoom,34*Math.max(0,e.hp/e.maxhp),2)}
- if(e.dimensionMob)drawDimensionTag(ctx,e);
+ if(e.dimensionMob)drawDimensionTag(ctx,e,view);
  if(e.mutation)paintMutantMark(ctx,e.mutation,e.mutantArmor,e.mutantWindup,e.mutantRush);if(e.rareStrain)paintRareStrainLabel(ctx,e);if(e.cursedGuard)paintCursedGuard(ctx,e);if(e.pursuer)paintPursuerLabel(ctx,e);
  if(!boss&&!(e.dimensionMob&&mirrorReadableNames)&&(e.hit>0||e.elite||e.mutation)&&e.maxhp>0){const w=e.elite?35:Math.max(12,Math.min(24,Math.round((e.r||9)*1.5))),y=e.elite?-40-variantRoom:-34;ctx.fillStyle='#1c111a';ctx.fillRect(-w/2,y,w,3);ctx.fillStyle=e.elite?eliteProfiles[e.elite].color:e.mutation?mutantProfiles[e.mutation].color:'#e56b67';ctx.fillRect(-w/2,y,w*Math.max(0,Math.min(1,e.hp/e.maxhp)),2)}
  if(soloRun){const active=[e.burnStatus?'fire':null,e.venomStatus?'poison':null,e.frozen>0?'frost':null,e.cursed>0?'curse':null,e.shockCooldown>0?'shock':null].filter(Boolean);polishActorStatus(ctx,e,active)}
@@ -23809,7 +23809,7 @@ function draw(){
  for(const p of projectiles)if(!frontShot(p)&&visibleWorld(p,view,20))paintCombatProjectile(ctx,p);
  paintCombatPresentation(ctx,view,'under');
  if(state==='game'){polishFocusHalo(ctx,local,view);polishGuardAccent(ctx,local,view);}
- const actors=enemies.filter(e=>!e.dead&&visibleWorld(e,view,e.type==='boss'?112:e.elite?78:55)&&(state!=='game'||fearActorVisible(e,local,nightmare)));if(visibleWorld(player,view,60))actors.push(player);if(coop&&visibleWorld(player2,view,60))actors.push(player2);actors.sort((a,b)=>a.y-b.y);const commander=state==='game'&&waveState==='fighting'?enemies.find(q=>q.type==='boss'&&q.command&&!q.dead):null;setMirrorReadableNames(actors,local,view);arenaNameQueue=!dimension&&state==='game'&&waveState==='fighting'?[]:null;for(const a of actors){if(a===player||a===player2)drawHero(a,chars.find(x=>x.id===a.charId)||chars[0],a===player2);else drawEnemy(a,commander)}mirrorReadableNames=null;paintArenaNames(ctx,view,coop?[player,player2]:[player]);paintCombatPresentation(ctx,view,'over');
+ const actors=enemies.filter(e=>!e.dead&&visibleWorld(e,view,e.type==='boss'?112:e.elite?78:55)&&(state!=='game'||fearActorVisible(e,local,nightmare)));if(visibleWorld(player,view,60))actors.push(player);if(coop&&visibleWorld(player2,view,60))actors.push(player2);actors.sort((a,b)=>a.y-b.y);const commander=state==='game'&&waveState==='fighting'?enemies.find(q=>q.type==='boss'&&q.command&&!q.dead):null;setMirrorReadableNames(actors,local,view);arenaNameQueue=!dimension&&state==='game'&&waveState==='fighting'?[]:null;for(const a of actors){if(a===player||a===player2)drawHero(a,chars.find(x=>x.id===a.charId)||chars[0],a===player2);else drawEnemy(a,commander,view)}mirrorReadableNames=null;paintArenaNames(ctx,view,coop?[player,player2]:[player]);paintCombatPresentation(ctx,view,'over');
  for(const p of particles){if(!visibleWorld(p,view,p.size+2))continue;ctx.globalAlpha=clamp(p.life/p.max,0,1);ctx.fillStyle=p.color;ctx.fillRect(Math.round(p.x),Math.round(p.y),p.size,p.size)}ctx.globalAlpha=1;
  for(const t of texts){if(!visibleWorld(t,view,48))continue;ctx.globalAlpha=clamp(t.life/.7,0,1);drawPixelText(t.s,t.x,t.y,7,t.color,'center')}ctx.globalAlpha=1;
  // subtle pixel horror vignette/flicker over the world
@@ -24805,11 +24805,23 @@ function setMirrorReadableNames(actors,hero,view){
  }
  mirrorReadableNames=chosen;
 }
-function drawDimensionTag(g,e){
+// Match the fixed frame inset and the actual Canvas text metrics. Suppress only
+// clipped regular names; health bars and guardian phase indicators remain independent.
+function regularDimensionTagFits(g,e,name,view,backed){
+ if(!view)return true;
+ const previousFont=g.font;
+ let textWidth;
+ try{g.font='bold 7px ui-monospace,monospace';textWidth=g.measureText(name).width;}
+ finally{g.font=previousFont;}
+ const hw=Math.max(textWidth/2+1,backed?name.length*2.15+3:0);
+ const x=Math.round(e.x),y=Math.round(e.y)-45;
+ return x-hw>=view.x+13&&x+hw<=view.x+view.w-13&&y-6>=view.y+19&&y+6<=view.y+view.h-17;
+}
+function drawDimensionTag(g,e,view=null){
  const q=e.dimensionMob,y=q.guardian?-63:-39;
  const named=q.guardian||!mirrorReadableNames||mirrorReadableNames.has(e);
- if(named){
-  const name=L(...q.name);
+ const name=named?L(...q.name):'';
+ if(named&&(q.guardian||regularDimensionTagFits(g,e,name,view,!!mirrorReadableNames))){
   if(mirrorReadableNames){const w=name.length*4.3;dxRect(g,'#160f20c4',-w*.5-3,y-10,w+6,8);}
   drawPixelText(name,0,y-6,7,q.color,'center');
  }
