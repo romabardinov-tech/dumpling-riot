@@ -1,0 +1,50 @@
+name: Focused combat pacing
+on:
+  push:
+    branches:
+      - fix/visual-polish-stage-0
+    paths:
+      - index.html
+      - scripts/browser-live-soak.cjs
+      - .github/workflows/focused-combat-pacing.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: focused-combat-pacing-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  pacing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [desktop, phone]
+        mode: [pacing, trace]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated Playwright
+        run: npm install --prefix "$RUNNER_TEMP/pacing-test" --no-audit --no-fund playwright@1.51.1
+      - name: Install Chromium
+        run: '"$RUNNER_TEMP/pacing-test/node_modules/.bin/playwright" install --with-deps chromium'
+      - name: Check script syntax
+        run: node --check scripts/browser-live-soak.cjs
+      - name: Collect focused combat evidence
+        env:
+          SOAK_MODE: ${{ matrix.mode }}
+        run: |
+          set -o pipefail
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/pacing-test/node_modules/playwright"
+          node scripts/browser-live-soak.cjs ${{ matrix.profile }}
+      - name: Upload timing and trace evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: combat-pacing-${{ matrix.profile }}-${{ matrix.mode }}
+          path: browser-results/combat-pacing-${{ matrix.profile }}-${{ matrix.mode }}/
+          if-no-files-found: warn
+          retention-days: 7
