@@ -1,0 +1,102 @@
+'use strict';
+// Controlled renderer contact sheets. Not live timing, collision, or subjective art acceptance.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const root=path.resolve(__dirname,'..'),out=path.join(root,'browser-results','hero-animation-evidence');
+fs.mkdirSync(out,{recursive:true});
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.svg':'image/svg+xml','.json':'application/json','.webmanifest':'application/manifest+json','.woff2':'font/woff2'};
+const server=http.createServer((req,res)=>{
+ try{
+  const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname).replace(/^\/dumpling-riot\//,'/');
+  const file=path.resolve(root,'.'+(pathname==='/'?'/index.html':pathname));
+  if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);res.end();return}
+  res.setHeader('Content-Type',mime[path.extname(file)]||'application/octet-stream');fs.createReadStream(file).pipe(res);
+ }catch(e){res.writeHead(400);res.end()}
+});
+const heroes=['scar','vesa','nyx','pelmage','assassin','golem','warden','revenant'],rows=[];
+const report=()=>fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({controlledPoseFixtures:true,liveAttacks:false,artReviewRequired:true,rows},null,2));
+async function main(){
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const url='http://127.0.0.1:'+server.address().port+'/',browser=await chromium.launch({headless:true});
+ try{
+  for(const hero of heroes){
+   const context=await browser.newContext({viewport:{width:1366,height:768},deviceScaleFactor:1,reducedMotion:'no-preference'});
+   const page=await context.newPage(),errors=[],assetErrors=[];
+   page.on('pageerror',e=>errors.push(String(e)));
+   page.on('response',r=>{if(r.status()>=400&&r.url().startsWith(url))assetErrors.push(r.url().slice(url.length)+': '+r.status())});
+   page.on('requestfailed',r=>{if(r.url().startsWith(url))assetErrors.push(r.url().slice(url.length)+': '+r.failure()?.errorText)});
+   try{
+    await page.addInitScript(()=>{const raf=window.requestAnimationFrame.bind(window);window.requestAnimationFrame=cb=>cb.name==='frame'?0:raf(cb)});
+    await page.goto(url,{waitUntil:'load'});await page.waitForFunction(()=>typeof state!=='undefined'&&state==='menu');
+    await page.evaluate(hero=>{
+     setLanguage('en');tutorialEnabled=false;campaignMode=false;coop=false;onlineMode=false;selectedChar=hero;selectedMap='kitchen';selectedModifier='classic';selectedContract='normal';
+     if(hero==='warden')meta.campaignWins=Math.max(1,meta.campaignWins);
+     if(hero==='revenant'&&!journal.includes('boss:13'))journal.push('boss:13');
+     startGame();if(state!=='game'||player.charId!==hero)throw Error('wrong hero: '+hero);
+     horrorFx=true;reduceMotion=false;updateHud();render();
+    },hero);
+    await page.waitForLoadState('networkidle',{timeout:30000});
+    if(await page.evaluate(()=>state==='pause'))await page.locator('#resumeBtn').click();
+    await page.waitForFunction(()=>state==='game');
+    // Exercise every weapon renderer first to permit lazy artwork requests.
+    await page.evaluate(()=>{for(let slot=0;slot<4;slot++){weapon=slot;player.recoilSlot=slot;player.recoilT=.09;player.recoilAim=0;render()}});
+    await page.waitForLoadState('networkidle',{timeout:30000});
+    const result=await page.evaluate(hero=>{
+     const source=document.getElementById('game'),ch=chars.find(x=>x.id===hero);
+     if(!ch||ctx.canvas!==source)throw Error('missing real actor renderer');
+     const cell=192,cols=8,scale=1.6;
+     if(source.width<cell||source.height<cell)throw Error('source raster too small');
+     const sheet=document.createElement('canvas');sheet.width=cols*cell;sheet.height=10*(cell+22);
+     const g=sheet.getContext('2d');g.fillStyle='#242027';g.fillRect(0,0,sheet.width,sheet.height);
+     const samples=[];
+     function capture(row,col,slot,aim,phase,recoil,kind){
+      weapon=slot;player.aim=aim;player.recoilAim=aim;player.recoilSlot=slot;player.recoilT=recoil;
+      player.animMotion=kind==='walk'?1:0;player.animPhase=phase;
+      player.vx=kind==='walk'?Math.cos(aim)*(player.speed||80):0;player.vy=0;
+      horrorTime=2+phase/6;player.x=0;player.y=0;player.dash=0;player.hurtT=0;
+      ctx.save();
+      try{
+       ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cell,cell);
+       ctx.beginPath();ctx.rect(0,0,cell,cell);ctx.clip();
+       ctx.translate(cell/2,cell*.72);ctx.scale(scale,scale);
+       drawHero(player,ch);
+      }finally{ctx.restore()}
+      const data=ctx.getImageData(0,0,cell,cell).data;
+      let opaque=0,border=0,hash=2166136261;
+      for(let y=0;y<cell;y++)for(let x=0;x<cell;x++){
+       const i=(y*cell+x)*4;if(data[i+3]){opaque++;if(x===0||y===0||x===cell-1||y===cell-1)border++}
+       for(let k=0;k<4;k++)hash=Math.imul(hash^data[i+k],16777619)>>>0;
+      }
+      if(opaque<30)throw Error('blank actor frame '+hero+' '+slot+' '+kind);
+      const ox=col*cell,oy=row*(cell+22);
+      g.drawImage(source,0,0,cell,cell,ox,oy,cell,cell);
+      g.fillStyle='#ded7d1';g.font='12px monospace';g.fillText(kind+' '+slot+' '+(aim===0?'R':'L')+' '+(kind==='walk'?phase.toFixed(2):recoil.toFixed(3)),ox+5,oy+cell+15);
+      samples.push({kind,slot,aim,phase,recoil,opaque,border,hash});
+     }
+     for(let face=0;face<2;face++){
+      const aim=face*Math.PI;
+      for(let col=0;col<cols;col++)capture(face,col,0,aim,col*Math.PI/4,0,'walk');
+      for(let slot=0;slot<4;slot++)for(let col=0;col<cols;col++)capture(2+face*4+slot,col,slot,aim,0,[0,.14,.12,.10,.08,.05,.02,0][col],'recoil');
+     }
+     return {png:sheet.toDataURL('image/png').split(',')[1],samples};
+    },hero);
+    const {png,samples}=result;
+    assert.equal(samples.length,80);
+    const walks=[0,Math.PI].map(aim=>new Set(samples.filter(s=>s.kind==='walk'&&s.aim===aim).map(s=>s.hash)).size);
+    assert.ok(walks.every(n=>n>1),'static walk renderer');
+    const attackVariation=[];
+    for(const aim of [0,Math.PI])for(let slot=0;slot<4;slot++){
+     const n=new Set(samples.filter(s=>s.kind==='recoil'&&s.aim===aim&&s.slot===slot).map(s=>s.hash)).size;
+     attackVariation.push({aim,slot,distinctFrames:n});
+    }
+    fs.writeFileSync(path.join(out,hero+'.png'),Buffer.from(png,'base64'));
+    assert.deepEqual(errors,[],'runtime errors');assert.deepEqual(assetErrors,[],'asset errors');
+    rows.push({hero,frames:samples.length,walks,attackVariation,borderFrames:samples.filter(s=>s.border>0).length,samples,errors,assetErrors});report();
+    console.log(JSON.stringify({hero,frames:samples.length,walks,attackVariation,borderFrames:rows.at(-1).borderFrames}));
+   }catch(e){rows.push({hero,error:String(e),errors,assetErrors});report();throw e}
+   finally{await context.close()}
+  }
+  assert.equal(rows.length,heroes.length);
+ }finally{await browser.close()}
+}
+main().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.close());
