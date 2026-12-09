@@ -1,0 +1,39 @@
+name: Ten-world visual evidence
+on:
+  push:
+    branches:
+      - fix/visual-polish-stage-0
+    paths:
+      - scripts/browser-visual-audit.cjs
+      - .github/workflows/visual-evidence.yml
+permissions:
+  contents: read
+jobs:
+  visual:
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [desktop, phone]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix "$RUNNER_TEMP/visual-test" --no-audit --no-fund playwright@1.51.1
+      - name: Install Chromium
+        run: |
+          "$RUNNER_TEMP/visual-test/node_modules/.bin/playwright" install --with-deps chromium
+      - run: node --check scripts/browser-visual-audit.cjs
+      - name: Capture actual game scenes
+        run: |
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/visual-test/node_modules/playwright"
+          node scripts/browser-visual-audit.cjs ${{ matrix.profile }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: visual-${{ matrix.profile }}
+          path: browser-results/visual-${{ matrix.profile }}/
+          if-no-files-found: warn
+          retention-days: 7
