@@ -1,0 +1,38 @@
+name: Variant animation evidence
+on:
+  push:
+    branches:
+      - fix/visual-polish-stage-0
+    paths:
+      - qa/browser-variant-animation-evidence.cjs
+      - .github/workflows/variant-animation-evidence.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  variant-frames:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated Playwright
+        run: npm install --prefix "$RUNNER_TEMP/variant-test" --no-audit --no-fund playwright@1.51.1
+      - name: Install Chromium
+        run: '"$RUNNER_TEMP/variant-test/node_modules/.bin/playwright" install --with-deps chromium'
+      - name: Check script syntax
+        run: node --check qa/browser-variant-animation-evidence.cjs
+      - name: Capture actual special enemy renderer contact sheets
+        run: |
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/variant-test/node_modules/playwright"
+          node qa/browser-variant-animation-evidence.cjs
+      - name: Upload contact sheets and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: variant-animation-evidence
+          path: browser-results/variant-animation-evidence/
+          if-no-files-found: warn
+          retention-days: 7
