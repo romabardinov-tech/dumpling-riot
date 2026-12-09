@@ -121,6 +121,38 @@ async function main(){
      assert.equal(warnings.drawn,warnings.visible,'visible warning skipped by top-layer renderer');
      await page.screenshot({path:path.join(out,scene.name+'-warnings.png')});
     }
+    let portalTags=null;
+    if(scene.round===25||scene.round===50){
+     portalTags=await page.evaluate(()=>{
+      const view={x:0,y:0,w:480,h:270},hero={x:100,y:200,dead:false};
+      const make=(variant,x,y,guardian=false)=>({x,y,dead:false,hp:100,maxhp:100,hit:0,dimensionMob:{variant,guardian,name:['Test '+variant,'Тест '+variant],phase:2,color:'#ddd'}});
+      const near=make('a',150,145),duplicate=make('a',180,150),other=make('b',230,150),clip=make('c',17,160),overHero=make('d',102,230);
+      const actors=[near,duplicate,other,clip,overHero];
+      const picked=selectEarlyPortalNames(actors,hero,view,[]);
+      if(picked.size!==2||!picked.has(near)||!picked.has(other)||picked.has(clip)||picked.has(overHero)||picked.has(duplicate))throw Error('early portal name priorities/bounds');
+      const hazard={x:150,y:100,radius:10,remaining:1};
+      if(selectEarlyPortalNames(actors,hero,view,[hazard]).has(near))throw Error('early portal name covers warning');
+      const guard=make('keeper',150,169,true);
+      if(selectEarlyPortalNames([...actors,guard],hero,view,[]).has(near))throw Error('early portal name covers guardian');
+      const originalRect=dxRect,originalText=drawPixelText,old=mirrorReadableNames,rects=[],labels=[];
+      try{
+       mirrorReadableNames=new Set([near]);
+       dxRect=(g,c,x,y,w,h)=>rects.push({x,y,w,h});
+       drawPixelText=(value)=>labels.push(value);
+       drawDimensionTag(ctx,clip);
+       if(labels.length||rects.length!==2||rects[0].w!==17)throw Error('hidden regular name lost full-health bar');
+       rects.length=0;labels.length=0;drawDimensionTag(ctx,guard);
+       if(!labels.includes('II')||!labels.includes('Test keeper')||!rects.some(q=>q.w===42))throw Error('guardian name/health/phase lost');
+      }finally{dxRect=originalRect;drawPixelText=originalText;mirrorReadableNames=old}
+      const original=drawDimensionTag;let calls=0,selected=0,guardians=0;
+      try{
+       drawDimensionTag=function(g,e){calls++;if(e.dimensionMob.guardian)guardians++;else if(mirrorReadableNames?.has(e))selected++;return original(g,e)};
+       render();
+      }finally{drawDimensionTag=original}
+      if(!calls||selected>3)throw Error('live early portal tag policy not exercised');
+      return {fixtureChecks:5,liveCalls:calls,selectedRegular:selected,guardians};
+     });
+    }
     let load=null;
     if(stress){
      const cropParity=await page.evaluate(()=>{
@@ -207,7 +239,7 @@ async function main(){
     }
     assert.deepEqual(assetErrors,[],'failed same-origin asset requests');
     assert.deepEqual(errors,[],'runtime errors');
-    rows.push({scene:scene.name,...info,warnings,load,assetErrors,errors});report();console.log(JSON.stringify(rows.at(-1)));
+    rows.push({scene:scene.name,...info,warnings,portalTags,load,assetErrors,errors});report();console.log(JSON.stringify(rows.at(-1)));
    }catch(e){rows.push({scene:scene.name,error:String(e),errors,assetErrors});report();await page.screenshot({path:path.join(out,scene.name+'-failure.png')}).catch(()=>{});throw e}
    finally{await context.close()}
   }
