@@ -175,7 +175,7 @@ async function main(){
       return {counts,renderSubmissionMs:summary(samples),rafIntervalMs:summary(intervals),controlledRenderOnly:true};
      },scene);
      load.cropParity=cropParity;
-     load.readability=await page.evaluate(()=>{
+     load.readability=await page.evaluate(({round})=>{
       const view={x:0,y:0,w:480,h:270},hero={x:240,y:140,dead:false};
       const make=(text,x,y,priority)=>({text,x,y,hw:25,hh:5,priority});
       const candidates=[make('overlapping elite',70,70,2),make('priority pursuer',75,72,4),make('free champion',130,100,3),make('hero overlap',240,125,4),make('clipped',8,60,4)];
@@ -193,10 +193,12 @@ async function main(){
        render();
       }finally{Object.assign(localEnemy,before);paintCrowdedHeroCue=originalCue;paintHazardReadability=originalWarning}
       if(events.filter(x=>x==='cue').length!==1)throw Error('actual crowded hero cue missing');
-      if(events.indexOf('warning')>=0&&events.indexOf('warning')<events.indexOf('cue'))throw Error('hero cue painted over warnings');
+      const cueIndex=events.indexOf('cue'),warningCount=events.filter(x=>x==='warning').length;
+      if(round&&!warningCount)throw Error('portal stress fixture lost all active warning draw calls');
+      if(events.some((event,i)=>event==='warning'&&i<cueIndex))throw Error('hero cue painted over warnings');
       render();
-      return {selected:picked,collisionChecks:5,actualCue:true,warningOrder:events.includes('warning')?'verified':'not present'};
-     });
+      return {selected:picked,collisionChecks:5,actualCue:true,warningCount,warningOrder:warningCount?'verified':'not present'};
+     },scene);
      assert.ok(load.counts.visibleProjectiles>=32,'stress scene lacks visible projectiles');
      assert.ok(load.counts.particles<=load.counts.particleCap,'particle budget exceeded');
      if(!scene.round)assert.ok(load.counts.visibleEnemies>=12,'stress scene lacks visible enemies');
