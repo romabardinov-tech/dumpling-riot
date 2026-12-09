@@ -5,8 +5,9 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const root=path.resolve(__dirname,'..'),profile=process.argv[2]||'desktop';
 const profiles={desktop:{width:1366,height:768,mobile:false},phone:{width:390,height:844,mobile:true}};
 const p=profiles[profile];assert.ok(p,'unknown profile');
-const stress=process.argv.includes('--stress');
-const out=path.join(root,'browser-results','visual-'+profile+(stress?'-stress':''));fs.mkdirSync(out,{recursive:true});
+const stress=process.argv.includes('--stress'),diagnose=process.argv.includes('--diagnose');
+assert.ok(!diagnose||stress,'--diagnose requires --stress');
+const out=path.join(root,'browser-results','visual-'+profile+(stress?'-stress':'')+(diagnose?'-diagnose':''));fs.mkdirSync(out,{recursive:true});
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.svg':'image/svg+xml','.json':'application/json','.webmanifest':'application/manifest+json','.woff2':'font/woff2'};
 const server=http.createServer((req,res)=>{
  try{
@@ -16,9 +17,10 @@ const server=http.createServer((req,res)=>{
   res.setHeader('Content-Type',mime[path.extname(file)]||'application/octet-stream');fs.createReadStream(file).pipe(res);
  }catch(e){res.writeHead(400);res.end()}
 });
-const scenes=[...['kitchen','basement','foodcourt','slaughter','cemetery','forest'].map(map=>({name:map,map,round:0})),...[25,50,75,100].map(round=>({name:'portal-'+round,map:'kitchen',round}))];
+const allScenes=[...['kitchen','basement','foodcourt','slaughter','cemetery','forest'].map(map=>({name:map,map,round:0})),...[25,50,75,100].map(round=>({name:'portal-'+round,map:'kitchen',round}))];
+const scenes=diagnose?allScenes.filter(q=>['basement','foodcourt'].includes(q.map)):allScenes;
 const rows=[];let lifecycle=null;
-const report=()=>fs.writeFileSync(path.join(out,'visual-audit.json'),JSON.stringify({profile,controlledScene:true,deviceBenchmark:false,stress,rows,lifecycle},null,2));
+const report=()=>fs.writeFileSync(path.join(out,'visual-audit.json'),JSON.stringify({profile,controlledScene:true,deviceBenchmark:false,stress,diagnose,rows,lifecycle},null,2));
 // Same page/context: exercise run teardown, portal teardown and retained JS heap.
 async function auditLifecycle(browser,url){
  const context=await browser.newContext({viewport:{width:p.width,height:p.height},isMobile:p.mobile,hasTouch:p.mobile,deviceScaleFactor:p.mobile?2:1});
@@ -199,6 +201,31 @@ async function main(){
       render();
       return {selected:picked,collisionChecks:5,actualCue:true,warningCount,warningOrder:warningCount?'verified':'not present'};
      },scene);
+     if(diagnose)load.diagnostics=await page.evaluate(async()=>{
+      const next=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+      const summary=values=>{const s=[...values].sort((a,b)=>a-b);return {n:s.length,p50:s[Math.ceil(s.length*.5)-1],p95:s[Math.ceil(s.length*.95)-1],p99:s[Math.ceil(s.length*.99)-1],over25ms:s.filter(v=>v>25).length,max:s.at(-1)}};
+      const sample=async(drawFrame)=>{const intervals=[],submission=[];let prev=0;
+       for(let i=0;i<69;i++){const stamp=await next(),start=performance.now();if(drawFrame){horrorTime+=1/60;render()}const elapsed=performance.now()-start;if(i>=9){intervals.push(stamp-prev);if(drawFrame)submission.push(elapsed)}prev=stamp}
+       return {rafIntervalMs:summary(intervals),...(drawFrame?{renderSubmissionMs:summary(submission)}:{})};
+      };
+      // Same page, same loaded scene; idle controls do not submit new Canvas work.
+      const idleBefore=await sample(false),repeatRender=await sample(true),idleAfter=await sample(false);
+      // Instrumented run is separate; inclusive timings measure JS submission, not GPU completion.
+      const names=['drawSceneryCache','paintBasementFullFX','paintBasementMazeFX','paintMallFullFX','paintFoodcourtMazeFX','paintBreakables','livingPaint','livingPaintWorld','directorAtmosphere','paintDynamicHorror','paintLivingLabyrinth','dxAir','paintFloorVignette','paintNightmareWeather','paintCombatGlows','drawEnemy','drawHero','paintCombatProjectile','paintCombatPresentation','paintHazardReadability'];
+      const originals=new Map(),stats=Object.fromEntries(names.map(name=>[name,{calls:0,totalMs:0,maxCallMs:0}]));let scenery=null;
+      try{
+       for(const name of names){const original=globalThis[name];if(typeof original!=='function')throw Error('missing profile function '+name);originals.set(name,original);
+        globalThis[name]=function(...args){const start=performance.now();try{
+         if(name==='drawSceneryCache'&&!scenery){const [g,source,x,y,w,h]=args,m=g.getTransform();scenery={sourceWidth:source.width,sourceHeight:source.height,destinationWidth:w,destinationHeight:h,transform:{a:m.a,b:m.b,c:m.c,d:m.d,e:m.e,f:m.f},origin:[x,y]}}
+         return original.apply(this,args);
+        }finally{const ms=performance.now()-start,q=stats[name];q.calls++;q.totalMs+=ms;q.maxCallMs=Math.max(q.maxCallMs,ms)}};
+       }
+       for(let i=0;i<60;i++){await next();horrorTime+=1/60;render()}
+      }finally{for(const [name,fn] of originals)globalThis[name]=fn}
+      if(!scenery||!stats.drawEnemy.calls||!stats.drawSceneryCache.calls)throw Error('diagnostics did not exercise expected render paths');
+      const canvas=document.getElementById('game');
+      return {idleBefore,repeatRender,idleAfter,profileFrames:60,scenery,canvas:{width:canvas.width,height:canvas.height,dpr:devicePixelRatio},phases:Object.entries(stats).filter(([,q])=>q.calls).map(([name,q])=>({name,...q,msPerFrame:q.totalMs/60})).sort((a,b)=>b.totalMs-a.totalMs),inclusiveSubmissionOnly:true};
+     });
      assert.ok(load.counts.visibleProjectiles>=32,'stress scene lacks visible projectiles');
      assert.ok(load.counts.particles<=load.counts.particleCap,'particle budget exceeded');
      if(!scene.round)assert.ok(load.counts.visibleEnemies>=12,'stress scene lacks visible enemies');
@@ -211,8 +238,8 @@ async function main(){
    }catch(e){rows.push({scene:scene.name,error:String(e),errors,assetErrors});report();await page.screenshot({path:path.join(out,scene.name+'-failure.png')}).catch(()=>{});throw e}
    finally{await context.close()}
   }
-  assert.equal(rows.length,10);console.log('Visual evidence: 10 controlled worlds captured on '+profile);
-  if(stress){lifecycle=await auditLifecycle(browser,url);report();console.log('Lifecycle evidence: '+JSON.stringify(lifecycle));}
+  assert.equal(rows.length,scenes.length);console.log('Visual evidence: '+scenes.length+' controlled worlds captured on '+profile);
+  if(stress&&!diagnose){lifecycle=await auditLifecycle(browser,url);report();console.log('Lifecycle evidence: '+JSON.stringify(lifecycle));}
  }finally{await browser.close()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.close());
