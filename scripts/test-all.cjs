@@ -8,7 +8,11 @@ const pkg = JSON.parse(read('package.json'));
 const expected = 'dumpling-riot-v' + pkg.version.replace(/^0\./, '').replace(/\./g, '-');
 const actual = read('sw.js').match(/const CACHE='([^']+)'/);
 if (!actual || actual[1] !== expected && !actual[1].startsWith(expected + '-')) throw Error('Cache/package version mismatch: expected ' + expected);
-const scripts = [...read('index.html').matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
+const html = read('index.html');
+const fallbackEdition = html.match(/id="coldEdition">[^<]* · ([\d.]+)<\/span>/);
+const localizedEdition = html.match(/coldEdition:L\("[^"]* · ([\d.]+)","[^"]* · ([\d.]+)"\)/);
+if (!fallbackEdition || !localizedEdition || [fallbackEdition[1], localizedEdition[1], localizedEdition[2]].some(v => v !== pkg.version)) throw Error('Menu/package version mismatch: expected ' + pkg.version);
+const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
 if (!scripts.some(m => m[1].trim())) throw Error('No inline game script');
 for (const m of scripts) if (m[1].trim()) new Function(m[1]);
 const tests = fs.readdirSync(path.join(root, 'tests'), { withFileTypes: true })
