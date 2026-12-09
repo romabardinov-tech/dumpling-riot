@@ -11,6 +11,86 @@ const server=http.createServer((req,res)=>{
  const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.png':'image/png','.webmanifest':'application/manifest+json'};
  res.setHeader('Content-Type',types[path.extname(file)]||'application/octet-stream');fs.createReadStream(file).pipe(res);
 });
+// Targeted layout fixture: enters real portals at selected waves without a full playthrough.
+async function riftHudAudit(browser,url,out){
+ const rows=[];
+ const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
+ for(const language of ['en','ru']){
+  for(const round of [75,100]){
+   const context=await browser.newContext({viewport:{width:568,height:320},isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'});
+   const page=await context.newPage(),errors=[];
+   page.on('pageerror',e=>errors.push(String(e)));
+   const name=language+'-'+round;
+   try{
+    await page.addInitScript(()=>{
+     const raf=window.requestAnimationFrame.bind(window);
+     window.requestAnimationFrame=cb=>cb.name==='frame'?0:raf(cb);
+    });
+    await page.goto(url,{waitUntil:'load'});
+    await page.waitForFunction(()=>typeof state!=='undefined'&&state==='menu');
+    const before=await page.evaluate(({language,round})=>{
+     setLanguage(language);tutorialEnabled=false;campaignMode=false;coop=false;onlineMode=false;
+     selectedChar='scar';selectedMap='kitchen';selectedContract='normal';selectedModifier='classic';
+     startGame();if(state!=='game')throw Error('fixture did not start game');
+     const c=document.getElementById('game'),before=c.getBoundingClientRect().height;
+     wave=round;soloRun.cleared=round;waveState='clear';
+     if(!offerDimension()||!enterDimension())throw Error('production portal entry failed');
+     score=9876543;soloRun.coins=98765;soloRun.earned=12345;player.inv=999;
+     dimensionAttack(dimension);updateHud();render();
+     return {height:before,portal:dimension.spec.kind,round:wave,hazards:hazards.length};
+    },{language,round});
+    assert.equal(before.portal,'portal');assert.equal(before.round,round);assert.ok(before.hazards>0,'actual portal warning fixture');
+    for(const [width,height] of [[568,320],[390,844],[640,360],[844,390],[568,320]]){
+     await page.setViewportSize({width,height});
+     await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));updateHud();render()});
+     const m=await page.evaluate(()=>{
+      const rect=e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}};
+      const byId=id=>document.getElementById(id),game=byId('game'),hud=byId('rightHud'),r=rect(game),side=byId('dimensionSide');
+      const narrow=matchMedia('(max-width:640px) and (orientation:landscape) and (pointer:coarse)').matches;
+      const view=battleProjection(game.getBoundingClientRect()),scale=Math.min(r.width/W,r.height/view.h);
+      const contentWidth=W*scale,contentHeight=view.h*scale;
+      const lane=getComputedStyle(game).getPropertyValue('--dr-rift-lane').trim();
+      const p=screenToGame(r.left+r.width/2,r.top+r.height/2);
+      const visible=e=>!e.hidden&&getComputedStyle(e).display!=='none'&&getComputedStyle(e).visibility!=='hidden'&&e.getBoundingClientRect().width>0;
+      const overflow=Array.from(hud.children).filter(visible).filter(e=>e.scrollWidth>e.clientWidth+2||e.scrollHeight>e.clientHeight+2).map(e=>e.id||e.tagName);
+      return {narrow,lane,viewHeight:view.h,logicalHeight:H,contentWidth,contentHeight,arena:r,score:rect(hud),hp:rect(document.querySelector('#hud .panel.hud')),pause:rect(byId('pauseBtn')),sideVisible:visible(side),title:side.querySelector('b').textContent,scoreVisible:visible(hud),scoreText:byId('scoreTxt').textContent,overflow,centerX:p.x,expectedX:W/2,centerY:p.y,expectedY:view.y-camera.y+H/2,active:byId('mobileControls').classList.contains('game-active'),hazards:hazards.length};
+     });
+     const tag=name+' '+width+'x'+height;
+     rows.push({language,round,width,height,...m});
+     assert.ok(m.active&&m.sideVisible&&m.scoreVisible&&m.title,tag+' hidden HUD');
+     assert.equal(m.scoreText,'9876543',tag+' lost score');
+     assert.ok(m.score.left>=-1&&m.score.top>=-1&&m.score.right<=width+1&&m.score.bottom<=height+1,tag+' HUD outside viewport');
+     assert.ok(Math.abs(m.centerX-m.expectedX)<1&&Math.abs(m.centerY-m.expectedY)<1,tag+' pointer projection shifted');
+     assert.equal(m.narrow,width<=640&&width>height,tag+' touch media mismatch');
+     if(m.narrow||height>width){
+      assert.ok(m.score.bottom<=m.arena.top+1,tag+' scoreboard overlaps arena');
+      assert.ok(!overlap(m.score,m.hp)&&!overlap(m.score,m.pause),tag+' scoreboard overlaps health or pause');
+      assert.deepEqual(m.overflow,[],tag+' clipped HUD fields');
+     }
+     if(m.narrow){
+      assert.ok(m.lane,tag+' missing lane');
+      assert.equal(m.viewHeight,m.logicalHeight,tag+' changed landscape projection');
+      assert.ok(m.contentWidth>=width*.60,tag+' arena became too narrow');
+     }else assert.equal(m.lane,'',tag+' narrow lane leaked into other layout');
+     if(width===568&&height===320)await page.screenshot({path:path.join(out,'rift-'+name+'.png')});
+     assert.deepEqual(errors,[],tag+' runtime errors');
+    }
+    const after=await page.evaluate(()=>{
+     dimension.spawned=dimension.spec.count;
+     if(!completeDimension()||!leaveDimension())throw Error('production portal exit failed');
+     updateHud();render();
+     const c=document.getElementById('game');
+     return {height:c.getBoundingClientRect().height,lane:getComputedStyle(c).getPropertyValue('--dr-rift-lane').trim(),hidden:document.getElementById('dimensionSide').hidden};
+    });
+    assert.equal(after.lane,'',name+' lane retained on exit');assert.ok(after.hidden,name+' portal HUD retained');
+    assert.ok(Math.abs(after.height-before.height)<1,name+' canvas height not restored');
+    assert.deepEqual(errors,[],name+' exit runtime errors');
+   }catch(e){rows.push({language,round,error:String(e),errors});await page.screenshot({path:path.join(out,'rift-'+name+'-failure.png')}).catch(()=>{});throw e}
+   finally{fs.writeFileSync(path.join(out,'rift-hud-audit.json'),JSON.stringify({kind:'layout-fixture',fairPlay:false,rows},null,2));await context.close()}
+  }
+ }
+ console.log('Rift HUD: '+rows.length+' viewport/locale/portal snapshots passed; real entry and exit, synthetic wave fixture.');
+}
 async function main(){
  assert(['chromium','webkit'].includes(engine));fs.mkdirSync(out,{recursive:true});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -18,6 +98,7 @@ async function main(){
  let checks=0;
  const check=(v,m)=>{assert.ok(v,m);checks++};
  try{
+  if(process.argv.includes('--rift-hud-only')){await riftHudAudit(browser,url,out);return}
   for(const profile of [{name:'desktop',width:1366,height:768,mobile:false},{name:'phone',width:390,height:844,mobile:true}]){
    const context=await browser.newContext({viewport:{width:profile.width,height:profile.height},isMobile:profile.mobile,hasTouch:profile.mobile,deviceScaleFactor:1,reducedMotion:'reduce'});
    const page=await context.newPage(),errors=[];page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(String(e)));
@@ -55,6 +136,7 @@ async function main(){
     check(!errors.length,errors.join('\n'));console.log(engine+' '+profile.name+' passed');
    }catch(error){await shot('failure').catch(()=>{});console.error('Runtime errors:',errors);throw error}finally{await context.close()}
   }
+  await riftHudAudit(browser,url,out);
   await require('./browser-progression.cjs')(browser,url,out);
   await require('./browser-combat-audit.cjs')(browser,url,out);
   await require('./browser-performance-audit.cjs')(browser,url,out);
