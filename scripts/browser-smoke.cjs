@@ -114,6 +114,57 @@ async function riftHudAudit(browser,url,out){
  }
  console.log('Rift HUD: '+rows.length+' viewport/locale/portal snapshots passed; real entry and exit, synthetic wave fixture.');
 }
+// Exercise the real responsive control deck, including the saved touch preferences.
+async function mobileControlAudit(browser,url,out){
+ const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'});
+ const page=await context.newPage(),errors=[],rows=[];
+ page.on('pageerror',e=>errors.push(String(e)));
+ try{
+  await page.addInitScript(()=>{const raf=window.requestAnimationFrame.bind(window);window.requestAnimationFrame=cb=>cb.name==='frame'?0:raf(cb)});
+  await page.goto(url,{waitUntil:'load'});
+  await page.waitForFunction(()=>typeof state!=='undefined'&&state==='menu');
+  await page.evaluate(()=>{
+   tutorialEnabled=false;campaignMode=false;coop=false;onlineMode=false;
+   selectedChar='scar';selectedMap='kitchen';selectedContract='normal';selectedModifier='classic';
+   startGame();if(state!=='game')throw Error('control fixture did not start game');updateHud();render();
+  });
+  const settle=()=>page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))});
+  for(const [width,height] of [[320,568],[390,844],[568,320],[640,360],[844,390]]){
+   await page.setViewportSize({width,height});await settle();
+   if(await page.evaluate(()=>state==='pause')){await page.locator('#resumeBtn').click();await page.waitForFunction(()=>state==='game');await settle()}
+   for(const language of ['en','ru']){
+    for(const hand of ['right','left'])for(const size of ['compact','standard','large']){
+     const tag=[width+'x'+height,language,hand,size].join(' ');
+     const m=await page.evaluate(({language,hand,size})=>{
+      setLanguage(language);
+      for(const [id,value] of [['touchHand',hand],['touchSize',size]]){const el=document.getElementById(id);el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}))}
+      updateHud();
+      const deck=document.getElementById('mobileControls');
+      const nodes=[...deck.querySelectorAll('#movePad,#aimPad,#dashBtn,#bombBtn,#pauseBtn,#mobileWeapons .mw')];
+      const rect=e=>{const r=e.getBoundingClientRect();return {id:e.id||'weapon-'+e.dataset.weapon,x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom}};
+      return {state,active:deck.classList.contains('game-active'),hand:deck.dataset.hand,size:deck.dataset.size,controls:nodes.map(rect)};
+     },{language,hand,size});
+     rows.push({width,height,language,hand,size,...m});
+     assert.equal(m.state,'game',tag);assert.ok(m.active,tag+' controls hidden');assert.equal(m.hand,hand,tag);assert.equal(m.size,size,tag);assert.equal(m.controls.length,9,tag);
+     for(const a of m.controls){
+      assert.ok(a.w>=44-.5&&a.h>=44-.5,tag+' small target '+a.id);
+      assert.ok(a.x>=-1&&a.y>=-1&&a.right<=width+1&&a.bottom<=height+1,tag+' clipped '+a.id);
+     }
+     for(let i=0;i<m.controls.length;i++)for(let j=i+1;j<m.controls.length;j++){
+      const a=m.controls[i],b=m.controls[j];const ox=Math.min(a.right,b.right)-Math.max(a.x,b.x),oy=Math.min(a.bottom,b.bottom)-Math.max(a.y,b.y);
+      assert.ok(ox<=1||oy<=1,tag+' overlap '+a.id+' / '+b.id+' '+ox+'x'+oy);
+     }
+     const move=m.controls.find(c=>c.id==='movePad'),aim=m.controls.find(c=>c.id==='aimPad');
+     assert.equal(move.x<aim.x,hand==='right',tag+' incorrect handedness');
+     assert.deepEqual(errors,[],tag+' runtime errors');
+     if(language==='ru'&&hand==='left'&&size==='large')await page.screenshot({path:path.join(out,'rift-mobile-'+width+'x'+height+'.png')});
+    }
+   }
+  }
+  console.log('Mobile control layout: '+rows.length+' real viewport / language / hand / size profiles passed.');
+ }finally{fs.writeFileSync(path.join(out,'rift-mobile-layout.json'),JSON.stringify(rows,null,2));await context.close()}
+}
+
 async function main(){
  assert(['chromium','webkit'].includes(engine));fs.mkdirSync(out,{recursive:true});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -121,7 +172,7 @@ async function main(){
  let checks=0;
  const check=(v,m)=>{assert.ok(v,m);checks++};
  try{
-  if(process.argv.includes('--rift-hud-only')){await riftHudAudit(browser,url,out);return}
+  if(process.argv.includes('--rift-hud-only')){await riftHudAudit(browser,url,out);await mobileControlAudit(browser,url,out);return}
   for(const profile of [{name:'desktop',width:1366,height:768,mobile:false},{name:'phone',width:390,height:844,mobile:true}]){
    const context=await browser.newContext({viewport:{width:profile.width,height:profile.height},isMobile:profile.mobile,hasTouch:profile.mobile,deviceScaleFactor:1,reducedMotion:'reduce'});
    const page=await context.newPage(),errors=[];page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(String(e)));
@@ -160,6 +211,7 @@ async function main(){
    }catch(error){await shot('failure').catch(()=>{});console.error('Runtime errors:',errors);throw error}finally{await context.close()}
   }
   await riftHudAudit(browser,url,out);
+  await mobileControlAudit(browser,url,out);
   await require('./browser-progression.cjs')(browser,url,out);
   await require('./browser-combat-audit.cjs')(browser,url,out);
   await require('./browser-performance-audit.cjs')(browser,url,out);
