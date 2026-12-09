@@ -14044,7 +14044,7 @@ function hostileVariantPose(e,b,spec,map) {
  if(key.group==='mutant'&&key.family===4)armor=e.mutantArmor||0;
  if(key.group==='strain'&&(key.family===1||key.family===3))armor=e.strainArmor||0;
  if(key.group==='mutant'&&key.family===3){
-  raise=Math.max(raise,(e.mutantWindup||0)/.65);
+  if(e.mutantWindup>0)raise=Math.max(raise,1-hostileVariantClamp(e.mutantWindup/.65));
   if(e.mutantRush>0)push=Math.max(push,.42+.45*Math.min(1,e.mutantRush/.85));
  }
  if(key.group==='strain'&&(key.family===2||key.family===5)&&e.strainWindup>0)raise=Math.max(raise,1-(e.strainWindup/1.25)*.66);
