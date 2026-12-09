@@ -1,0 +1,37 @@
+name: Focused desktop render pacing
+on:
+  push:
+    branches: [diagnostics/render-pacing-basement-foodcourt]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [desktop, phone]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated Playwright
+        run: npm install --prefix "$RUNNER_TEMP/visual-test" --no-audit --no-fund playwright@1.51.1
+      - name: Install Chromium
+        run: '"$RUNNER_TEMP/visual-test/node_modules/.bin/playwright" install --with-deps chromium'
+      - name: Check script and profile
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/visual-test/node_modules/playwright
+        run: |
+          node --check scripts/browser-visual-audit.cjs
+          node scripts/browser-visual-audit.cjs ${{ matrix.profile }} --stress --diagnose
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pacing-diagnostics-${{ matrix.profile }}
+          path: browser-results/visual-${{ matrix.profile }}-stress-diagnose/
+          if-no-files-found: warn
+          retention-days: 7
