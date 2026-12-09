@@ -9153,8 +9153,10 @@ function nightMapTerrain(g,id,left,top,width,height){
    if(metal){
     const seam=(j%2)*12;
     R(q.ink+'91',x,y+31,32,1);R(q.ink+'91',x+seam,y,1,32);R(q.rim+'50',x+seam+1,y,1,32);
-    if((i+2*j)%5===0){R('#29251fcc',x+9,y+14,11,6);for(let u=0;u<4;u++)R('#8c7564ac',x+10+u*2,y+15,1,4)}
-    if(s>.68){L('#201b1e6f',[x+4,y+17,x+10,y+18,x+16,y+24,x+26,y+26],1);}
+    // Static wear only: replace the five-cell diagonal repeat with stable world-space variation.
+    const wear=terrainHash(i,j,1927),detail=terrainHash(i,j,1931);
+    if(wear>.80){const ox=6+Math.floor(detail*8),oy=9+Math.floor(s*9);R('#29251fcc',x+ox,y+oy,11,6);for(let u=0;u<4;u++)R('#8c7564ac',x+ox+1+u*2,y+oy+1,1,4)}
+    if(s>.68){const k=Math.floor(detail*7)-3;L('#201b1e6f',[x+4,y+17+k,x+10,y+18+k,x+16,y+24+k,x+26,y+26+k],1);}
    }else if(grave){
     const off=(j%2)*8;
     L('#2b3a417a',[x,y+10,x+12+off,y+9,x+25,y+10,x+32,y+9],1);
