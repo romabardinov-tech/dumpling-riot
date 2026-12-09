@@ -20546,6 +20546,9 @@ const ordinaryMotionFamilies={
  mechanical:[1.8,.031,.18,.27,-.32,.21],
  maw:[1.44,.047,.18,.30,-.24,.18]
 };
+// Ordinary locomotion only: distance per cycle, lead/trail articulation, reach, lift, body weight.
+// Attack channels and committed direction are still resolved by hostileBasicPose.
+const ordinaryGaitProfiles=Object.freeze({"fork":[18,1.08,-0.78,1.05,0.82,0.95],"pepper":[10,0.84,-1.05,0.65,1.25,1.2],"boiler":[26,0.48,-0.3,0.42,0.55,0.42],"butcher":[29,0.91,-0.56,0.84,0.6,0.78],"crawler":[12,0.94,-0.91,1.15,0.88,0.48],"cableMite":[11,0.7,-1.1,0.62,1.1,0.36],"eye":[24,0.48,0.54,0.35,0.3,0.62],"wretch":[21,0.92,-0.65,0.85,0.77,1.05],"plate":[16,0.75,-0.42,0.84,0.74,0.56],"neonGhost":[27,0.66,0.72,0.44,0.4,0.83],"vendingDrone":[22,0.5,-0.45,0.62,0.35,0.44],"siren":[25,0.72,-0.62,0.45,0.48,0.7],"knife":[15,1.15,-0.63,0.93,0.75,0.73],"slicer":[19,0.77,-0.94,0.72,0.52,0.52],"maw":[28,0.55,-0.33,0.4,0.42,0.38],"boneWalker":[20,1.02,-0.92,0.98,1.1,0.88],"hands":[13,1.05,-1.02,1.05,1.12,0.66],"stalker":[23,0.78,-0.6,0.95,0.58,0.78],"feaster":[30,0.5,-0.48,0.46,0.43,0.45],"sporeBeetle":[11,0.88,-0.8,0.73,1.15,0.53],"rootHorror":[32,0.86,-0.57,0.63,0.54,0.66],"spitter":[17,0.67,-0.71,0.62,0.82,0.61],"parasite":[9,1.1,-1.05,0.88,1.2,0.5]});
 const ordinaryFacingIds={crawler:1,vendingDrone:1,knife:1,boneWalker:1};
 function ordinaryRigEntry(e,round){
  const item=ordinaryRigMeta[e.type];if(!item)return null;
@@ -20556,7 +20559,7 @@ function preloadOrdinaryRig(type){
  const a=ordinaryRigMeta[type];if(a)for(const it of a.art)loadConceptFauna(it.key);
 }
 function getOrdinaryRigPose(e,phase,less=false){
- const id=e.type, r=ordinaryRigMeta[id],f=ordinaryMotionFamilies[r.family];
+ const id=e.type, r=ordinaryRigMeta[id],f=ordinaryMotionFamilies[r.family],gait=hostileBasicEligible(e)?ordinaryGaitProfiles[id]:null;
  let s=ordinaryRigStates.get(e),t=horrorTime;
  if(!Number.isFinite(t))t=0;
  if(!s||t<s.t){
@@ -20573,7 +20576,7 @@ function getOrdinaryRigPose(e,phase,less=false){
   else if(!teleport&&Math.abs(dx)>.55&&Math.abs(dx)>Math.abs(dy)*.38)s.heading=dx>0?1:-1;
   const drive=clamp((phys-8)/(Math.max(30,e.speed||50)*.78),0,1.08);
   s.drive+=(drive-s.drive)*(1-Math.exp(-11*c));
-  if(!teleport)s.walk+=Math.min(.33,dist/(r.family==='heavy'?23:19));
+  if(!teleport)s.walk+=Math.min(.33,dist/(gait?gait[0]:(r.family==='heavy'?23:19)));
   const windTarget=cue===1?1:0;
   if((cue===2&&s.previous!==2)||(s.previous===1&&cue===0&&s.winding>.36))s.release=1;
   else s.release*=Math.exp(-8*c);
@@ -20591,9 +20594,13 @@ function getOrdinaryRigPose(e,phase,less=false){
  const a=clamp((noise*f[1]+stride*f[2]+force+hit*f[5]*dir)*role*mult,-.44,.44),
        b=clamp((-noise*f[1]*.7-stride*f[2]*.74-force*.51+hit*f[5]*(r.family==='maw'?.58:-.44))*role*mult,-.38,.38);
  const z=r.family==='spectral'?.75:r.family==='skitter'?.64:.42;
- return {baseY:-Math.abs(stride)*z-wind*.44+release*.24,heading:ordinaryFacingIds[id]?s.heading:1,
-   a,b,ax:stride*.96+release*1.35-hit*.45*dir,ay:-Math.max(0,stride)*1.25-wind*.65+release*.25,
-   bx:-stride*.73-release*.27,by:-Math.max(0,-stride)*1.02+wind*.53-hit*.41,
+ const free=gait?1-Math.max(wind,release,hit)*.85:0;
+ const lead=gait?1+(gait[1]-1)*free:1,trail=gait?-1+(gait[2]+1)*free:-1;
+ const reach=gait?1+(gait[3]-1)*free:1,lift=gait?1+(gait[4]-1)*free:1,weight=gait?1+(gait[5]-1)*free:1;
+ return {baseY:-Math.abs(stride)*z*weight-wind*.44+release*.24,heading:ordinaryFacingIds[id]?s.heading:1,
+   a:clamp(a+stride*f[2]*(lead-1)*role*mult,-.44,.44),b:clamp(b+stride*f[2]*.74*(trail+1)*role*mult,-.38,.38),
+   ax:stride*.96*reach+release*1.35-hit*.45*dir,ay:-Math.max(0,stride)*1.25*lift-wind*.65+release*.25,
+   bx:stride*trail*.73*reach-release*.27,by:-Math.max(0,stride*trail)*1.02*lift+wind*.53-hit*.41,
    drive:s.drive,hit,wind,release};
 }
 // Presentation only. Consume already registered hostile events and existing actor flags.
