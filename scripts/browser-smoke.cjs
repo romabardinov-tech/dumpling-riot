@@ -21,6 +21,7 @@ async function riftHudAudit(browser,url,out){
    const page=await context.newPage(),errors=[];
    page.on('pageerror',e=>errors.push(String(e)));
    const name=language+'-'+round;
+   page.on('crash',()=>console.error('Page crash: rift '+name));
    try{
     await page.addInitScript(()=>{
      const raf=window.requestAnimationFrame.bind(window);
@@ -118,7 +119,7 @@ async function riftHudAudit(browser,url,out){
 async function mobileControlAudit(browser,url,out){
  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'});
  const page=await context.newPage(),errors=[],rows=[];
- page.on('pageerror',e=>errors.push(String(e)));
+ page.on('pageerror',e=>errors.push(String(e)));page.on('crash',()=>console.error('Page crash: mobile controls'));
  try{
   await page.addInitScript(()=>{const raf=window.requestAnimationFrame.bind(window);window.requestAnimationFrame=cb=>cb.name==='frame'?0:raf(cb)});
   await page.goto(url,{waitUntil:'load'});
@@ -168,14 +169,33 @@ async function mobileControlAudit(browser,url,out){
 async function main(){
  assert(['chromium','webkit'].includes(engine));fs.mkdirSync(out,{recursive:true});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
- const url='http://127.0.0.1:'+server.address().port+'/',browser=await ({chromium,webkit}[engine]).launch({headless:true});
+ const url='http://127.0.0.1:'+server.address().port+'/',browserType=({chromium,webkit}[engine]);
+ // Separate process lifetime from scenario lifetime on WebKit. Preserve every assertion;
+ // do not retry failed assertions or crashes inside a scenario.
+ let browser=null;
+ const launch=async label=>{
+  console.log('Browser phase: '+engine+' '+label);
+  const b=await browserType.launch({headless:true});
+  b.on('disconnected',()=>console.log('Browser disconnected: '+engine+' '+label));
+  return b;
+ };
+ const isolated=async(label,fn)=>{
+  if(engine==='chromium')return fn(browser);
+  const b=await launch(label);
+  try{return await fn(b)}finally{await b.close()}
+ };
  let checks=0;
  const check=(v,m)=>{assert.ok(v,m);checks++};
  try{
-  if(process.argv.includes('--rift-hud-only')){await riftHudAudit(browser,url,out);await mobileControlAudit(browser,url,out);return}
+  if(engine==='chromium')browser=await launch('all suites');
+  if(process.argv.includes('--rift-hud-only')){
+   await isolated('rift HUD',b=>riftHudAudit(b,url,out));
+   await isolated('mobile controls',b=>mobileControlAudit(b,url,out));return
+  }
   for(const profile of [{name:'desktop',width:1366,height:768,mobile:false},{name:'phone',width:390,height:844,mobile:true}]){
-   const context=await browser.newContext({viewport:{width:profile.width,height:profile.height},isMobile:profile.mobile,hasTouch:profile.mobile,deviceScaleFactor:1,reducedMotion:'reduce'});
-   const page=await context.newPage(),errors=[];page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(String(e)));
+   const profileBrowser=engine==='webkit'?await launch('smoke '+profile.name):browser;
+   const context=await profileBrowser.newContext({viewport:{width:profile.width,height:profile.height},isMobile:profile.mobile,hasTouch:profile.mobile,deviceScaleFactor:1,reducedMotion:'reduce'});
+   const page=await context.newPage(),errors=[];page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(String(e)));page.on('crash',()=>console.error('Page crash: smoke '+profile.name));
    const click=async selector=>{const l=page.locator(selector);if(profile.mobile)await l.tap();else await l.click()};
    const ready=async expected=>{await page.waitForFunction(s=>typeof state!=='undefined'&&state===s,expected);check(!(await page.locator('#fatalError').isVisible()),'Fatal overlay '+expected);check(!errors.length,errors.join('\n'))};
    const fit=async selector=>{const box=await page.locator(selector).boundingBox(),size=page.viewportSize();check(box&&box.width>0&&box.height>0&&box.x>=-2&&box.y>=-2&&box.x+box.width<=size.width+2&&box.y+box.height<=size.height+2,selector+' outside viewport: '+JSON.stringify(box))};
@@ -208,17 +228,15 @@ async function main(){
     await ready('pause');check(await page.locator('#pauseOverlay').isVisible(),'pause overlay');const tick=await page.evaluate(()=>waveTime);await page.waitForTimeout(200);check(await page.evaluate(()=>waveTime)===tick,'paused simulation');await fit('#resumeBtn');await click('#resumeBtn');await ready('game');
     if(profile.mobile)await click('#pauseBtn');else await page.keyboard.press('Escape');await ready('pause');await click('#pauseMenuBtn');await ready('menu');
     check(!errors.length,errors.join('\n'));console.log(engine+' '+profile.name+' passed');
-   }catch(error){await shot('failure').catch(()=>{});console.error('Runtime errors:',errors);throw error}finally{await context.close()}
+   }catch(error){await shot('failure').catch(()=>{});console.error('Runtime errors:',errors);throw error}finally{try{await context.close()}finally{if(engine==='webkit')await profileBrowser.close()}}
   }
-  await riftHudAudit(browser,url,out);
-  await mobileControlAudit(browser,url,out);
-  await require('./browser-progression.cjs')(browser,url,out);
-  await require('./browser-combat-audit.cjs')(browser,url,out);
-  await require('./browser-performance-audit.cjs')(browser,url,out);
-  await require('./browser-save-audit.cjs')(browser,url,out);
-  await require('./browser-lifecycle-audit.cjs')(browser,url,out);
+  await isolated('rift HUD',b=>riftHudAudit(b,url,out));
+  await isolated('mobile controls',b=>mobileControlAudit(b,url,out));
+  for(const name of ['progression','combat-audit','performance-audit','save-audit','lifecycle-audit']){
+   await isolated(name,b=>require('./browser-'+name+'.cjs')(b,url,out));
+  }
   if(engine==='chromium')await require('./browser-pwa-audit.cjs')(browser,url,out);
   console.log('Browser smoke: '+checks+' assertions passed on '+engine+' (desktop + emulated phone, including landscape cinema).');
- }finally{await browser.close()}
+ }finally{if(browser)await browser.close()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.close());
