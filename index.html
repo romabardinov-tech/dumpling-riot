@@ -14526,7 +14526,10 @@ function paintPortalPortrait(g,e,b,less,key){
   else{
    const release=portraitRamp(t,.30,.47),target=portalPortraits[key];
    m.shift=portraitRamp(t,.02,.37)*(1-portraitRamp(t,.54,1));
-   if(release<1&&portalPaintingReady(portalPaintingLoad(target.atlas))){
+   // The predecoded still is sufficient; a late atlas must not bring the previous form back.
+   const targetReady=portalPaintingReady(portalPaintingLoad(target.atlas))||portalPaintingReady(portalPaintingLoad(target.still));
+   if(!targetReady)trace.phaseFrom=null;
+   if(release<1&&targetReady){
     g.save();g.globalAlpha*=1-release;
     const ok=portalPortraitFrame(g,trace.phaseFrom,e.r,m.face,m,lane,false);
     g.restore();
@@ -14534,6 +14537,8 @@ function paintPortalPortrait(g,e,b,less,key){
      if(release>0){g.save();g.globalAlpha*=release;portalPortraitFrame(g,key,e.r,m.face,m,lane,false);g.restore();}
      return true;
     }
+    // Never resurrect an old silhouette after its fallback has already been shown.
+    trace.phaseFrom=null;
    }
   }
  }
