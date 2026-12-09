@@ -15,9 +15,21 @@ const server=http.createServer((req,res)=>{
   res.setHeader('Content-Type',mime[path.extname(file)]||'application/octet-stream');fs.createReadStream(file).pipe(res);
  }catch(e){res.writeHead(400);res.end()}
 });
-const scenes=[{map:'foodcourt',round:99,portal:false},{map:'kitchen',round:100,portal:true}];
+// Pairwise coverage: every main world, portal milestone and hero; not the full cross product.
+const scenes=[
+ {map:'kitchen',round:3,hero:'scar',portal:false,durationMs:30000},
+ {map:'basement',round:12,hero:'vesa',portal:false,durationMs:30000},
+ {map:'foodcourt',round:99,hero:'scar',portal:false,durationMs:45000},
+ {map:'slaughter',round:22,hero:'nyx',portal:false,durationMs:30000},
+ {map:'cemetery',round:17,hero:'pelmage',portal:false,durationMs:30000},
+ {map:'forest',round:32,hero:'assassin',portal:false,durationMs:30000},
+ {map:'kitchen',round:25,hero:'golem',portal:true,durationMs:30000},
+ {map:'kitchen',round:50,hero:'warden',portal:true,durationMs:30000},
+ {map:'kitchen',round:75,hero:'revenant',portal:true,durationMs:30000},
+ {map:'kitchen',round:100,hero:'scar',portal:true,durationMs:45000}
+];
 const rows=[];
-const report=()=>fs.writeFileSync(path.join(out,'soak.json'),JSON.stringify({profile,dpr:p.dpr,deviceBenchmark:false,controlledLateWave:true,invulnerableTestHero:true,rows},null,2));
+const report=()=>fs.writeFileSync(path.join(out,'soak.json'),JSON.stringify({profile,dpr:p.dpr,deviceBenchmark:false,pairwiseWorldHeroCoverage:true,normalSpawner:true,invulnerableTestHero:true,rows},null,2));
 async function main(){
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const url='http://127.0.0.1:'+server.address().port+'/',browser=await chromium.launch({headless:true});
@@ -30,22 +42,26 @@ async function main(){
    page.on('requestfailed',r=>{if(r.url().startsWith(url))assetErrors.push(r.url().slice(url.length)+': '+r.failure()?.errorText)});
    try{
     await page.goto(url,{waitUntil:'load'});await page.waitForFunction(()=>typeof state!=='undefined'&&state==='menu');
-    await page.evaluate(({map,round,portal})=>{
-     setLanguage('en');tutorialEnabled=false;campaignMode=false;coop=false;onlineMode=false;selectedChar='scar';selectedMap=map;selectedModifier='classic';selectedContract='normal';
-     startGame();if(state!=='game')throw Error('run did not start');
+    await page.evaluate(({map,round,portal,hero})=>{
+     setLanguage('en');tutorialEnabled=false;campaignMode=false;coop=false;onlineMode=false;selectedChar=hero;selectedMap=map;selectedModifier='classic';selectedContract='normal';
+     // Unlock only inside this fresh isolated test context; never modify a player save.
+     if(hero==='warden')meta.campaignWins=Math.max(1,meta.campaignWins);
+     if(hero==='revenant'&&!journal.includes('boss:13'))journal.push('boss:13');
+     startGame();if(state!=='game'||player.charId!==hero)throw Error('requested test hero did not start: '+hero);
      wave=round;soloRun.cleared=round-1;
      if(portal){soloRun.cleared=round;waveState='clear';if(!offerDimension()||!enterDimension())throw Error('portal entry failed')}
      else beginWave();
      // Avoid early death so the live loop can be observed; enemy rules remain intact.
      player.inv=3600;updateHud();render();
+     if(Number(document.getElementById('waveTxt').textContent)!==round)throw Error('wrong initial wave HUD');
     },scene);
     await page.waitForLoadState('networkidle',{timeout:30000});
     if(await page.evaluate(()=>state==='pause'))await page.locator('#resumeBtn').click();
     await page.waitForFunction(()=>state==='game');
-    const data=await page.evaluate(async()=>{
+    const data=await page.evaluate(async({durationMs})=>{
      const originalUpdate=update,originalRender=render,updates=[],renders=[],intervals=[],snapshots=[];
      let simSeconds=0,activeUpdates=0,activeRenders=0,previous=0,lastSnapshot=-1,previousState='',stateChanges=0;
-     const counts=()=>({state,wave,portal:!!dimension,spawned:dimension?.spawned??spawned,enemies:enemies.filter(e=>!e.dead).length,projectiles:projectiles.length,hazards:hazards.length,particles:particles.length,texts:texts.length,marks:impactMarks.length,ghosts:dashGhosts.length,death:deathSprites.length,drops:drops.length,riftPoses:riftPoseCache.size,lights:arenaLightSprites.size,glows:fxGlowCache.size,heroX:player.x,heroY:player.y,heroHP:player.hp});
+     const counts=()=>({state,wave,hero:player.charId,portal:!!dimension,spawned:dimension?.spawned??spawned,enemies:enemies.filter(e=>!e.dead).length,projectiles:projectiles.length,hazards:hazards.length,particles:particles.length,texts:texts.length,marks:impactMarks.length,ghosts:dashGhosts.length,death:deathSprites.length,drops:drops.length,riftPoses:riftPoseCache.size,lights:arenaLightSprites.size,glows:fxGlowCache.size,heroX:player.x,heroY:player.y,heroHP:player.hp});
      const peak={enemies:0,projectiles:0,hazards:0,particles:0,drops:0};
      function check(q){
       if(!Number.isFinite(q.heroX)||!Number.isFinite(q.heroY)||!Number.isFinite(q.heroHP))throw Error('non-finite hero state');
@@ -56,7 +72,7 @@ async function main(){
      render=function(){const active=state==='game',start=performance.now();try{return originalRender()}finally{if(active){activeRenders++;renders.push(performance.now()-start)}}};
      const first=counts(),started=performance.now(),next=()=>new Promise(r=>requestAnimationFrame(r));
      try{
-      while(performance.now()-started<45000){
+      while(performance.now()-started<durationMs){
        const stamp=await next(),elapsed=(performance.now()-started)/1000;
        if(previous&&state==='game'&&previousState==='game')intervals.push(stamp-previous);
        if(previousState&&state!==previousState)stateChanges++;
@@ -79,11 +95,12 @@ async function main(){
      const last=counts();check(last);
      const summary=a=>{const s=[...a].sort((a,b)=>a-b),at=f=>s[Math.max(0,Math.ceil(s.length*f)-1)]??null;return {n:s.length,p50:at(.5),p95:at(.95),p99:at(.99),max:s.at(-1)??null,over25ms:s.filter(v=>v>25).length}};
      return {first,last,activeUpdates,activeRenders,simSeconds,elapsedSeconds:(performance.now()-started)/1000,stateChanges,peak,updateMs:summary(updates),renderMs:summary(renders),rafMs:summary(intervals),snapshots};
-    });
+    },scene);
     assert.ok(data.simSeconds>=15&&data.activeUpdates>=900&&data.activeRenders>=120,'live simulation did not sustain sufficient activity');
+    assert.equal(data.first.hero,scene.hero,'incorrect hero in live-loop evidence');
     assert.ok(data.peak.enemies>0,'no combat population observed');
     assert.ok(data.rafMs.n>=120&&Number.isFinite(data.rafMs.p99),'missing frame evidence');
-    await page.screenshot({path:path.join(out,'wave-'+scene.round+'.png')});
+    await page.screenshot({path:path.join(out,scene.map+'-wave-'+scene.round+'-'+scene.hero+'.png')});
     // Exercise actual pause/resume and menu teardown after live simulation.
     if(await page.evaluate(()=>state==='game')){
      await page.evaluate(()=>togglePause());assert.equal(await page.evaluate(()=>state),'pause');
@@ -94,9 +111,10 @@ async function main(){
     await page.evaluate(()=>goMenu());
     assert.equal(await page.evaluate(()=>state),'menu');assert.deepEqual(errors,[],'runtime errors');assert.deepEqual(assetErrors,[],'asset errors');
     rows.push({scene,...data,errors,assetErrors});report();console.log(JSON.stringify(rows.at(-1)));
-   }catch(e){rows.push({scene,error:String(e),errors,assetErrors});report();await page.screenshot({path:path.join(out,'wave-'+scene.round+'-failure.png')}).catch(()=>{});throw e}
+   }catch(e){rows.push({scene,error:String(e),errors,assetErrors});report();await page.screenshot({path:path.join(out,scene.map+'-wave-'+scene.round+'-'+scene.hero+'-failure.png')}).catch(()=>{});throw e}
    finally{await context.close()}
   }
+  assert.equal(rows.length,scenes.length,'incomplete live coverage');
  }finally{await browser.close()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.close());
