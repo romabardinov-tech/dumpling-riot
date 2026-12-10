@@ -41,6 +41,12 @@ async function main(){
     // Exercise every weapon renderer first to permit lazy artwork requests.
     await page.evaluate(()=>{for(let slot=0;slot<4;slot++){weapon=slot;player.recoilSlot=slot;player.recoilT=.09;player.recoilAim=0;render()}});
     await page.waitForLoadState('networkidle',{timeout:30000});
+    // Require the real rig and held atlas before testing attachment; do not silently accept fallback art.
+    await page.waitForFunction(hero=>{
+     const entry=hero==='vesa'?vesaBattleArt:armoryLoaded[hero]?.body||conceptHeroArt[hero];
+     const atlas=hero==='scar'?scarfArmsAtlas:hero==='vesa'?vesaArmsAtlas:armoryLoaded[hero]?.atlas;
+     return entry?.state==='ready'&&entry.rig?.parts.some(p=>p.role==='hand')&&atlas?.complete&&atlas.naturalWidth>0;
+    },hero,{timeout:15000});
     const result=await page.evaluate(hero=>{
      const source=document.getElementById('game'),ch=chars.find(x=>x.id===hero);
      if(!ch||ctx.canvas!==source)throw Error('missing real actor renderer');
@@ -78,6 +84,44 @@ async function main(){
       for(let col=0;col<cols;col++)capture(face,col,0,aim,col*Math.PI/4,0,'walk');
       for(let slot=0;slot<4;slot++)for(let col=0;col<cols;col++)capture(2+face*4+slot,col,slot,aim,0,[0,.14,.12,.10,.08,.05,.02,0][col],'recoil');
      }
+     // Observe actual Canvas draw calls, not a second implementation of weapon pose equations.
+     const gripEvidence=[];
+     const entry=hero==='vesa'?vesaBattleArt:armoryLoaded[hero]?.body||conceptHeroArt[hero];
+     const hand=entry.rig.parts.find(p=>p.role==='hand');
+     const atlas=hero==='scar'?scarfArmsAtlas:hero==='vesa'?vesaArmsAtlas:armoryLoaded[hero].atlas;
+     const grip=hero==='scar'?[302,173]:hero==='vesa'?[152,146]:armoryAssets[hero].grip;
+     const originalDraw=ctx.drawImage;
+     const matrixPoint=(x,y)=>{const p=ctx.getTransform().transformPoint({x,y});return [p.x,p.y]};
+     let observed;
+     ctx.drawImage=function(img,...args){
+      if(observed&&img===hand.bit&&args.length===4){
+       const [dx,dy,dw,dh]=args;
+       observed.hand.push(matrixPoint(dx+(grip[0]-hand.x)*dw/img.width,dy+(grip[1]-hand.y)*dh/img.height));
+      }
+      if(observed&&img===atlas&&args.length===8){
+       const [sx,sy,sw,sh,dx,dy,dw,dh]=args;
+       // The registered handle is the destination origin of the held atlas.
+       if(sx===observed.slot*sw&&sy===0&&dx===(hero==='scar'?-14:-18)&&dy===-sh/2&&dw===sw&&dh===sh)observed.weapon.push(matrixPoint(0,0));
+      }
+      return originalDraw.call(this,img,...args);
+     };
+     try{
+      for(let dir=0;dir<8;dir++)for(let slot=0;slot<4;slot++)for(const recoil of [0,.14,.112,.07,.028]){
+       const aim=dir*Math.PI/4;
+       weapon=slot;player.aim=aim;player.recoilAim=aim;player.recoilSlot=slot;player.recoilT=recoil;
+       player.x=0;player.y=0;player.animMotion=.8;player.animPhase=dir*.7;
+       player.vx=Math.cos(aim)*80;player.vy=Math.sin(aim)*80;
+       player.dash=0;player.hurtT=0;horrorTime=4+dir*.2;
+       observed={slot,hand:[],weapon:[]};
+       ctx.save();try{
+        ctx.setTransform(1,0,0,1,cell/2,cell*.72);ctx.scale(scale,scale);drawHero(player,ch);
+       }finally{ctx.restore()}
+       const {hand:hh,weapon:ww}=observed;observed=null;
+       const released=hero==='scar'&&slot===1&&recoil>0&&1-recoil/.14<.79;
+       const distance=hh.length===1&&ww.length===1?Math.hypot(hh[0][0]-ww[0][0],hh[0][1]-ww[0][1])/scale:null;
+       gripEvidence.push({dir,slot,recoil,released,handCalls:hh.length,weaponCalls:ww.length,distance});
+      }
+     }finally{observed=null;ctx.drawImage=originalDraw}
      let lantern=null;
      if(hero==='warden'){
       const c=document.createElement('canvas');c.width=c.height=160;const g=c.getContext('2d');
@@ -97,10 +141,14 @@ async function main(){
       }
       lantern=rows;
      }
-     return {png:sheet.toDataURL('image/png').split(',')[1],samples,lantern};
+     return {png:sheet.toDataURL('image/png').split(',')[1],samples,lantern,gripEvidence};
     },hero);
-    const {png,samples,lantern}=result; if(hero==='warden')assert.equal(lantern.length,10);
+    const {png,samples,lantern,gripEvidence}=result; if(hero==='warden')assert.equal(lantern.length,10);
     assert.equal(samples.length,80);
+    assert.equal(gripEvidence.length,160);
+    const gripIssues=gripEvidence.filter(x=>x.handCalls!==1||x.weaponCalls!==(x.released?0:1)||(!x.released&&(x.distance===null||x.distance>.25)));
+    // Report suspected mismatches separately: a pivot discrepancy is not subjective art acceptance.
+    console.log(JSON.stringify({hero,gripSamples:gripEvidence.length,gripIssues:gripIssues.length,maxDistance:Math.max(0,...gripEvidence.map(x=>x.distance??0))}));
     const walks=[0,Math.PI].map(aim=>new Set(samples.filter(s=>s.kind==='walk'&&s.aim===aim).map(s=>s.hash)).size);
     assert.ok(walks.every(n=>n>1),'static walk renderer');
     const attackVariation=[];
@@ -110,7 +158,7 @@ async function main(){
     }
     fs.writeFileSync(path.join(out,hero+'.png'),Buffer.from(png,'base64'));
     assert.deepEqual(errors,[],'runtime errors');assert.deepEqual(assetErrors,[],'asset errors');
-    rows.push({hero,frames:samples.length,walks,attackVariation,borderFrames:samples.filter(s=>s.border>0).length,samples,lantern,errors,assetErrors});report();
+    rows.push({hero,frames:samples.length,walks,attackVariation,borderFrames:samples.filter(s=>s.border>0).length,samples,lantern,gripEvidence,gripIssues,errors,assetErrors});report();
     console.log(JSON.stringify({hero,frames:samples.length,walks,attackVariation,borderFrames:rows.at(-1).borderFrames,lantern}));
    }catch(e){rows.push({hero,error:String(e),errors,assetErrors});report();throw e}
    finally{await context.close()}
