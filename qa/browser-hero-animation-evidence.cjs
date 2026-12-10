@@ -98,6 +98,7 @@ async function main(){
        const [dx,dy,dw,dh]=args;
        observed.hand.push(matrixPoint(dx+(grip[0]-hand.x)*dw/img.width,dy+(grip[1]-hand.y)*dh/img.height));
       }
+      if(observed&&img===atlas)observed.atlasCalls.push({args:args.slice(),origin:matrixPoint(0,0)});
       if(observed&&img===atlas&&args.length===8){
        const [sx,sy,sw,sh,dx,dy,dw,dh]=args;
        // The registered handle is the destination origin of the held atlas.
@@ -112,14 +113,14 @@ async function main(){
        player.x=0;player.y=0;player.animMotion=.8;player.animPhase=dir*.7;
        player.vx=Math.cos(aim)*80;player.vy=Math.sin(aim)*80;
        player.dash=0;player.hurtT=0;horrorTime=4+dir*.2;
-       observed={slot,hand:[],weapon:[]};
+       observed={slot,hand:[],weapon:[],atlasCalls:[]};
        ctx.save();try{
         ctx.setTransform(1,0,0,1,cell/2,cell*.72);ctx.scale(scale,scale);drawHero(player,ch);
        }finally{ctx.restore()}
-       const {hand:hh,weapon:ww}=observed;observed=null;
+       const {hand:hh,weapon:ww,atlasCalls}=observed;observed=null;
        const released=hero==='scar'&&slot===1&&recoil>0&&1-recoil/.14<.79;
        const distance=hh.length===1&&ww.length===1?Math.hypot(hh[0][0]-ww[0][0],hh[0][1]-ww[0][1])/scale:null;
-       gripEvidence.push({dir,slot,recoil,released,handCalls:hh.length,weaponCalls:ww.length,distance});
+       gripEvidence.push({dir,slot,recoil,released,handCalls:hh.length,weaponCalls:ww.length,atlasCalls,distance});
       }
      }finally{observed=null;ctx.drawImage=originalDraw}
      let lantern=null;
@@ -147,6 +148,9 @@ async function main(){
     assert.equal(samples.length,80);
     assert.equal(gripEvidence.length,160);
     const gripIssues=gripEvidence.filter(x=>x.handCalls!==1||x.weaponCalls!==(x.released?0:1)||(!x.released&&(x.distance===null||x.distance>.25)));
+    const gripCounts={};
+    for(const x of gripEvidence){const key=x.handCalls+'/'+x.weaponCalls+'/'+x.atlasCalls.length+'/'+(x.released?'released':'held');gripCounts[key]=(gripCounts[key]||0)+1;}
+    console.log(JSON.stringify({hero,gripCounts,firstIssue:gripIssues[0]??null,measuredDistances:gripEvidence.filter(x=>x.distance!==null).length}));
     // Report suspected mismatches separately: a pivot discrepancy is not subjective art acceptance.
     console.log(JSON.stringify({hero,gripSamples:gripEvidence.length,gripIssues:gripIssues.length,maxDistance:Math.max(0,...gripEvidence.map(x=>x.distance??0))}));
     const walks=[0,Math.PI].map(aim=>new Set(samples.filter(s=>s.kind==='walk'&&s.aim===aim).map(s=>s.hash)).size);
