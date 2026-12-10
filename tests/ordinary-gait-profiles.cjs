@@ -44,3 +44,22 @@ for(const id of Object.keys(ctx.profiles)){
   }
 }
 console.log('Ordinary gait: '+samples+' pose samples; 23 profiles; dedicated chainHound path unchanged.');
+
+ // Facing must depend on horizontal velocity, not on displacement per render sample.
+ const facingSpeeds={vendingDrone:29.7,boneWalker:48.7,knife:54.7,crawler:78.7};
+ let facingSamples=0;
+ for(const [id,speed] of Object.entries(facingSpeeds))for(const hz of [30,60,120]){
+   const e={type:id,x:0,y:0,speed,artSeed:5};
+   ctx.horrorTime=0;ctx.pose(e,0,false);
+   for(let i=1;i<=hz*3;i++){
+     ctx.horrorTime=i/hz;
+     e.x+=(i<=hz?-1:i<=hz*2?1:0)*speed/hz;
+     assert.equal(ctx.pose(e,0,false).heading,i<=hz?-1:1,id+' facing at '+hz+'Hz, sample '+i);
+     facingSamples++;
+   }
+   // Ignore discontinuous repositioning and tiny stationary noise.
+   ctx.horrorTime+=1/hz;e.x-=100;assert.equal(ctx.pose(e,0,false).heading,1,id+' teleport');
+   ctx.horrorTime+=1/hz;e.x-=.01;assert.equal(ctx.pose(e,0,false).heading,1,id+' jitter');
+   ctx.horrorTime+=1/hz;e.committedLunge={x:e.x-40};assert.equal(ctx.pose(e,0,false).heading,-1,id+' committed direction');
+ }
+ console.log('Facing: '+facingSamples+' samples at 30/60/120 Hz; teleport, jitter and committed direction covered.');
