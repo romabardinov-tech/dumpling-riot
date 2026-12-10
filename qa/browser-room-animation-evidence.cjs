@@ -87,9 +87,54 @@ async function main(){
      livingQuality='high';
      return {png:sheet.toDataURL('image/png').split(',')[1],frames,activeUnique:new Set(frames.slice(0,6).map(f=>f.hash)).size,offStable:frames[6].hash===frames[7].hash};
     });
+    // Native world-unit crop: room overview downsampling can erase small hinged motion.
+    // Keep the real memory entry and production renderer; explicitly decode the moving atlas.
+    let nativeFixture=null;
+    if(f.kind==='memory'&&f.hero==='pelmage'&&f.chapter===2){
+     const closeup=await page.evaluate(async()=>{
+      const d=dimension,id=d.spec.hero,q=drSideFixture835Meta[id],im=drSideFixture835Load(id);
+      await im.decode();
+      if(im.naturalWidth!==q.w*q.cells||im.naturalHeight!==q.h)throw Error('Pelmage moving atlas not decoded at expected dimensions');
+      const [x,y,part]=memoryStages[id].p,W=180,H=160,N=16;
+      const v={x:x-W/2,y:y-110,w:W,h:H};
+      const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;
+      const c=canvas.getContext('2d',{alpha:false});
+      const sheet=document.createElement('canvas');sheet.width=W*4;sheet.height=H*5;
+      const g=sheet.getContext('2d'),frames=[];
+      const originalTime=horrorTime,originalQuality=livingQuality;
+      let first=null,previous=null;
+      try{
+       for(let i=0;i<N+2;i++){
+        const quiet=i>=N,t=quiet?20+(i-N)*4:20+i*(2*Math.PI/(.72*1.11))/N;
+        horrorTime=t;livingQuality=quiet?'off':'high';
+        c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.globalCompositeOperation='source-over';
+        c.fillStyle='#242027';c.fillRect(0,0,W,H);
+        c.save();try{c.translate(-v.x,-v.y);livingPaintWorld(c,d,v,t,quiet,!quiet)}finally{c.restore()}
+        const pixels=c.getImageData(0,0,W,H).data;
+        let hash=2166136261,nonBackground=0,changedFromFirst=0,changedFromPrevious=0;
+        for(let j=0;j<pixels.length;j+=4){
+         if(pixels[j]!==36||pixels[j+1]!==32||pixels[j+2]!==39)nonBackground++;
+         if(first&&(pixels[j]!==first[j]||pixels[j+1]!==first[j+1]||pixels[j+2]!==first[j+2]))changedFromFirst++;
+         if(previous&&(pixels[j]!==previous[j]||pixels[j+1]!==previous[j+1]||pixels[j+2]!==previous[j+2]))changedFromPrevious++;
+         for(let k=0;k<4;k++)hash=Math.imul(hash^pixels[j+k],16777619)>>>0;
+        }
+        if(!first)first=pixels;previous=pixels;
+        const ox=i%4*W,oy=Math.floor(i/4)*H;g.drawImage(canvas,ox,oy);
+        g.fillStyle='#ded7d1';g.font='11px monospace';g.fillText((quiet?'off ':'active ')+t.toFixed(2),ox+4,oy+H-5);
+        frames.push({quiet,t,hash,nonBackground,changedFromFirst,changedFromPrevious});
+       }
+      }finally{horrorTime=originalTime;livingQuality=originalQuality}
+      return {png:sheet.toDataURL('image/png').split(',')[1],frames,activeUnique:new Set(frames.slice(0,N).map(f=>f.hash)).size,offStable:frames[N].hash===frames[N+1].hash,atlas:{width:im.naturalWidth,height:im.naturalHeight},scale:1,fixtureScale:part};
+     });
+     fs.writeFileSync(path.join(out,key+'-native-fixture.png'),Buffer.from(closeup.png,'base64'));
+     const {png,...diagnostics}=closeup;nativeFixture=diagnostics;
+     assert.ok(nativeFixture.frames.every(f=>f.nonBackground>5),'blank native fixture');
+     assert.ok(nativeFixture.activeUnique>1,'decoded Pelmage flask has no visible native-scale motion');
+     assert.ok(nativeFixture.offStable,'native fixture varies with motion disabled');
+    }
     fs.writeFileSync(path.join(out,key+'.png'),Buffer.from(result.png,'base64'));
     assert.deepEqual(errors,[],'runtime errors');assert.deepEqual(assetErrors,[],'asset errors');
-    const row={...f,key,spec,frames:result.frames,activeUnique:result.activeUnique,offStable:result.offStable,blank:result.frames.filter(x=>x.pixels<5).length};rows.push(row);report();
+    const row={...f,key,spec,frames:result.frames,activeUnique:result.activeUnique,offStable:result.offStable,blank:result.frames.filter(x=>x.pixels<5).length,nativeFixture};rows.push(row);report();
     console.log(JSON.stringify({key,frames:row.frames.length,activeUnique:row.activeUnique,offStable:row.offStable,blank:row.blank}));
    }catch(e){rows.push({key,error:String(e),errors,assetErrors});report();throw e}
    finally{await context.close()}
