@@ -1,0 +1,1224 @@
+{
+  "beforeHash": "b3507bcbd7db5557bf5e99138b5e7158302ce42507f31379481e843e90ab7b30",
+  "afterHash": "e674ee6611862ddda991ee35f0e0af6f91e1ae38ca895eb11c68ba8afbbe8a65",
+  "browser": "134.0.6998.35",
+  "seed": 820103,
+  "measuredFramesPerTrial": 180,
+  "artBytes": [
+    23760810,
+    23857146
+  ],
+  "methodology": "Fresh browser context per scenario. Synthetic spatial placement on walkable nodes, normal game callback at one fixed simulation step per real rAF. JS submit cost excludes asynchronous GPU work. 1% low uses reciprocal of the mean of the slowest ceil(N/100) frame intervals. Mobile is a viewport emulation at DPR 1.",
+  "rows": [
+    {
+      "scene": "desktop/kitchen/normal/1",
+      "fps": [
+        59.999,
+        60.002
+      ],
+      "low1": [
+        59.524,
+        59.524
+      ],
+      "meanIntervalMs": [
+        16.667,
+        16.666
+      ],
+      "p95IntervalMs": [
+        16.7,
+        16.7
+      ],
+      "p95RenderMs": [
+        4.7,
+        4.8
+      ],
+      "meanRenderMs": [
+        3.144,
+        3.37
+      ],
+      "meanLoopMs": [
+        3.485,
+        3.709
+      ],
+      "peakParticles": [
+        53,
+        53
+      ],
+      "meanVisible": [
+        7.094,
+        7.094
+      ],
+      "meanEnemies": [
+        9.489,
+        9.489
+      ],
+      "navigationMs": [
+        606.4000000059605,
+        532.9000000059605
+      ],
+      "startRenderMs": [
+        308.70000000298023,
+        440.3999999910593
+      ],
+      "finalJSHeapBytes": [
+        16204901,
+        16348294
+      ]
+    },
+    {
+      "scene": "desktop/basement/normal/1",
+      "fps": [
+        60.002,
+        60.002
+      ],
+      "low1": [
+        59.524,
+        59.524
+      ],
+      "meanIntervalMs": [
+        16.666,
+        16.666
+      ],
+      "p95IntervalMs": [
+        16.7,
+        16.7
+      ],
+      "p95RenderMs": [
+        5.1,
+        4.8
+      ],
+      "meanRenderMs": [
+        3.374,
+        3.427
+      ],
+      "meanLoopMs": [
+        3.656,
+        3.739
+      ],
+      "peakParticles": [
+        54,
+        54
+      ],
+      "meanVisible": [
+        7.544,
+        7.544
+      ],
+      "meanEnemies": [
+        9.506,
+        9.506
+      ],
+      "navigationMs": [
+        444.3999999910593,
+        457.59999999403954
+      ],
+      "startRenderMs": [
+        321.40000000596046,
+        379.20000000298023
+      ],
+      "finalJSHeapBytes": [
+        15541168,
+        15587603
+      ]
+    },
+    {
+      "scene": "desktop/foodcourt/normal/1",
+      "fps": [
+        60.002,
+        60.002
+      ],
+      "low1": [
+        59.524,
+        59.524
+      ],
+      "meanIntervalMs": [
+        16.666,
+        16.666
+      ],
+      "p95IntervalMs": [
+        16.8,
+        16.7
+      ],
+      "p95RenderMs": [
+        6.5,
+        7.4
+      ],
+      "meanRenderMs": [
+        4.687,
+        5.301
+      ],
+      "meanLoopMs": [
+        4.953,
+        5.619
+      ],
+      "peakParticles": [
+        48,
+        48
+      ],
+      "meanVisible": [
+        8.261,
+        8.261
+      ],
+      "meanEnemies": [
+        10.394,
+        10.394
+      ],
+      "navigationMs": [
+        399.79999999701977,
+        464.40000000596046
+      ],
+      "startRenderMs": [
+        330.09999999403954,
+        399.59999999403954
+      ],
+      "finalJSHeapBytes": [
+        15313887,
+        15309949
+      ]
+    },
+    {
+      "scene": "desktop/slaughter/normal/1",
+      "fps": [
+        60.002,
+        60.002
+      ],
+      "low1": [
+        59.524,
+        59.524
+      ],
+      "meanIntervalMs": [
+        16.666,
+        16.666
+      ],
+      "p95IntervalMs": [
+        16.8,
+        16.8
+      ],
+      "p95RenderMs": [
+        4.1,
+        4.1
+      ],
+      "meanRenderMs": [
+        2.644,
+        2.858
+      ],
+      "meanLoopMs": [
+        2.918,
+        3.179
+      ],
+      "peakParticles": [
+        101,
+        101
+      ],
+      "meanVisible": [
+        7.417,
+        7.417
+      ],
+      "meanEnemies": [
+        8.739,
+        8.739
+      ],
+      "navigationMs": [
+        356.40000000596046,
+        436.80000001192093
+      ],
+      "startRenderMs": [
+        308.29999999701977,
+        368.29999999701977
+      ],
+      "finalJSHeapBytes": [
+        15812745,
+        15678880
+      ]
+    },
+    {
+      "scene": "desktop/cemetery/normal/1",
+      "fps": [
+        60.002,
+        60.002
+      ],
+      "low1": [
+        59.524,
+        59.524
+      ],
+      "meanIntervalMs": [
+        16.666,
+        16.666
+      ],
+      "p95IntervalMs": [
+        16.7,
+        16.8
+      ],
+      "p95RenderMs": [
+        6.5,
+        6.6
+      ],
+      "meanRenderMs": [
+        4.524,
+        4.647
+      ],
+      "meanLoopMs": [
+        4.798,
+        4.937
+      ],
+      "peakParticles": [
+        51,
+        51
+      ],
+      "meanVisible": [
+        8.633,
+        8.633
+      ],
+      "meanEnemies": [
+        10.394,
+        10.394
+      ],
+      "navigationMs": [
+        347.1000000089407,
+        401.90000000596046
+      ],
+      "startRenderMs": [
+        392.09999999403954,
+        464.5
+      ],
+      "finalJSHeapBytes": [
+        16129490,
+        16012649
+      ]
+    },
+    {
+      "scene": "desktop/forest/normal/1",
+      "fps": [
+        60.002,
+        60.002
+      ],
+      "low1": [
+        59.524,
+        59.524
+      ],
+      "meanIntervalMs": [
+        16.666,
+        16.666
+      ],
+      "p95IntervalMs": [
+        16.7,
+        16.7
+      ],
+      "p95RenderMs": [
+        4.2,
+        4
+      ],
+      "meanRenderMs": [
+        2.646,
+        2.756
+      ],
+      "meanLoopMs": [
+        2.92,
+        3.061
+      ],
+      "peakParticles": [
+        51,
+        51
+      ],
+      "meanVisible": [
+        8.711,
+        8.711
+      ],
+      "meanEnemies": [
+        10.394,
+        10.394
+      ],
+      "navigationMs": [
+        354.59999999403954,
+        432.59999999403954
+      ],
+      "startRenderMs": [
+        463.29999999701977,
+        552.5
+      ],
+      "finalJSHeapBytes": [
+        14965207,
+        15196245
+      ]
+    },
+    {
+      "scene": "desktop/forest/dense/1",
+      "fps": [
+        60.002,
+        56.844
+      ],
+      "low1": [
+        59.524,
+        29.94
+      ],
+      "meanIntervalMs": [
+        16.666,
+        17.592
+      ],
+      "p95IntervalMs": [
+        16.7,
+        33.3
+      ],
+      "p95RenderMs": [
+        3.8,
+        5.2
+      ],
+      "meanRenderMs": [
+        3.002,
+        3.709
+      ],
+      "meanLoopMs": [
+        3.383,
+        4.155
+      ],
+      "peakParticles": [
+        259,
+        259
+      ],
+      "meanVisible": [
+        36,
+        36
+      ],
+      "meanEnemies": [
+        36,
+        36
+      ],
+      "navigationMs": [
+        351,
+        447.6000000089407
+      ],
+      "startRenderMs": [
+        389.09999999403954,
+        507.3999999910593
+      ],
+      "finalJSHeapBytes": [
+        16350602,
+        17395816
+      ]
+    },
+    {
+      "scene": "desktop/kitchen/portal-25/1",
+      "fps": [
+        60.002,
+        60.002
+      ],
+      "low1": [
+        59.524,
+        59.524
+      ],
+      "meanIntervalMs": [
+        16.666,
+        16.666
+      ],
+      "p95IntervalMs": [
+        16.7,
+        16.7
+      ],
+      "p95RenderMs": [
+        1.3,
+        1.3
+      ],
+      "meanRenderMs": [
+        0.823,
+        0.873
+      ],
+      "meanLoopMs": [
+        1.056,
+        1.126
+      ],
+      "peakParticles": [
+        62,
+        62
+      ],
+      "meanVisible": [
+        11,
+        11
+      ],
+      "meanEnemies": [
+        11,
+        11
+      ],
+      "navigationMs": [
+        405.70000000298023,
+        472.29999999701977
+      ],
+      "startRenderMs": [
+        111.6000000089407,
+        150.59999999403954
+      ],
+      "finalJSHeapBytes": [
+        14375175,
+        14873089
+      ]
+    },
+    {
+      "scene": "desktop/kitchen/portal-50/1",
+      "fps": [
+        60.002,
+        60.002
+      ],
+      "low1": [
+        59.524,
+        59.524
+      ],
+      "meanIntervalMs": [
+        16.666,
+        16.666
+      ],
+      "p95IntervalMs": [
+        16.7,
+        16.7
+      ],
+      "p95RenderMs": [
+        1,
+        1.2
+      ],
+      "meanRenderMs": [
+        0.759,
+        0.906
+      ],
+      "meanLoopMs": [
+        0.976,
+        1.169
+      ],
+      "peakParticles": [
+        0,
+        0
+      ],
+      "meanVisible": [
+        14,
+        14
+      ],
+      "meanEnemies": [
+        14,
+        14
+      ],
+      "navigationMs": [
+        360.59999999403954,
+        427.59999999403954
+      ],
+      "startRenderMs": [
+        131.59999999403954,
+        156.1000000089407
+      ],
+      "finalJSHeapBytes": [
+        15031310,
+        13507880
+      ]
+    },
+    {
+      "scene": "desktop/kitchen/portal-75/1",
+      "fps": [
+        60.002,
+        60.002
+      ],
+      "low1": [
+        59.524,
+        59.524
+      ],
+      "meanIntervalMs": [
+        16.666,
+        16.666
+      ],
+      "p95IntervalMs": [
+        16.8,
+        16.7
+      ],
+      "p95RenderMs": [
+        1.2,
+        1.3
+      ],
+      "meanRenderMs": [
+        0.802,
+        0.941
+      ],
+      "meanLoopMs": [
+        1.034,
+        1.213
+      ],
+      "peakParticles": [
+        53,
+        53
+      ],
+      "meanVisible": [
+        18,
+        18
+      ],
+      "meanEnemies": [
+        18,
+        18
+      ],
+      "navigationMs": [
+        376.09999999403954,
+        440.29999999701977
+      ],
+      "startRenderMs": [
+        136.3999999910593,
+        189.09999999403954
+      ],
+      "finalJSHeapBytes": [
+        15741953,
+        16004152
+      ]
+    },
+    {
+      "scene": "desktop/kitchen/portal-100/1",
+      "fps": [
+        60.002,
+        60.002
+      ],
+      "low1": [
+        59.524,
+        59.524
+      ],
+      "meanIntervalMs": [
+        16.666,
+        16.666
+      ],
+      "p95IntervalMs": [
+        16.7,
+        16.7
+      ],
+      "p95RenderMs": [
+        8.2,
+        11.2
+      ],
+      "meanRenderMs": [
+        6.863,
+        8.262
+      ],
+      "meanLoopMs": [
+        7.083,
+        8.526
+      ],
+      "peakParticles": [
+        109,
+        109
+      ],
+      "meanVisible": [
+        21,
+        21
+      ],
+      "meanEnemies": [
+        21,
+        21
+      ],
+      "navigationMs": [
+        365.09999999403954,
+        564.5
+      ],
+      "startRenderMs": [
+        134.6000000089407,
+        235.29999999701977
+      ],
+      "finalJSHeapBytes": [
+        14444571,
+        14585284
+      ]
+    },
+    {
+      "scene": "phone-landscape/kitchen/normal/1",
+      "fps": [
+        60.002,
+        60.002
+      ],
+      "low1": [
+        59.524,
+        59.524
+      ],
+      "meanIntervalMs": [
+        16.666,
+        16.666
+      ],
+      "p95IntervalMs": [
+        16.8,
+        16.8
+      ],
+      "p95RenderMs": [
+        2.5,
+        1.4
+      ],
+      "meanRenderMs": [
+        1.048,
+        0.985
+      ],
+      "meanLoopMs": [
+        1.396,
+        1.326
+      ],
+      "peakParticles": [
+        53,
+        53
+      ],
+      "meanVisible": [
+        7.094,
+        7.094
+      ],
+      "meanEnemies": [
+        9.489,
+        9.489
+      ],
+      "navigationMs": [
+        352,
+        416.79999999701977
+      ],
+      "startRenderMs": [
+        277.69999998807907,
+        327.1000000089407
+      ],
+      "finalJSHeapBytes": [
+        16421643,
+        16543092
+      ]
+    },
+    {
+      "scene": "phone-landscape/basement/normal/1",
+      "fps": [
+        60.002,
+        59.999
+      ],
+      "low1": [
+        59.524,
+        59.524
+      ],
+      "meanIntervalMs": [
+        16.666,
+        16.667
+      ],
+      "p95IntervalMs": [
+        16.8,
+        16.7
+      ],
+      "p95RenderMs": [
+        3.6,
+        1.6
+      ],
+      "meanRenderMs": [
+        1.283,
+        1.007
+      ],
+      "meanLoopMs": [
+        1.681,
+        1.336
+      ],
+      "peakParticles": [
+        54,
+        54
+      ],
+      "meanVisible": [
+        7.544,
+        7.544
+      ],
+      "meanEnemies": [
+        9.506,
+        9.506
+      ],
+      "navigationMs": [
+        352.79999999701977,
+        427
+      ],
+      "startRenderMs": [
+        273.70000000298023,
+        327.20000000298023
+      ],
+      "finalJSHeapBytes": [
+        15220034,
+        15376205
+      ]
+    },
+    {
+      "scene": "phone-landscape/foodcourt/normal/1",
+      "fps": [
+        60.002,
+        60.002
+      ],
+      "low1": [
+        59.524,
+        59.524
+      ],
+      "meanIntervalMs": [
+        16.666,
+        16.666
+      ],
+      "p95IntervalMs": [
+        16.8,
+        16.7
+      ],
+      "p95RenderMs": [
+        1.6,
+        1.3
+      ],
+      "meanRenderMs": [
+        0.88,
+        0.857
+      ],
+      "meanLoopMs": [
+        1.173,
+        1.156
+      ],
+      "peakParticles": [
+        48,
+        48
+      ],
+      "meanVisible": [
+        8.261,
+        8.261
+      ],
+      "meanEnemies": [
+        10.394,
+        10.394
+      ],
+      "navigationMs": [
+        352.5,
+        452.09999999403954
+      ],
+      "startRenderMs": [
+        260.19999998807907,
+        359.6000000089407
+      ],
+      "finalJSHeapBytes": [
+        14975825,
+        15307623
+      ]
+    },
+    {
+      "scene": "phone-landscape/slaughter/normal/1",
+      "fps": [
+        60.002,
+        60.002
+      ],
+      "low1": [
+        59.524,
+        59.524
+      ],
+      "meanIntervalMs": [
+        16.666,
+        16.666
+      ],
+      "p95IntervalMs": [
+        16.8,
+        16.8
+      ],
+      "p95RenderMs": [
+        3.3,
+        1.6
+      ],
+      "meanRenderMs": [
+        1.209,
+        1.023
+      ],
+      "meanLoopMs": [
+        1.547,
+        1.338
+      ],
+      "peakParticles": [
+        101,
+        101
+      ],
+      "meanVisible": [
+        7.417,
+        7.417
+      ],
+      "meanEnemies": [
+        8.739,
+        8.739
+      ],
+      "navigationMs": [
+        351.3999999910593,
+        420.19999998807907
+      ],
+      "startRenderMs": [
+        257.40000000596046,
+        307.20000000298023
+      ],
+      "finalJSHeapBytes": [
+        15502634,
+        16134958
+      ]
+    },
+    {
+      "scene": "phone-landscape/cemetery/normal/1",
+      "fps": [
+        60.002,
+        60.002
+      ],
+      "low1": [
+        59.524,
+        59.524
+      ],
+      "meanIntervalMs": [
+        16.666,
+        16.666
+      ],
+      "p95IntervalMs": [
+        16.7,
+        16.8
+      ],
+      "p95RenderMs": [
+        2.1,
+        1.4
+      ],
+      "meanRenderMs": [
+        0.998,
+        0.926
+      ],
+      "meanLoopMs": [
+        1.328,
+        1.232
+      ],
+      "peakParticles": [
+        51,
+        51
+      ],
+      "meanVisible": [
+        8.633,
+        8.633
+      ],
+      "meanEnemies": [
+        10.394,
+        10.394
+      ],
+      "navigationMs": [
+        351.8999999910593,
+        409.3999999910593
+      ],
+      "startRenderMs": [
+        348.5,
+        413
+      ],
+      "finalJSHeapBytes": [
+        16012872,
+        16338767
+      ]
+    },
+    {
+      "scene": "phone-landscape/forest/normal/1",
+      "fps": [
+        60.002,
+        60.002
+      ],
+      "low1": [
+        59.524,
+        59.524
+      ],
+      "meanIntervalMs": [
+        16.666,
+        16.666
+      ],
+      "p95IntervalMs": [
+        16.8,
+        16.7
+      ],
+      "p95RenderMs": [
+        3,
+        1.4
+      ],
+      "meanRenderMs": [
+        1.153,
+        0.913
+      ],
+      "meanLoopMs": [
+        1.548,
+        1.236
+      ],
+      "peakParticles": [
+        51,
+        51
+      ],
+      "meanVisible": [
+        8.711,
+        8.711
+      ],
+      "meanEnemies": [
+        10.394,
+        10.394
+      ],
+      "navigationMs": [
+        339.79999999701977,
+        470.59999999403954
+      ],
+      "startRenderMs": [
+        343.1000000089407,
+        453.59999999403954
+      ],
+      "finalJSHeapBytes": [
+        15102717,
+        15306215
+      ]
+    },
+    {
+      "scene": "phone-landscape/forest/dense/1",
+      "fps": [
+        60.002,
+        60.002
+      ],
+      "low1": [
+        59.524,
+        59.524
+      ],
+      "meanIntervalMs": [
+        16.666,
+        16.666
+      ],
+      "p95IntervalMs": [
+        16.7,
+        16.7
+      ],
+      "p95RenderMs": [
+        2.4,
+        2.7
+      ],
+      "meanRenderMs": [
+        1.548,
+        1.716
+      ],
+      "meanLoopMs": [
+        1.93,
+        2.16
+      ],
+      "peakParticles": [
+        259,
+        259
+      ],
+      "meanVisible": [
+        36,
+        36
+      ],
+      "meanEnemies": [
+        36,
+        36
+      ],
+      "navigationMs": [
+        347.70000000298023,
+        410.19999998807907
+      ],
+      "startRenderMs": [
+        419.20000000298023,
+        403.20000000298023
+      ],
+      "finalJSHeapBytes": [
+        16453782,
+        16485134
+      ]
+    },
+    {
+      "scene": "phone-landscape/kitchen/portal-25/1",
+      "fps": [
+        60.002,
+        60.002
+      ],
+      "low1": [
+        59.524,
+        59.524
+      ],
+      "meanIntervalMs": [
+        16.666,
+        16.666
+      ],
+      "p95IntervalMs": [
+        16.7,
+        16.7
+      ],
+      "p95RenderMs": [
+        1.6,
+        1.2
+      ],
+      "meanRenderMs": [
+        0.828,
+        0.869
+      ],
+      "meanLoopMs": [
+        1.071,
+        1.141
+      ],
+      "peakParticles": [
+        62,
+        62
+      ],
+      "meanVisible": [
+        11,
+        11
+      ],
+      "meanEnemies": [
+        11,
+        11
+      ],
+      "navigationMs": [
+        415.59999999403954,
+        432.29999999701977
+      ],
+      "startRenderMs": [
+        92.09999999403954,
+        121.79999999701977
+      ],
+      "finalJSHeapBytes": [
+        15363353,
+        14401523
+      ]
+    },
+    {
+      "scene": "phone-landscape/kitchen/portal-50/1",
+      "fps": [
+        60.002,
+        60.002
+      ],
+      "low1": [
+        59.524,
+        59.524
+      ],
+      "meanIntervalMs": [
+        16.666,
+        16.666
+      ],
+      "p95IntervalMs": [
+        16.7,
+        16.8
+      ],
+      "p95RenderMs": [
+        3,
+        1.5
+      ],
+      "meanRenderMs": [
+        1.058,
+        0.972
+      ],
+      "meanLoopMs": [
+        1.318,
+        1.238
+      ],
+      "peakParticles": [
+        0,
+        0
+      ],
+      "meanVisible": [
+        14,
+        14
+      ],
+      "meanEnemies": [
+        14,
+        14
+      ],
+      "navigationMs": [
+        373.6000000089407,
+        498.70000000298023
+      ],
+      "startRenderMs": [
+        106,
+        121.20000000298023
+      ],
+      "finalJSHeapBytes": [
+        14362268,
+        14867036
+      ]
+    },
+    {
+      "scene": "phone-landscape/kitchen/portal-75/1",
+      "fps": [
+        60.002,
+        60.002
+      ],
+      "low1": [
+        59.524,
+        59.524
+      ],
+      "meanIntervalMs": [
+        16.666,
+        16.666
+      ],
+      "p95IntervalMs": [
+        16.8,
+        16.7
+      ],
+      "p95RenderMs": [
+        2.8,
+        1.3
+      ],
+      "meanRenderMs": [
+        1.094,
+        0.917
+      ],
+      "meanLoopMs": [
+        1.379,
+        1.196
+      ],
+      "peakParticles": [
+        53,
+        53
+      ],
+      "meanVisible": [
+        18,
+        18
+      ],
+      "meanEnemies": [
+        18,
+        18
+      ],
+      "navigationMs": [
+        347,
+        490.20000000298023
+      ],
+      "startRenderMs": [
+        121.29999999701977,
+        184.5
+      ],
+      "finalJSHeapBytes": [
+        15430559,
+        15935190
+      ]
+    },
+    {
+      "scene": "phone-landscape/kitchen/portal-100/1",
+      "fps": [
+        60.002,
+        60.002
+      ],
+      "low1": [
+        59.524,
+        59.524
+      ],
+      "meanIntervalMs": [
+        16.666,
+        16.666
+      ],
+      "p95IntervalMs": [
+        16.7,
+        16.8
+      ],
+      "p95RenderMs": [
+        2.3,
+        1.3
+      ],
+      "meanRenderMs": [
+        0.937,
+        0.862
+      ],
+      "meanLoopMs": [
+        1.19,
+        1.133
+      ],
+      "peakParticles": [
+        109,
+        109
+      ],
+      "meanVisible": [
+        21,
+        21
+      ],
+      "meanEnemies": [
+        21,
+        21
+      ],
+      "navigationMs": [
+        347.5,
+        409.90000000596046
+      ],
+      "startRenderMs": [
+        114.20000000298023,
+        147.5
+      ],
+      "finalJSHeapBytes": [
+        14292905,
+        14603334
+      ]
+    }
+  ]
+}

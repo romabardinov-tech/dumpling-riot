@@ -1,20 +1,12 @@
 'use strict';
 // Capture from the production terrain cache and from its ordinary combat camera.
 const fs = require('node:fs');
-const http = require('node:http');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root = path.resolve(process.argv[2] || path.join(__dirname, '..'));
 const out = path.resolve(process.argv[3] || path.join(root, 'browser-results', 'environment'));
-const server = http.createServer((req, res) => {
-  const name = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
-  const file = path.resolve(root, '.' + (name === '/' ? '/index.html' : name));
-  if (!file.startsWith(root + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return res.writeHead(404).end();
-  res.setHeader('content-type', ({'.html':'text/html; charset=utf-8','.js':'text/javascript','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'})[path.extname(file)] || 'application/octet-stream');
-  if (process.env.PLATES_BASE && file === path.join(root,'index.html')) { res.end(require('node:child_process').execFileSync('git',['-C',root,'show',process.env.PLATES_BASE+':index.html'],{maxBuffer:32*1024*1024})); return; }
-  fs.createReadStream(file).pipe(res);
-});
+const server = require('./environment-server.cjs')(root);
 async function run() {
   fs.mkdirSync(out, { recursive:true });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));

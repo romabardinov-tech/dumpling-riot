@@ -1,6 +1,6 @@
 'use strict';
 // Visual fixtures use the real gate, renderer and terrain caches; no simulated playthrough.
-const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(process.argv[2]||'.'),out=path.resolve(process.argv[3]||'browser-results/side-architecture');
 const engine=process.argv[4]||'chromium',pw=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const mobile=process.argv.includes('--mobile');
@@ -10,12 +10,7 @@ function writeCapture(name,data){
  const ext=buffer.toString('ascii',0,4)==='RIFF'?'webp':'png';
  fs.writeFileSync(path.join(out,name+'.'+ext),buffer);
 }
-const server=http.createServer((req,res)=>{
- const file=path.resolve(root,'.'+(new URL(req.url,'http://local').pathname.replace(/\/$/,'/index.html')));
- if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile())return res.writeHead(404).end();
- const types={'.html':'text/html; charset=utf-8','.webp':'image/webp','.png':'image/png','.svg':'image/svg+xml','.js':'text/javascript'};
- res.setHeader('content-type',types[path.extname(file)]||'application/octet-stream');fs.createReadStream(file).pipe(res);
-});
+const server = require('./environment-server.cjs')(root);
 async function run(){
  fs.mkdirSync(out,{recursive:true});await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
  const browser=await pw[engine].launch(),page=await browser.newPage({
