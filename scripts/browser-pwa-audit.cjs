@@ -22,7 +22,7 @@ module.exports=async function pwaAudit(browser,url,out){
   await page.waitForFunction(()=>!!navigator.serviceWorker?.controller,{},{timeout:30000});
   const installed=await page.evaluate(async()=>{
    const reg=await navigator.serviceWorker.ready,base=reg.scope;
-   const assets=['index.html','manifest.webmanifest','privacy.html','icon-v38-180.png','icon-v38-192.png','icon-v38-512.png'];
+   const assets=['index.html','manifest.webmanifest','privacy.html','icon-v38-180.png','icon-v38-192.png','icon-v38-512.png','assets/side-architecture.webp'];
    return {scope:base,controller:navigator.serviceWorker.controller.scriptURL,cache:await caches.keys(),assets:await Promise.all(assets.map(async a=>({asset:a,present:!!(await caches.match(new URL(a,base).href))})))};
   });
   assert.equal(installed.scope,scope);
@@ -33,6 +33,16 @@ module.exports=async function pwaAudit(browser,url,out){
   rows.push({scenario:'online-install',...installed});report();
   await page.locator('#languageSelect').selectOption('ru');
   await context.setOffline(true);
+  const atlas=await page.evaluate(async()=>{
+   const response=await fetch('./assets/side-architecture.webp',{cache:'reload'});
+   if(!response.ok)throw Error('Offline atlas HTTP '+response.status);
+   const image=await createImageBitmap(await response.blob());
+   const size=[image.width,image.height];
+   image.close();
+   return size;
+  });
+  assert.deepEqual(atlas,[960,576]);
+  rows.push({scenario:'offline-environment-atlas',atlas});report();
   for(const target of ['?offline=1','index.html?offline=2']){
    const response=await page.goto(new URL(target,scope).href,{waitUntil:'domcontentloaded'});
    assert.ok(response&&response.ok(),'offline game navigation '+target);
