@@ -70,6 +70,20 @@ async function run(){
     await page.evaluate(()=>{horrorTime+=.75;if(secretEncounter?.route)secretEncounter.route.hold=.50;});
     writeCapture(name+'-open',await collect());
    }
+   // Emulate the interval between a valid WebP header and the final bytes.
+   // The next render must replace a fallback even if the room stays open.
+   if(modules&&(job.kind==='chamber'||job.kind==='portal')){
+    await page.evaluate(kind=>{
+     const status=()=>kind==='chamber'?nightChamberCache.get(dimension)?.bayArt:refinedWorldCache.get(dimension)?.footingArt;
+     Object.defineProperty(sideArchitecture,'complete',{configurable:true,value:false});
+     try{
+      render();
+      if(status()!==false)throw Error('Partial atlas cached as complete in '+kind);
+     }finally{delete sideArchitecture.complete}
+     render();
+     if(!status())throw Error('Completed atlas did not refresh '+kind);
+    },job.kind);
+   }
    let frameCount=0;
    if(modules&&job.kind!=='memory'){
     const frames=await page.evaluate(kind=>{
@@ -110,6 +124,15 @@ async function run(){
          if(!cells.length||cells.some(n=>n!==2))throw Error('Unstable blocked or static hatch '+cells);
         }
        }finally{route.blocked=false;horrorFx=fx}
+       // A discovered route must still mark the floor if both art packs failed.
+       const atlases=[sideArchitecture,drSecretAtlas,drSecretIdle];
+       const sample=document.createElement('canvas').getContext('2d');
+       sample.translate(32-route.entry.x,32-route.entry.y);
+       try{
+        for(const atlas of atlases)Object.defineProperty(atlas,'naturalWidth',{configurable:true,value:0});
+        drawPassageCacheRoute(sample,route,{x:route.entry.x-32,y:route.entry.y-32,w:64,h:64});
+        if(!sample.getImageData(32,32,1,1).data[3])throw Error('No fallback for a revealed route');
+       }finally{for(const atlas of atlases)delete atlas.naturalWidth}
       }
      }finally{CanvasRenderingContext2D.prototype.drawImage=original}
      return {count:samples.size,image:sheet.toDataURL('image/webp',.94).split(',')[1]};

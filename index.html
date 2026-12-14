@@ -3258,8 +3258,11 @@ function drawPassageShortcuts(g,id,view){
 const sideArchitecture=new Image();
 sideArchitecture.decoding='async';
 sideArchitecture.src='./assets/side-architecture.webp';
+function sideArchitectureReady(){
+ return sideArchitecture.complete&&sideArchitecture.naturalWidth===960&&sideArchitecture.naturalHeight===576;
+}
 function sideModule(g,column,row,x,y,w,h){
- if(!sideArchitecture.complete||sideArchitecture.naturalWidth!==960)return false;
+ if(!sideArchitectureReady())return false;
  g.drawImage(sideArchitecture,column*160,row*96,160,96,x,y,w,h);
  return true;
 }
@@ -3271,10 +3274,11 @@ function drawPassageCacheRoute(g,route,view){
   const near=Math.hypot(player.x-p.x,player.y-p.y)<=34&&mazeCanHit(player.x,player.y,p.x,p.y);
   g.save();g.translate(p.x,p.y);g.globalAlpha=near?.9:.54;
   const opening=entry&&!route.blocked&&!reduceMotion&&horrorFx&&livingQuality!=='off'?Math.min(3,Math.floor(route.hold*4/.65)):0;
-  if(!sideModule(g,drSecretIds.indexOf(route.map),2+opening,-21,-13,42,26)&&!drSecretSeam(g,route.map,entry?1:-1,near)){
-  passageP(g,ink,[-12,3,-8,-5,7,-5,12,0,9,5,-9,5]);
-  passageP(g,mid,[-9,2,-7,-4,7,-4,10,0,8,3,-8,3]);
-  passageR(g,edge,-5,-1,10,1);
+  const painted=sideModule(g,drSecretIds.indexOf(route.map),2+opening,-21,-13,42,26);
+  if(!painted&&!(drSecretReady()&&drSecretSeam(g,route.map,entry?1:-1,near))){
+   passageP(g,ink,[-12,3,-8,-5,7,-5,12,0,9,5,-9,5]);
+   passageP(g,mid,[-9,2,-7,-4,7,-4,10,0,8,3,-8,3]);
+   passageR(g,edge,-5,-1,10,1);
   }
   if(near){
    const col=entry&&route.blocked?'#f0bb98':white;
@@ -7544,6 +7548,7 @@ function paintBasementFullTerrain(g,left,top,width,height){
   g.restore();
  }
  basementFullPlacements=basementFullPlan();
+ paintWallBays(g,'basement',basementFullPlacements,left,top,width,height);
  for(const p of basementFullPlacements){
   if(p.x+p.w<left||p.x>xmax||p.y+p.h<top||p.y>ymax)continue;
   if(p.key==='sewer-gate')seamSewerGate(g,basementFullArt[p.key],p);
@@ -8337,6 +8342,7 @@ function paintMallFullTerrain(g,left,top,width,height){
  }
  if(left<1088&&xmax>1024&&top<448&&ymax>384)seamMallIsland(g);
  mallFullPlacements=mallFullPlan();
+ paintWallBays(g,'foodcourt',mallFullPlacements,left,top,width,height);
  for(const p of mallFullPlacements){
   if(p.x+p.w<left||p.x>xmax||p.y+p.h<top||p.y>ymax)continue;
   setScenery(g,mallFullArt[p.key],'foodcourt',p.x,p.y,p.w,p.h,'s',['fountain','violet-entry'].includes(p.key)?.57:0);
@@ -9168,11 +9174,19 @@ function forestNurseLog(g,x,y){
  for(let i=0;i<11;i++){
   const a=i*.571+.19,n=terrainHash(i,43,812),len=132+n*92;
   g.save();g.scale(1,.54);g.rotate(a);
-  const pts=[17,0,43,-13,64,-6,86,-20,104,-16,len*.72,-36,len*.85,-28,len,-44];
+  const turn=i%3===0?1:-1;
+  const pts=[17,0,43,-13,64,-6,86,-20,104,-16,len*.72,turn*(14+21*n),len*.85,turn*28,len,turn*(22+n*35)];
   for(const [ink,width,shift] of [['#141c1aab',13,5],['#382e25',10,0],['#665039',6,-1],['#a48c578a',1.6,-3]]){
    g.save();g.translate(0,shift);
-   for(let j=0;j<7;j++)dxLine(g,ink,width*(1-j*.14),pts.slice(j*2,j*2+4));
-   dxLine(g,ink,width*.32,[86,-20,105,4,125,5,139,23]);
+   g.lineCap='round';
+   let X=17,Y=0;
+   for(let j=2;j<pts.length-2;j+=2){
+    const u=(pts[j]+pts[j+2])*.5,v=(pts[j+1]+pts[j+3])*.5;
+    g.beginPath();g.moveTo(X,Y);g.quadraticCurveTo(pts[j],pts[j+1],u,v);
+    g.strokeStyle=ink;g.lineWidth=width*(1-j*.073);g.stroke();X=u;Y=v;
+   }
+   g.beginPath();g.moveTo(81,-15);g.bezierCurveTo(95,4,118,-9,131+n*17,17);
+   g.lineWidth=width*.31;g.stroke();
    g.restore();
   }
   nrPatch(g,i%2?'forest-root-a':'forest-root-b',49,-40,76,45,.84,i%2===0);
@@ -9337,6 +9351,7 @@ function nightMapTerrain(g,id,left,top,width,height){
   }
  }
  g.restore();
+ paintWallBays(g,id,props,left,top,width,height);
  for(const p of props){
   if(p.x+p.w<left||p.x>xmax||p.y+p.h<top||p.y>ymax)continue;
   // The cutout belongs in its alcove, without the clipped oval or straight base plate.
@@ -10294,6 +10309,103 @@ const fixtureFootings = {
  cemetery:new Set(['yard-mausoleum','yard-sepulchre','yard-bellgate']),
  forest:new Set(['forest-elder','forest-hollow','forest-mouth'])
 };
+// Paint the recess before its cutout, clipped to actual masonry. The neighbouring
+// piers, caps and beams share their base with the fixture, including on short walls.
+function paintWallBays(g,id,props,l,t,w,h){
+ if(!fixtureFootings[id])return;
+ const L=Math.floor(l/32)*32,T=Math.floor(t/32)*32;
+ g.save();g.clip(dxPath(L,T,Math.ceil((l+w)/32)*32,Math.ceil((t+h)/32)*32,(x,y)=>!mazeCell(x/32,y/32)));
+ for(const p of props){
+  if(!fixtureFootings[id].has(p.key||p.k)||p.x+p.w+69<l||p.x-69>l+w||p.y+p.h<t||p.y-36>t+h)continue;
+  const W=p.w,H=p.h,west=-W/2,east=W/2,peak=-H-7;
+  g.save();g.translate(p.x+W/2,p.y+H);
+  if(id==='forest'){
+   for(const s of [-1,1]){
+    g.save();g.scale(s,1);
+    // Tangled companion boughs and several tiers of canopy behind the trunk.
+    const tip=east+42,dy=s===1?11:24;
+    g.beginPath();g.moveTo(8,-6);g.bezierCurveTo(24,peak*.51,east-2,peak*.35,east+7,peak+dy+4);
+    g.quadraticCurveTo(east+18,peak+7,tip,peak+dy-8);
+    g.quadraticCurveTo(east+19,peak+8,east+12,peak+dy+8);
+    g.bezierCurveTo(east+4,peak*.32,26,peak*.31,18,-7);g.fillStyle='#322e24';g.fill();
+    dxLine(g,'#84734c91',1.25,[20,-18,31,peak*.43,east-3,peak*.47,east+7,peak+dy+8]);
+    districtPoly(g,'#423a2b',[east-3,peak*.51,east+19,peak*.50,east+29,peak*.63,tip,peak*.65,east+31,peak*.60,east+20,peak*.43,east-6,peak*.44]);
+    for(let i=0;i<11;i++){
+     const n=terrainHash(i,p.x,s),xx=east+4+i*3,yy=peak+dy-i*.8+n*4;
+     dxLine(g,'#484b34',.9,[xx,yy,xx+3,yy-3-n*6,xx+7,yy-5-n*7]);
+     if(n>.38)districtPoly(g,'#4e594139',[xx,yy-2,xx+2,yy-9,xx+8,yy-11,xx+6,yy-5]);
+    }
+    dxArt(g,'fern',east-17,-30,59,31,.85,s<0);
+    nrPatch(g,'forest-root-b',east-26,-19,75,25,.75,s<0);
+    g.restore();
+   }
+   g.restore();continue;
+  }
+  const [ink,mid,edge]=wallworkStyles[id];
+  const masonry=id==='cemetery'||id==='basement',arc=Math.min(24,H*.39);
+  wallworkColor(g,west-9,peak,W+18,-peak,ink+'db',mid+'a1');
+  for(const s of [-1,1]){
+   g.save();g.scale(s,1);
+   const X=east+2,base=masonry?peak+arc:peak;
+   if(id==='cemetery'){
+    dxArt(g,'fence',X+5,-36,53,35,.93,s>0);
+    dxArt(g,'grave',X+31,-37,37,35,.61,s>0);
+   }else if(id==='basement'){
+    for(const dy of [-13,-26]){
+     dxLine(g,ink,8,[X,dy,X+15,dy,X+20,dy-5,X+54,dy-5]);
+     dxLine(g,'#536562',4,[X,dy-1,X+15,dy-1,X+20,dy-6,X+54,dy-6]);
+     dxLine(g,'#8e9282',.7,[X+20,dy-7,X+52,dy-7]);
+     dxRect(g,'#283436',X+35,dy-10,5,10);dxRect(g,'#708078',X+36,dy-10,1,8);
+    }
+   }else if(id==='foodcourt'){
+    // Recessed display cases share the stall's lintel.
+    wallworkColor(g,X+5,base+8,31,H-6,'#151826','#382837');
+    for(let i=0;i<3;i++){
+     dxRect(g,'#604252',X+9,base+16+i*10,24,1);
+     if(i!==1)dxLine(g,'#80616d94',2,[X+11,base+13+i*10,X+20,base+13+i*10]);
+    }
+    dxLine(g,'#8c8b9b66',1.2,[X+10,base+30,X+31,base+10]);dxRect(g,ink,X+35,base+4,4,H);
+    dxRect(g,'#8c6b67',X+4,base+4,35,2);dxRect(g,'#563c4f',X+4,base+7,35,3);
+   }else{
+    dxLine(g,ink,9,[X,base,X+27,base,X+37,base+10,X+37,-16,X+8,-16]);
+    dxLine(g,'#705a4c',5,[X,base-1,X+27,base-1,X+37,base+9,X+37,-17,X+8,-17]);
+    dxLine(g,'#a08668',1,[X+30,base+1,X+36,base+9,X+36,-19]);
+    dxLine(g,ink,6,[X,base+8,X+33,-12]);dxLine(g,edge,1.3,[X,base+7,X+33,-13]);
+   }
+   wallworkColor(g,X-5,base,14,-base,mid,ink);
+   dxLine(g,edge+'96',1.2,[X-4,-6,X-4,base+1,X+4,base+1]);
+   for(let j=0;j<13;j++){
+    const n=terrainHash(j,p.x,p.y),yy=base+3+(j/13)*(-base-8);
+    dxLine(g,n>.44?edge+'3a':ink+'89',.7,[X-4+n*8,yy,X-1+n*9,yy+1.6]);
+   }
+   dxRect(g,ink,X+5,base,4,-base);
+   for(let y=-7;y>base;y-=masonry?13:24){
+    dxRect(g,ink,X-5,y,13,2);dxRect(g,edge,X-4,y+2,8,1);
+    if(!masonry)dxRect(g,'#b29877',X,y+4,1.6,1.6);
+   }
+   dxRect(g,ink,X-8,-7,19,7);dxRect(g,edge,X-7,-7,16,1.5);
+   g.restore();
+  }
+  if(masonry){
+   const xy=(a,r)=>[Math.cos(a)*(east+1+r),peak+arc-Math.sin(a)*(arc+r)];
+   for(let i=0;i<15;i++){
+    const a=i*Math.PI/15,b=a+.202,r=i===7?15:9;
+    const stone=[...xy(a,0),...xy(a,r),...xy(b,r),...xy(b,0)];
+    districtPoly(g,mid,stone);dxLine(g,ink,.85,stone);
+    dxLine(g,i===7?'#b8a58d94':edge+'92',1.25,stone.slice(2,6));
+    for(let j=0;j<6;j++){
+     const n=terrainHash(i,j,p.x),aa=a+.018+n*.128,rr=1+terrainHash(j,i,p.y)*(r-2);
+     dxLine(g,j%2?edge+'58':ink+'85',.75,[...xy(aa,rr),...xy(aa+.04,rr-.6)]);
+    }
+   }
+  }else{
+   wallworkColor(g,west-12,peak-7,W+24,12,edge,ink);
+   for(let X=west-7;X<east+8;X+=12)dxRect(g,mid,X,peak-5,9,3);
+  }
+  g.restore();
+ }
+ g.restore();
+}
 function fixtureFootingEdge(p){
  const cx=p.x+p.w/2,cy=p.y+p.h/2;
  const ends={s:[cx,p.y+p.h,0,1,0],n:[cx,p.y,0,-1,Math.PI],
@@ -13663,7 +13775,7 @@ function refinedChamberProps(g,set,index,t,near){
 
 function nightRoomCanvas(d,set){
  refinedChamberLoad(set.id);const refined=refinedChambers[set.id].ready,density=sceneryDensity(true);
- const bayArt=sideArchitecture.naturalWidth===960;
+ const bayArt=sideArchitectureReady();
  let cached=nightChamberCache.get(d);if(cached&&cached.refined===refined&&cached.bayArt===bayArt&&cached.density===density&&cached.depthArt===!!dxAtlas.naturalWidth)return cached;
  const a={l:arena.l,r:arena.r,t:arena.t,b:arena.b},x=a.l-156,y=a.t-109;
  const w=a.r-a.l+312,h=a.b-a.t+205;
@@ -13699,6 +13811,34 @@ function nightRoomCanvas(d,set){
    gg.fillStyle=shade;gg.fillRect(start-3,top,102,52);
    gg.globalAlpha=.76;sideModule(gg,set.id,0,start,top,96,50);
    gg.globalAlpha=1;
+   // Inside the threshold the original room tiles are worn by its particular use.
+   const foot=start+48,lip=a.t+6;
+   gg.save();gg.translate(foot,lip);
+   if(set.id===5){
+    for(let j=0;j<4;j++)dxArt(gg,j%2?'rootB':'root',-45+j*23,-12+j%2*4,48-j*3,30+j*3,.74,j%2===1);
+   }else if(set.id===4){
+    for(let j=0;j<3;j++)for(let i=0;i<4;i++){
+     const n=terrainHash(i,j,foot),X=-36+i*16+j*2,Y=j*7;
+     districtPoly(gg,mid+'9c',[X,Y,X+15,Y+1,X+14,Y+6,X+2,Y+7]);
+     dxLine(gg,dim+'75',.9,[X+2,Y+1,X+7+n*6,Y+1]);
+    }
+   }else if(set.id===1||set.id===3){
+    for(const sign of [-1,1]){
+     const X=sign*22;
+     dxLine(gg,ink,4,[X,-6,X,15,X+5,23,X+5,38]);
+     dxLine(gg,dim+'90',1.1,[X-1,-6,X-1,15,X+4,23,X+4,37]);
+     for(const Y of [3,13,28])dxRect(gg,rim,X-2+(Y>19?5:0),Y,5,2);
+    }
+    if(set.id===1)dxArt(gg,'grate',-30,29,59,15,.74);
+   }else{
+    for(let i=0;i<8;i++){
+     const n=terrainHash(i,foot,41),X=i*8-32,Y=4+n*4;
+     districtPoly(gg,mid+'bb',[X,Y-3,X+7,Y-3,X+7,Y+3,X+4,Y+5,X,Y+4]);
+     dxLine(gg,dim+'68',.9,[X,Y-2,X+6,Y-2]);
+    }
+    for(const X of [-14,12])dxLine(gg,rim+'6e',1,[X,8,X,18,X+4,27,X+3,35]);
+   }
+   gg.restore();
   }
   gg.restore();
  }
@@ -24676,7 +24816,42 @@ function refinedWorldFloorDetails(g,id,s,bounds,mask,campaign){
   const e=(sx,sy,rx,ry,c,w=1)=>{g.beginPath();g.ellipse(sx,sy,rx,ry,0,0,TAU);g.strokeStyle=c;g.lineWidth=w;g.stroke()};
   if(!campaign){
    // Flue, collector, leaded mirror mosaic or arterial socket. Baked beneath the real fixture.
-   if(sideModule(g,k,1,-57,-33,114,67)){g.restore();continue;}
+   if(sideModule(g,k,1,-57,-33,114,67)){
+    // Fixtures terminate in the existing floor mask. Missing masonry and
+    // exposed foil break the footprint without closing a route.
+    for(const sign of [-1,1]){
+     g.save();g.scale(sign,1);
+     if(k===0){
+      for(let j=0;j<3;j++)for(let i=0;i<4-j;i++){
+       const q=terrainHash(i,j,x+sign),X=36+i*12+j*4,Y=11+j*5;
+       if(q<.18)continue;
+       districtPoly(g,shade+'bc',[X,Y,X+10,Y-2,X+12,Y+3,X+1,Y+6]);
+       dxLine(g,rim+'80',.9,[X,Y,X+10,Y-2]);
+      }
+     }else if(k===1){
+      for(const Y of [12,16,19]){
+       dxLine(g,ink+'cc',2.8,[42,Y,64,Y,77,Y+7,111,Y+7,123,Y+2]);
+       dxLine(g,rim+'92',.8,[43,Y-1,64,Y-1,77,Y+6,111,Y+6]);
+      }
+      dxRect(g,shade,84,15,4,13);dxRect(g,hot+'93',84,16,1,10);
+     }else if(k===2){
+      for(const [u,v,w,h] of [[43,10,31,9],[64,5,39,12],[57,22,22,8],[91,14,17,5]]){
+       districtPoly(g,tint+'7f',[u,v,u+w*.46,v-h,u+w,v-h*.7,u+w*.37,v+5]);
+       dxLine(g,rim+'ae',.9,[u,v,u+w*.46,v-h,u+w*.75,v-h*.83]);
+      }
+     }else{
+      for(let i=0;i<3;i++){
+       const n=terrainHash(i,x,sign),Y=12+i*4;
+       g.beginPath();g.moveTo(50,Y);
+       g.bezierCurveTo(69,Y+14-i*6,68,Y-10,81,Y-9+5*n);
+       g.quadraticCurveTo(95,Y-12,112+n*12,Y-4-i*5);
+       g.lineWidth=3.1-i*.8;g.strokeStyle=i===1?rim+'8e':shade;g.stroke();
+      }
+     }
+     g.restore();
+    }
+    g.restore();continue;
+   }
    if(k===0){
     for(let i=-1;i<=1;i++)refinedWorldLine(g,hot+'6a',1,[i*8-35,12,i*9-16,16,i*6-10,21,i*10+4,18,i*10+15,28]);
    }else if(k===1){
@@ -25021,7 +25196,7 @@ function refinedWorldBuild(d,id,bounds,campaign){
   if(d0)refinedWorldShade(g,x+ww-11,y,11,hh,3,ink,'a8');
  }
  g.restore();
- const result={canvas,x:x0,y:y0,w,h,density,footingArt:sideArchitecture.naturalWidth===960,polishDecals:peReady(),depthArt:!!dxAtlas.naturalWidth,distantArt:distantArchitecture833.naturalWidth||distantArchitecture833Idle.naturalWidth,rimArt:!!portalRimAtlas.naturalWidth,heartArt:!!heartChasmAtlas.naturalWidth};
+ const result={canvas,x:x0,y:y0,w,h,density,footingArt:sideArchitectureReady(),polishDecals:peReady(),depthArt:!!dxAtlas.naturalWidth,distantArt:distantArchitecture833.naturalWidth||distantArchitecture833Idle.naturalWidth,rimArt:!!portalRimAtlas.naturalWidth,heartArt:!!heartChasmAtlas.naturalWidth};
  refinedWorldCache.set(d,result);return result;
 }
 function refinedWorldDraw(g,d,view,id,bounds,campaign=false){
@@ -25030,7 +25205,7 @@ function refinedWorldDraw(g,d,view,id,bounds,campaign=false){
  const s=refinedWorldArtSets[id],module=s?.[6]&&refinedWorldAssets[s[6]];
  if(module&&!module.complete)return false;
  let v=refinedWorldCache.get(d);
- if(!v||(!campaign&&v.footingArt!==(sideArchitecture.naturalWidth===960))||v.density!==sceneryDensity(campaign)||v.depthArt!==!!dxAtlas.naturalWidth||v.distantArt!==(distantArchitecture833.naturalWidth||distantArchitecture833Idle.naturalWidth)||(portalRimMode(id)&&v.rimArt!==!!portalRimAtlas.naturalWidth)||(id==='heart'&&v.heartArt!==!!heartChasmAtlas.naturalWidth)||(id==='revenant'&&v.polishDecals!==peReady())){
+ if(!v||(!campaign&&v.footingArt!==sideArchitectureReady())||v.density!==sceneryDensity(campaign)||v.depthArt!==!!dxAtlas.naturalWidth||v.distantArt!==(distantArchitecture833.naturalWidth||distantArchitecture833Idle.naturalWidth)||(portalRimMode(id)&&v.rimArt!==!!portalRimAtlas.naturalWidth)||(id==='heart'&&v.heartArt!==!!heartChasmAtlas.naturalWidth)||(id==='revenant'&&v.polishDecals!==peReady())){
   if(!campaign)useMaze(id);
   v=refinedWorldBuild(d,id,bounds,campaign);
  }
@@ -25496,7 +25671,7 @@ function drSideFixture835Paint(g,id,t,part,ch,phase,quiet){
 
 // The moving part sits inside the new base, behind its existing illustrated machine.
 function portalFootingMotion(g,k,t){
- if(sideArchitecture.naturalWidth!==960)return;
+ if(!sideArchitectureReady())return;
  const cycle=Math.sin(t),travel=Math.floor((t%1+1)%1*17);
  g.save();g.globalAlpha*=.58;
  if(k===0){
