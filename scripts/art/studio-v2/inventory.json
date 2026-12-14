@@ -1,0 +1,1170 @@
+{
+  "models": {
+    "ip-adapter-plus_sdxl_vit-h.safetensors": {
+      "bytes": 847517512,
+      "sha256": "3f5062b8400c94b7159665b21ba5c62acdcd7682262743d7f2aefedef00e6581",
+      "tensors": 191
+    },
+    "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors": {
+      "bytes": 2528373448,
+      "sha256": "6ca9667da1ca9e0b0f75e46bb030f7e011f44f86cbfb8d5a36590fcd7507b030",
+      "tensors": 521
+    },
+    "xinsir_union_sdxl.safetensors": {
+      "bytes": 2512030408,
+      "sha256": "a9e13fd61f3193887791c8a0dd07a07202174dc47d5ddaea94ea1344f07c7467",
+      "tensors": 863
+    },
+    "sd_xl_base_1.0.safetensors": {
+      "bytes": 6938078334,
+      "sha256": "31e35c80fc4829d14f90153f4c74cd59c90b779f6afe05a74cd6120b893f7e5b",
+      "tensors": 2515
+    }
+  },
+  "loadImages": {
+    "dr2-2a7588504e9b08f0.png": "02_Concept_Art/ash-A.png",
+    "dr2-c8dbd6389ceab9a2.png": "02_Concept_Art/basement-A.png",
+    "dr2-0673c1610b1433e7.png": "02_Concept_Art/cemetery-A.png",
+    "dr2-a021e4308e90f0b8.png": "02_Concept_Art/circuit-A.png",
+    "dr2-261c922d2bb7b244.png": "02_Concept_Art/kitchen-A.png",
+    "dr2-195ebbb69784802d.png": "02_Concept_Art/foodcourt-A.png",
+    "dr2-fc3aec2a6988a718.png": "02_Concept_Art/forest-A.png",
+    "dr2-8126d5bb55c82122.png": "02_Concept_Art/heart-A.png",
+    "dr2-81a947c25b1a0527.png": "01_References/hood-mask.png",
+    "dr2-385758056dedd861.png": "02_Concept_Art/mirror-A.png",
+    "dr2-40d981f0537c45e0.png": "05_Architecture/study-ash.png",
+    "dr2-cab015c4429cee02.png": "05_Architecture/study-cemetery.png",
+    "dr2-993c91c8b803e6a1.png": "05_Architecture/study-cemetery-b.png",
+    "dr2-3f075f72e5dd1406.png": "05_Architecture/study-circuit.png",
+    "dr2-77266ec2266825b3.png": "05_Architecture/study-forest.png",
+    "dr2-b2d8f7ae04755e33.png": "05_Architecture/study-forest-b.png",
+    "dr2-9069bca00c95533f.png": "05_Architecture/study-heart.png",
+    "dr2-47f5c19ddce651c7.png": "05_Architecture/study-mirror.png",
+    "dr2-78526ce542061870.png": "10_Blender_Sources/source/press/depth.png",
+    "dr2-9c860663851d103e.png": "02_Concept_Art/basement-B.png",
+    "dr2-dac735849ae668a3.png": "02_Concept_Art/room-basement-A.png",
+    "dr2-0b07a1a6ef535384.png": "02_Concept_Art/room-cemetery-A.png",
+    "dr2-7781f0a726c319c9.png": "02_Concept_Art/room-foodcourt-A.png",
+    "dr2-9615cebdcb4a3077.png": "02_Concept_Art/room-forest-A.png",
+    "dr2-838f1acb6977be8e.png": "02_Concept_Art/room-kitchen-A.png",
+    "dr2-5718c1170e50f08c.png": "02_Concept_Art/room-slaughter-A.png",
+    "dr2-a30b43c6dd97d876.png": "02_Concept_Art/slaughter-A.png",
+    "dr2-5aae96fbd93aab47.png": "02_Concept_Art/foodcourt-B.png"
+  },
+  "originals": {
+    "ash-A": {
+      "source": "02_Concept_Art/ash-A.png",
+      "seed": 307401,
+      "seconds": 14.1,
+      "peak_vram": 7967425536,
+      "peak_ram": 15332728832,
+      "sha256": "2a7588504e9b08f0e86ed132d9e1e4cb7a4820f964ef67e1ab59e611cd0817c2"
+    },
+    "ash-B": {
+      "source": "02_Concept_Art/ash-B.png",
+      "seed": 307402,
+      "seconds": 16.07,
+      "peak_vram": 10112631296,
+      "peak_ram": 17076080640,
+      "sha256": "06a611e31980dc4ffe73402b06cda64c1d033258ead83ea9db7cb7111bcbcb78"
+    },
+    "ash-floor": {
+      "source": "04_Textures/ash-floor.png",
+      "seed": 307403,
+      "seconds": 18.14,
+      "peak_vram": 8327386112,
+      "peak_ram": 16977375232,
+      "sha256": "39125cdd2a138ffe357aea3c9dbbcdfe2bcfb797d2d42195ca4da146f9a6f7af"
+    },
+    "ash-wear": {
+      "source": "04_Textures/ash-wear.png",
+      "seed": 182179,
+      "seconds": 18.12,
+      "peak_vram": 8230814720,
+      "peak_ram": 25462091776,
+      "sha256": "2e3677b955d42a67d4750b3f86ad353776d243c2edf2adf816fd32822656af7a"
+    },
+    "basement-A": {
+      "source": "02_Concept_Art/basement-A.png",
+      "seed": 306901,
+      "seconds": 16.06,
+      "peak_vram": 8165091328,
+      "peak_ram": 17044000768,
+      "sha256": "c8dbd6389ceab9a27ff392ecbd606edb49cfbbcef1bc3d3c964742b999e2bdd8"
+    },
+    "basement-B": {
+      "source": "02_Concept_Art/basement-B.png",
+      "seed": 306902,
+      "seconds": 20.12,
+      "peak_vram": 10269211136,
+      "peak_ram": 18970943488,
+      "sha256": "9c860663851d103e92af19c7de9e8e821374fffa439a19018a69ad4bfe9cfd15"
+    },
+    "basement-floor": {
+      "source": "04_Textures/basement-floor.png",
+      "seed": 306903,
+      "seconds": 18.14,
+      "peak_vram": 7868320256,
+      "peak_ram": 19040509952,
+      "sha256": "7feb3cf98210a0f1ece6a800770cc214a5bd96f61165b658e148b414185a5c4f"
+    },
+    "basement-patina": {
+      "source": "04_Textures/basement-patina.png",
+      "seed": 114912,
+      "seconds": 18.2,
+      "peak_vram": 7809483776,
+      "peak_ram": 17771831296,
+      "sha256": "f44c4bc14997fb8f1276f2a88621d708792d57f98dabf01ee0fded800c6980e0"
+    },
+    "basement-wear": {
+      "source": "04_Textures/basement-wear.png",
+      "seed": 182174,
+      "seconds": 12.04,
+      "peak_vram": 7977812992,
+      "peak_ram": 17541521408,
+      "sha256": "854da88d3282fa94b431a7066b407c5c542863d91586a9dbc28fd7ad35df22c0"
+    },
+    "cemetery-A": {
+      "source": "02_Concept_Art/cemetery-A.png",
+      "seed": 307201,
+      "seconds": 14.33,
+      "peak_vram": 7980261376,
+      "peak_ram": 15713333248,
+      "sha256": "0673c1610b1433e7c6e2577961f161904dd28c8da083d07ac5a12cb648b17acf"
+    },
+    "cemetery-B": {
+      "source": "02_Concept_Art/cemetery-B.png",
+      "seed": 307202,
+      "seconds": 16.13,
+      "peak_vram": 10149575168,
+      "peak_ram": 17453154304,
+      "sha256": "896abf0da12e5547b8dbafd37437434b1f2d76132fceb59867dce9e4241bb328"
+    },
+    "cemetery-floor": {
+      "source": "04_Textures/cemetery-floor.png",
+      "seed": 307203,
+      "seconds": 18.09,
+      "peak_vram": 8316019712,
+      "peak_ram": 16636731392,
+      "sha256": "2b24d8b13550d27f6c490c253790aa3cba69fb3cca5935c8be7b3c3a7f5c3986"
+    },
+    "cemetery-wear": {
+      "source": "04_Textures/cemetery-wear.png",
+      "seed": 182177,
+      "seconds": 12.06,
+      "peak_vram": 8034010112,
+      "peak_ram": 17631215616,
+      "sha256": "bedb6b4c8c291c2f5ea6977ee66c130e721b99b7a82b01db2e9b60f1469501a3"
+    },
+    "circuit-A": {
+      "source": "02_Concept_Art/circuit-A.png",
+      "seed": 307501,
+      "seconds": 14.06,
+      "peak_vram": 7973277696,
+      "peak_ram": 15314571264,
+      "sha256": "a021e4308e90f0b898ceb044728971d39d0ad9afc58bb9984eda00b270e983fc"
+    },
+    "circuit-B": {
+      "source": "02_Concept_Art/circuit-B.png",
+      "seed": 307502,
+      "seconds": 16.13,
+      "peak_vram": 10116317696,
+      "peak_ram": 16980963328,
+      "sha256": "3ed93fdc3967ee190919eea160fcd5539e18f87a16f730bdbcdea3679accbdb9"
+    },
+    "circuit-floor": {
+      "source": "04_Textures/circuit-floor.png",
+      "seed": 307503,
+      "seconds": 18.09,
+      "peak_vram": 8474186752,
+      "peak_ram": 16913739776,
+      "sha256": "fedbf471467b03f44aea99ea2a5aa219375fe965d1226b12cada42503aa47d0a"
+    },
+    "circuit-wear": {
+      "source": "04_Textures/circuit-wear.png",
+      "seed": 182180,
+      "seconds": 12.11,
+      "peak_vram": 7994150400,
+      "peak_ram": 15392579584,
+      "sha256": "9d81847ba4785df35f0d9e269d9f94c83cf5f62dd52b4e1f76060888b1c2a745"
+    },
+    "copper": {
+      "source": "06_Props/copper.png",
+      "seed": null,
+      "seconds": 4.03,
+      "peak_vram": 1360845312,
+      "peak_ram": 15636348928,
+      "sha256": "ef0ec29a59bc60879f1a1f8facfc226c1da26f2ebca0e17848ae8cad30326e5e"
+    },
+    "foodcourt-A": {
+      "source": "02_Concept_Art/foodcourt-A.png",
+      "seed": 307001,
+      "seconds": 14.06,
+      "peak_vram": 8029366272,
+      "peak_ram": 14961106944,
+      "sha256": "195ebbb69784802da7cb0fff4e0b2653e987935fd56f6b15f00677858e3b9269"
+    },
+    "foodcourt-B": {
+      "source": "02_Concept_Art/foodcourt-B.png",
+      "seed": 307002,
+      "seconds": 16.06,
+      "peak_vram": 10150625792,
+      "peak_ram": 17197477888,
+      "sha256": "5aae96fbd93aab475a77bc750c4ca53a5509538b80adbd729ca61b2c499c1528"
+    },
+    "foodcourt-floor": {
+      "source": "04_Textures/foodcourt-floor.png",
+      "seed": 307003,
+      "seconds": 18.13,
+      "peak_vram": 8461603840,
+      "peak_ram": 16601645056,
+      "sha256": "85f11f14dcfdbdbb6b82717fd5aa478925a696615061b9e279253c92baa5795f"
+    },
+    "foodcourt-wear": {
+      "source": "04_Textures/foodcourt-wear.png",
+      "seed": 182175,
+      "seconds": 12.17,
+      "peak_vram": 7971361792,
+      "peak_ram": 17290452992,
+      "sha256": "1854cd66220bcf4f19260aef508a6d60dd27bbcbc4fc48768bbb1a34157569b0"
+    },
+    "forest-A": {
+      "source": "02_Concept_Art/forest-A.png",
+      "seed": 307301,
+      "seconds": 14.05,
+      "peak_vram": 7975981056,
+      "peak_ram": 15337345024,
+      "sha256": "fc3aec2a6988a7185ed9e17b522b319ee4d49c2b61fc447eac914768fd3b29cc"
+    },
+    "forest-B": {
+      "source": "02_Concept_Art/forest-B.png",
+      "seed": 307302,
+      "seconds": 16.16,
+      "peak_vram": 10132730368,
+      "peak_ram": 17412997120,
+      "sha256": "930c41855c3e71269642d734e6c780518f5a1beba303e5a7d68555dc07261af6"
+    },
+    "forest-floor": {
+      "source": "04_Textures/forest-floor.png",
+      "seed": 307303,
+      "seconds": 18.16,
+      "peak_vram": 8353600512,
+      "peak_ram": 16949944320,
+      "sha256": "8bfe8175b4360ab3c35224e055ffa73e03341b3d79b6b5477a61d35e6ddd56e7"
+    },
+    "forest-wear": {
+      "source": "04_Textures/forest-wear.png",
+      "seed": 182178,
+      "seconds": 12.1,
+      "peak_vram": 7966469120,
+      "peak_ram": 17543614464,
+      "sha256": "d77c1bc4164733263b9e89c38ffc172c4b469e3277cff8c8963aefc3d1dbacb8"
+    },
+    "heart-A": {
+      "source": "02_Concept_Art/heart-A.png",
+      "seed": 307701,
+      "seconds": 14.12,
+      "peak_vram": 7967420416,
+      "peak_ram": 15667384320,
+      "sha256": "8126d5bb55c8212287225b10bef1774e27293c4c35b8173da3b25175170bd4da"
+    },
+    "heart-B": {
+      "source": "02_Concept_Art/heart-B.png",
+      "seed": 307702,
+      "seconds": 16.08,
+      "peak_vram": 10171613696,
+      "peak_ram": 17123405824,
+      "sha256": "2b8cf8166a75d9f0a8560cd0b1382c335bf4c965b92a0d8efd727cf03cc36a1e"
+    },
+    "heart-floor": {
+      "source": "04_Textures/heart-floor.png",
+      "seed": 307703,
+      "seconds": 18.2,
+      "peak_vram": 8314442752,
+      "peak_ram": 17206394880,
+      "sha256": "dd13bd29b7734ead0199c03f6cd5e47a8a1fdece7fbe3f8ed446aa217b20c9fe"
+    },
+    "heart-wear": {
+      "source": "04_Textures/heart-wear.png",
+      "seed": 182182,
+      "seconds": 12.13,
+      "peak_vram": 8158467584,
+      "peak_ram": 17313640448,
+      "sha256": "f344388604ce895295114f91c97249c54216e02672e3c94b15c60eddc1e80dea"
+    },
+    "hood": {
+      "source": "06_Props/hood.png",
+      "seed": null,
+      "seconds": 8.04,
+      "peak_vram": 8836132352,
+      "peak_ram": 21333176320,
+      "sha256": "24b2679470f22c90daf9f8f19e3d5c407bf01b946209568e60c0aa2eee2a2a34"
+    },
+    "hood-restoration": {
+      "source": "02_Concept_Art/hood-restoration.png",
+      "seed": 193216,
+      "seconds": 26.19,
+      "peak_vram": 8622566400,
+      "peak_ram": 27010519040,
+      "sha256": "b169ed01f70adcd35fce2a66762854559ea954ae8342687ca6bcb7f911e26005"
+    },
+    "kitchen-A": {
+      "source": "02_Concept_Art/kitchen-A.png",
+      "seed": 193210,
+      "seconds": 26.18,
+      "peak_vram": 7485360640,
+      "peak_ram": 25918443520,
+      "sha256": "261c922d2bb7b2448440f588acd17a7f9c47313aeb19fbd33755d5f5a4bbe5d2"
+    },
+    "kitchen-B": {
+      "source": "02_Concept_Art/kitchen-B.png",
+      "seed": 193211,
+      "seconds": 16.11,
+      "peak_vram": 8027415552,
+      "peak_ram": 17916702720,
+      "sha256": "d2456d84fe62a4065db783be67522d01a67b0b4837311ee82a90f46cfa5fb941"
+    },
+    "kitchen-floor": {
+      "source": "04_Textures/kitchen-floor.png",
+      "seed": 306803,
+      "seconds": 20.23,
+      "peak_vram": 8378865664,
+      "peak_ram": 19300651008,
+      "sha256": "426f5a4429b0db05a376d87754a172b5c3495daf1f4b1daa9edf33391369edb8"
+    },
+    "kitchen-wear": {
+      "source": "04_Textures/kitchen-wear.png",
+      "seed": 182173,
+      "seconds": 16.3,
+      "peak_vram": 7873985024,
+      "peak_ram": 17423826944,
+      "sha256": "24af4d2e2ab567539005077b6560c4a67ae37e2e749b3d6617156b4db259cfe3"
+    },
+    "mirror-A": {
+      "source": "02_Concept_Art/mirror-A.png",
+      "seed": 307601,
+      "seconds": 14.15,
+      "peak_vram": 7975981056,
+      "peak_ram": 15287656448,
+      "sha256": "385758056dedd861bcbb57b843e470f4518827fa13725411a8e24545acb9b9ab"
+    },
+    "mirror-B": {
+      "source": "02_Concept_Art/mirror-B.png",
+      "seed": 307602,
+      "seconds": 16.12,
+      "peak_vram": 10116317696,
+      "peak_ram": 17337049088,
+      "sha256": "8d15f039ab65b34ce4123f776f1e8cd6f62a199cc4211fac9f0c372dfc9933a0"
+    },
+    "mirror-floor": {
+      "source": "04_Textures/mirror-floor.png",
+      "seed": 307603,
+      "seconds": 18.14,
+      "peak_vram": 8327386112,
+      "peak_ram": 16825090048,
+      "sha256": "bba0db7b1de866d61decea80a4f5fb771db4f077e88637a28f3245da69fa8808"
+    },
+    "mirror-wear": {
+      "source": "04_Textures/mirror-wear.png",
+      "seed": 182181,
+      "seconds": 12.15,
+      "peak_vram": 7996244992,
+      "peak_ram": 15362879488,
+      "sha256": "0ed4fe8dc248eb790e9a4d699d1320e1b847c85dfb0c4bc74df8050738ebd923"
+    },
+    "object-ash": {
+      "source": "06_Props/object-ash.png",
+      "seed": null,
+      "seconds": 4.03,
+      "peak_vram": 2252153856,
+      "peak_ram": 14722457600,
+      "sha256": "534e2ed2b9b8b60469d47e86ae63f8bb758e14d2950b9dc7cba7301f76cc3edb"
+    },
+    "object-cemetery": {
+      "source": "06_Props/object-cemetery.png",
+      "seed": null,
+      "seconds": 4.05,
+      "peak_vram": 1812715008,
+      "peak_ram": 15446122496,
+      "sha256": "2f1e801d783fc31a5a399bd017037af19d3d68beb8e68949414450acd1b78ee7"
+    },
+    "object-cemetery-b": {
+      "source": "06_Props/object-cemetery-b.png",
+      "seed": null,
+      "seconds": 4.07,
+      "peak_vram": 2341729792,
+      "peak_ram": 14665990144,
+      "sha256": "6266a14ab94e9eac675fcf73fd1b68885586329b151b996414c1001eaa9d6082"
+    },
+    "object-circuit": {
+      "source": "06_Props/object-circuit.png",
+      "seed": null,
+      "seconds": 4.03,
+      "peak_vram": 2164667392,
+      "peak_ram": 14798106624,
+      "sha256": "813040e136a5c2dbda5a4e7db572cc7d681b4ef68861e6f4ca67c444e80bd8ff"
+    },
+    "object-forest": {
+      "source": "06_Props/object-forest.png",
+      "seed": null,
+      "seconds": 4.03,
+      "peak_vram": 1397115392,
+      "peak_ram": 16912834560,
+      "sha256": "374f7089f97313a9428b71daa85542c269246e65f621161a449321ef249d536f"
+    },
+    "object-forest-b": {
+      "source": "06_Props/object-forest-b.png",
+      "seed": null,
+      "seconds": 4.03,
+      "peak_vram": 1493961216,
+      "peak_ram": 15524425728,
+      "sha256": "eeea38625c938b4ba731d92b2e9b26402205e6ceddf321a81560f2cb2231d95e"
+    },
+    "object-heart": {
+      "source": "06_Props/object-heart.png",
+      "seed": null,
+      "seconds": 4.06,
+      "peak_vram": 1872971264,
+      "peak_ram": 15040012288,
+      "sha256": "b1db0cb66be1959291c331e0aa7cc8c2e1d28a1a0471acc947a0d01a36e43546"
+    },
+    "object-mirror": {
+      "source": "06_Props/object-mirror.png",
+      "seed": null,
+      "seconds": 4.04,
+      "peak_vram": 2331921920,
+      "peak_ram": 14648438784,
+      "sha256": "2facee4270498b18b2d619508574b71c1eefd86fe8d540e2491a1449017685ad"
+    },
+    "press-depth": {
+      "source": "02_Concept_Art/press-depth.png",
+      "seed": 193217,
+      "seconds": 24.11,
+      "peak_vram": 10995697664,
+      "peak_ram": 22927945728,
+      "sha256": "46042d662ec269b7bc6d927b871122103b31bdf4b1bee5d1dcd7c219a85eda93"
+    },
+    "pump": {
+      "source": "06_Props/pump.png",
+      "seed": null,
+      "seconds": 2.03,
+      "peak_vram": 0,
+      "peak_ram": 0,
+      "sha256": "410b498d10b73c50d9d2bcc37ddbeca51b0be465066a465c40df03eb5713dc1d"
+    },
+    "room-basement-A": {
+      "source": "02_Concept_Art/room-basement-A.png",
+      "seed": 417601,
+      "seconds": 14.1,
+      "peak_vram": 7952353792,
+      "peak_ram": 15564877824,
+      "sha256": "dac735849ae668a31b082d347a1579632e9a4e5255bf13e2cb8af63698d70cb1"
+    },
+    "room-basement-B": {
+      "source": "02_Concept_Art/room-basement-B.png",
+      "seed": 417602,
+      "seconds": 18.1,
+      "peak_vram": 10311389696,
+      "peak_ram": 18755657728,
+      "sha256": "2ff8bc4cefdae34f1084914a8dd88573e88ae8c9eefce24874306f888fe1dbee"
+    },
+    "room-basement-floor": {
+      "source": "04_Textures/room-basement-floor.png",
+      "seed": 417603,
+      "seconds": 18.09,
+      "peak_vram": 8182401536,
+      "peak_ram": 16431222784,
+      "sha256": "b3cc6b7cdb249724a780d524bb3945383587dc71b093211e25d37c4963485d5e"
+    },
+    "room-cemetery-A": {
+      "source": "02_Concept_Art/room-cemetery-A.png",
+      "seed": 417901,
+      "seconds": 14.14,
+      "peak_vram": 8046518272,
+      "peak_ram": 15595229184,
+      "sha256": "0b07a1a6ef535384f9ece256eb3a982d302ddfe0e16307725c456b3e6fb2a3a2"
+    },
+    "room-cemetery-B": {
+      "source": "02_Concept_Art/room-cemetery-B.png",
+      "seed": 417902,
+      "seconds": 24.29,
+      "peak_vram": 10305663488,
+      "peak_ram": 24994541568,
+      "sha256": "9da658b572858df9219f2631bae2817ee80c27c3e260cab4e26b87e107d5e615"
+    },
+    "room-cemetery-floor": {
+      "source": "04_Textures/room-cemetery-floor.png",
+      "seed": 417903,
+      "seconds": 18.14,
+      "peak_vram": 8310776832,
+      "peak_ram": 16829865984,
+      "sha256": "a3d4f0050bf47d79beda78966dda2d36279d5b732107c6381d76cec250e421c3"
+    },
+    "room-foodcourt-A": {
+      "source": "02_Concept_Art/room-foodcourt-A.png",
+      "seed": 417701,
+      "seconds": 14.11,
+      "peak_vram": 7977558016,
+      "peak_ram": 15343755264,
+      "sha256": "7781f0a726c319c9c37764276f28f280646e27e7aa9fdbc58cd6149f2b9edb8e"
+    },
+    "room-foodcourt-B": {
+      "source": "02_Concept_Art/room-foodcourt-B.png",
+      "seed": 417702,
+      "seconds": 24.17,
+      "peak_vram": 10249956864,
+      "peak_ram": 24970829824,
+      "sha256": "f872e9d79ef1fd5838de56a56519140b8c7f71317e8835ab8cc8614fc30eb5d3"
+    },
+    "room-foodcourt-floor": {
+      "source": "04_Textures/room-foodcourt-floor.png",
+      "seed": 417703,
+      "seconds": 18.15,
+      "peak_vram": 8398328832,
+      "peak_ram": 16873504768,
+      "sha256": "8182885216fbe93189d703618eca39777cfdf9db3971e693d42bb382eeffcd34"
+    },
+    "room-forest-A": {
+      "source": "02_Concept_Art/room-forest-A.png",
+      "seed": 418001,
+      "seconds": 14.11,
+      "peak_vram": 7986118656,
+      "peak_ram": 15933763584,
+      "sha256": "9615cebdcb4a307744b0f6911cf95e801f621cdb5bcebfc14234428293d8567d"
+    },
+    "room-forest-B": {
+      "source": "02_Concept_Art/room-forest-B.png",
+      "seed": 418002,
+      "seconds": 24.13,
+      "peak_vram": 10358569472,
+      "peak_ram": 25028673536,
+      "sha256": "709b49a26a66bad175c20862ab0c06cb9feb056542f2eed34eb9d62e076fb86b"
+    },
+    "room-forest-floor": {
+      "source": "04_Textures/room-forest-floor.png",
+      "seed": 418003,
+      "seconds": 18.18,
+      "peak_vram": 8324928512,
+      "peak_ram": 16963571712,
+      "sha256": "5ec33ab9e6d446e9cb7ee30d0f9b0f03654f0ce088af20b39b65e8d30076c795"
+    },
+    "room-kitchen-A": {
+      "source": "02_Concept_Art/room-kitchen-A.png",
+      "seed": 417501,
+      "seconds": 16.1,
+      "peak_vram": 8084590592,
+      "peak_ram": 17808785408,
+      "sha256": "838f1acb6977be8edeac119cd5be1910e0d8e09575a49abbe1bf5efacce7d4fe"
+    },
+    "room-kitchen-B": {
+      "source": "02_Concept_Art/room-kitchen-B.png",
+      "seed": 417502,
+      "seconds": 16.19,
+      "peak_vram": 10116317696,
+      "peak_ram": 16904192000,
+      "sha256": "06ed4bba700eba1158694eb2e196e292cab7f92331562a88bfaaa237d7b25e12"
+    },
+    "room-kitchen-floor": {
+      "source": "04_Textures/room-kitchen-floor.png",
+      "seed": 417503,
+      "seconds": 18.15,
+      "peak_vram": 7867402752,
+      "peak_ram": 19299471360,
+      "sha256": "32d69d0dee3cab2b45d3cebb9a45b5e80a4a4e06f120d43d225260ae651692b1"
+    },
+    "room-slaughter-A": {
+      "source": "02_Concept_Art/room-slaughter-A.png",
+      "seed": 417801,
+      "seconds": 14.09,
+      "peak_vram": 7980173312,
+      "peak_ram": 15070232576,
+      "sha256": "5718c1170e50f08c3248571cb9ea38879ba95df9d7d5467d65dd7491d1678c82"
+    },
+    "room-slaughter-B": {
+      "source": "02_Concept_Art/room-slaughter-B.png",
+      "seed": 417802,
+      "seconds": 24.24,
+      "peak_vram": 10381192704,
+      "peak_ram": 25017286656,
+      "sha256": "5e99f1e7dd7cb3f5056e320794505d26f3c3763bcb85749784c213a26776c852"
+    },
+    "room-slaughter-floor": {
+      "source": "04_Textures/room-slaughter-floor.png",
+      "seed": 417803,
+      "seconds": 18.19,
+      "peak_vram": 8377357312,
+      "peak_ram": 16983846912,
+      "sha256": "d66f6d3207f1b334b911b12502d06792f2f59bbd874d7d629989cd49601e5bd7"
+    },
+    "slaughter-A": {
+      "source": "02_Concept_Art/slaughter-A.png",
+      "seed": 307101,
+      "seconds": 14.04,
+      "peak_vram": 7977558016,
+      "peak_ram": 14940344320,
+      "sha256": "a30b43c6dd97d876631b78b87e952eecd81bdc9f3069a4c849b04340b3abe0c4"
+    },
+    "slaughter-B": {
+      "source": "02_Concept_Art/slaughter-B.png",
+      "seed": 307102,
+      "seconds": 16.09,
+      "peak_vram": 10162078208,
+      "peak_ram": 17022894080,
+      "sha256": "6ef1924f6037a11fe9b96d5c8451760799456021307233958a1dc99abe486184"
+    },
+    "slaughter-floor": {
+      "source": "04_Textures/slaughter-floor.png",
+      "seed": 307103,
+      "seconds": 18.11,
+      "peak_vram": 8319034368,
+      "peak_ram": 16631902208,
+      "sha256": "2f83f4cd479dbaa46070c2f064b3d3edc7c06b786541215b932941cbc6bc5864"
+    },
+    "slaughter-wear": {
+      "source": "04_Textures/slaughter-wear.png",
+      "seed": 182176,
+      "seconds": 12.12,
+      "peak_vram": 7981827072,
+      "peak_ram": 17558835200,
+      "sha256": "861db5f8b5b00689ec45ba24a0b78957e8b8de6d2f31119c6f334af25b7a1d56"
+    },
+    "stall": {
+      "source": "06_Props/stall.png",
+      "seed": null,
+      "seconds": 4.09,
+      "peak_vram": 1356786176,
+      "peak_ram": 15575220224,
+      "sha256": "060367cc90bafe6e7e66975c19829e85706df1ea279a5dc7db668bb7a8a71d3c"
+    },
+    "study-ash": {
+      "source": "05_Architecture/study-ash.png",
+      "seed": 423774,
+      "seconds": 16.13,
+      "peak_vram": 8088908288,
+      "peak_ram": 24952393728,
+      "sha256": "40d981f0537c45e04947cef5e78c4ce5f3490bedc9dc1e1909e737e74dc986f0"
+    },
+    "study-cemetery": {
+      "source": "05_Architecture/study-cemetery.png",
+      "seed": 423770,
+      "seconds": 18.09,
+      "peak_vram": 8298568704,
+      "peak_ram": 25743175680,
+      "sha256": "cab015c4429cee02e2a11a74b1058b17df0196595a29f8658be460907cba1ce1"
+    },
+    "study-cemetery-b": {
+      "source": "05_Architecture/study-cemetery-b.png",
+      "seed": 423776,
+      "seconds": 16.1,
+      "peak_vram": 8160992256,
+      "peak_ram": 24997990400,
+      "sha256": "993c91c8b803e6a1dd17826fb3d7fa24357965aa3620a7fb5e0eb9d76fff28df"
+    },
+    "study-circuit": {
+      "source": "05_Architecture/study-circuit.png",
+      "seed": 423773,
+      "seconds": 16.2,
+      "peak_vram": 8267875328,
+      "peak_ram": 24930185216,
+      "sha256": "3f075f72e5dd14067d7f575abe64695c8f5c12ae4e87f6f1d096d9063162ea20"
+    },
+    "study-forest": {
+      "source": "05_Architecture/study-forest.png",
+      "seed": 423769,
+      "seconds": 10.08,
+      "peak_vram": 7991557120,
+      "peak_ram": 15969243136,
+      "sha256": "77266ec2266825b3268ea9804b0f28a6a86bc71cd98ca93e3ec604766d76c8f0"
+    },
+    "study-forest-b": {
+      "source": "05_Architecture/study-forest-b.png",
+      "seed": 423775,
+      "seconds": 16.11,
+      "peak_vram": 8037126656,
+      "peak_ram": 24937754624,
+      "sha256": "b2d8f7ae04755e33496e7febcaa61f1a2d0e2518832b92331e60cf3b0ffb9f60"
+    },
+    "study-heart": {
+      "source": "05_Architecture/study-heart.png",
+      "seed": 423772,
+      "seconds": 16.14,
+      "peak_vram": 8286598144,
+      "peak_ram": 24951128064,
+      "sha256": "9069bca00c95533fbf97975cb51caf7436d6ff6aba12fc3198bf7543d1f6b864"
+    },
+    "study-mirror": {
+      "source": "05_Architecture/study-mirror.png",
+      "seed": 423771,
+      "seconds": 10.06,
+      "peak_vram": 7961648128,
+      "peak_ram": 14320517120,
+      "sha256": "47f5c19ddce651c7072c34b386581e5b9eceac4a7b20e09e24f71d84d9b36331"
+    },
+    "test-canny": {
+      "source": "02_Concept_Art/test-canny.png",
+      "seed": 193212,
+      "seconds": 14.13,
+      "peak_vram": 10281179648,
+      "peak_ram": 23096360960,
+      "sha256": "df4b0b6f910fe791e1089fa248bca42e5e4c95e71d77dd285ac8e4066a8154a8"
+    },
+    "test-combined": {
+      "source": "02_Concept_Art/test-combined.png",
+      "seed": 193215,
+      "seconds": 16.58,
+      "peak_vram": 12017671168,
+      "peak_ram": 20652814336,
+      "sha256": "e7774d813e6bfb86b1717de1c4a95c4dd6da546c6e07aa432157359cd20ec0df"
+    },
+    "test-composition": {
+      "source": "02_Concept_Art/test-composition.png",
+      "seed": 193214,
+      "seconds": 12.06,
+      "peak_vram": 9575859712,
+      "peak_ram": 19213832192,
+      "sha256": "32ef37ce7bef496d07f689481a93897e125d78039da468bb1c9164b765e3799d"
+    },
+    "test-style": {
+      "source": "02_Concept_Art/test-style.png",
+      "seed": 193213,
+      "seconds": 16.18,
+      "peak_vram": 9629757952,
+      "peak_ram": 18999480320,
+      "sha256": "47af037cc178dc299b2a5e4c357fec747b91b9ca42ea2b3142407af74aa4dc43"
+    },
+    "tomb": {
+      "source": "06_Props/tomb.png",
+      "seed": null,
+      "seconds": 2.03,
+      "peak_vram": 0,
+      "peak_ram": 0,
+      "sha256": "2806e2aa5b07a85db88135085ad61e7951a9be25039096d9f7db510877bac969"
+    },
+    "tower": {
+      "source": "06_Props/tower.png",
+      "seed": null,
+      "seconds": 2.01,
+      "peak_vram": 0,
+      "peak_ram": 0,
+      "sha256": "a11e01c41c2249c61844d57f52d1f8ee81ff92e72894e79bba7467220f0b29ae"
+    },
+    "trunk": {
+      "source": "06_Props/trunk.png",
+      "seed": null,
+      "seconds": 4.08,
+      "peak_vram": 1354840576,
+      "peak_ram": 15601115136,
+      "sha256": "641213e0a3e142355537829dfe60bdb1e966a1ca84373d44789b83737fddd2eb"
+    }
+  },
+  "atlases": {
+    "kitchen": {
+      "size": [
+        1152,
+        1536
+      ],
+      "alpha": [
+        0,
+        255
+      ],
+      "bytes": 206936,
+      "sha256": "b84ca3d123007b4ad0196781784a3674fe6f8b0786cc94a7dfdf8bc46de3b450",
+      "inputs": [
+        "kitchen-A",
+        "kitchen-B",
+        "kitchen-floor",
+        "kitchen-wear"
+      ],
+      "cells": 5,
+      "fps": null
+    },
+    "basement": {
+      "size": [
+        1152,
+        1536
+      ],
+      "alpha": [
+        0,
+        255
+      ],
+      "bytes": 182926,
+      "sha256": "b952f46e04fc52594ee206b740ce457c4c35631166f54b55442234e6bf869617",
+      "inputs": [
+        "basement-A",
+        "basement-B",
+        "basement-floor",
+        "basement-wear",
+        "basement-patina"
+      ],
+      "cells": 5,
+      "fps": null
+    },
+    "foodcourt": {
+      "size": [
+        1152,
+        1536
+      ],
+      "alpha": [
+        0,
+        255
+      ],
+      "bytes": 192646,
+      "sha256": "497f3b4f848ae69d4550fe0b8aa98ac4772863adca51d62d187555925bf70fd4",
+      "inputs": [
+        "foodcourt-A",
+        "foodcourt-B",
+        "foodcourt-floor",
+        "foodcourt-wear"
+      ],
+      "cells": 5,
+      "fps": null
+    },
+    "slaughter": {
+      "size": [
+        1152,
+        1536
+      ],
+      "alpha": [
+        0,
+        255
+      ],
+      "bytes": 223400,
+      "sha256": "4b068bc51449e41f219c1f57ed350bb09ac3bc2abf1da863cdce416f9e9a091e",
+      "inputs": [
+        "slaughter-A",
+        "slaughter-B",
+        "slaughter-floor",
+        "slaughter-wear"
+      ],
+      "cells": 5,
+      "fps": null
+    },
+    "cemetery": {
+      "size": [
+        1152,
+        1536
+      ],
+      "alpha": [
+        0,
+        255
+      ],
+      "bytes": 230842,
+      "sha256": "59dddf986d7b01a51216a655c8d392bc093f78b43a79e27b69e19a7860fb62f0",
+      "inputs": [
+        "cemetery-A",
+        "cemetery-B",
+        "cemetery-floor",
+        "cemetery-wear"
+      ],
+      "cells": 5,
+      "fps": null
+    },
+    "forest": {
+      "size": [
+        1152,
+        1536
+      ],
+      "alpha": [
+        0,
+        255
+      ],
+      "bytes": 246724,
+      "sha256": "b00678e18e8cefdafef3d599aa22fbea12cdbd51142912df8598b32bdf5c8d14",
+      "inputs": [
+        "forest-A",
+        "forest-B",
+        "forest-floor",
+        "forest-wear"
+      ],
+      "cells": 5,
+      "fps": null
+    },
+    "ash": {
+      "size": [
+        1152,
+        1536
+      ],
+      "alpha": [
+        0,
+        255
+      ],
+      "bytes": 170192,
+      "sha256": "68ebbc1d099b85a5c5359867d7d420520efc98c7b76261db6cce590fd5678d9f",
+      "inputs": [
+        "ash-A",
+        "ash-B",
+        "ash-floor",
+        "ash-wear"
+      ],
+      "cells": 5,
+      "fps": null
+    },
+    "circuit": {
+      "size": [
+        1152,
+        1536
+      ],
+      "alpha": [
+        0,
+        255
+      ],
+      "bytes": 191704,
+      "sha256": "3e6e7d6cba00ca44bccf319df359f37ed165ba7c64d8c7ef8848bcafc5a0ef30",
+      "inputs": [
+        "circuit-A",
+        "circuit-B",
+        "circuit-floor",
+        "circuit-wear"
+      ],
+      "cells": 5,
+      "fps": null
+    },
+    "mirror": {
+      "size": [
+        1152,
+        1536
+      ],
+      "alpha": [
+        0,
+        255
+      ],
+      "bytes": 192708,
+      "sha256": "279da2f611727bcd1eed3b7f2c3779f53e0a5e2641b98d0c9de60b18645b4be5",
+      "inputs": [
+        "mirror-A",
+        "mirror-B",
+        "mirror-floor",
+        "mirror-wear"
+      ],
+      "cells": 5,
+      "fps": null
+    },
+    "heart": {
+      "size": [
+        1152,
+        1536
+      ],
+      "alpha": [
+        0,
+        255
+      ],
+      "bytes": 221208,
+      "sha256": "063361eaf12b9173ba73d6acf0284d3e29938e46c7d7c01949bdda2537134ec9",
+      "inputs": [
+        "heart-A",
+        "heart-B",
+        "heart-floor",
+        "heart-wear"
+      ],
+      "cells": 5,
+      "fps": null
+    },
+    "room-kitchen": {
+      "size": [
+        1152,
+        1536
+      ],
+      "alpha": null,
+      "bytes": 193360,
+      "sha256": "d8496b505d9b0554dac8a96ea6a43b45d10cb87491fc1fccb86b57cd4af5e085",
+      "inputs": [
+        "room-kitchen-A",
+        "room-kitchen-B",
+        "room-kitchen-floor"
+      ],
+      "cells": 5,
+      "fps": null
+    },
+    "room-basement": {
+      "size": [
+        1152,
+        1536
+      ],
+      "alpha": null,
+      "bytes": 220338,
+      "sha256": "1b6557f0a1fee24b3cd29ce7358303cc90d4fb9f8a35c6442ff0cd473f2f1c24",
+      "inputs": [
+        "room-basement-A",
+        "room-basement-B",
+        "room-basement-floor"
+      ],
+      "cells": 5,
+      "fps": null
+    },
+    "room-foodcourt": {
+      "size": [
+        1152,
+        1536
+      ],
+      "alpha": null,
+      "bytes": 155716,
+      "sha256": "9d7b921f5a2b3d579e2078dfe86fd24a65b9724933aec66f2b823487b27fd030",
+      "inputs": [
+        "room-foodcourt-A",
+        "room-foodcourt-B",
+        "room-foodcourt-floor"
+      ],
+      "cells": 5,
+      "fps": null
+    },
+    "room-slaughter": {
+      "size": [
+        1152,
+        1536
+      ],
+      "alpha": null,
+      "bytes": 201358,
+      "sha256": "99f76186a000a107516f740c43c50ee8ef24ba9f39e43e9d3e8c649396c72acf",
+      "inputs": [
+        "room-slaughter-A",
+        "room-slaughter-B",
+        "room-slaughter-floor"
+      ],
+      "cells": 5,
+      "fps": null
+    },
+    "room-cemetery": {
+      "size": [
+        1152,
+        1536
+      ],
+      "alpha": null,
+      "bytes": 183166,
+      "sha256": "6c84a9489f3e9f278777f5da7d307b3b34f71b6d85893afcc793e7e778171365",
+      "inputs": [
+        "room-cemetery-A",
+        "room-cemetery-B",
+        "room-cemetery-floor"
+      ],
+      "cells": 5,
+      "fps": null
+    },
+    "room-forest": {
+      "size": [
+        1152,
+        1536
+      ],
+      "alpha": null,
+      "bytes": 179280,
+      "sha256": "b01654580df1ad31e66d2fd0bcb5157eab2be4b3f37c138bb3d333d26f43851e",
+      "inputs": [
+        "room-forest-A",
+        "room-forest-B",
+        "room-forest-floor"
+      ],
+      "cells": 5,
+      "fps": null
+    },
+    "fan": {
+      "size": [
+        1152,
+        672
+      ],
+      "alpha": [
+        0,
+        255
+      ],
+      "bytes": 251382,
+      "sha256": "d9c3713d118029d35c829c020ddad2be6704db6bf1ffc366ca03afc7ef836a6b",
+      "inputs": [
+        "10_Blender_Sources/source/fan/"
+      ],
+      "cells": 12,
+      "fps": 12
+    },
+    "press": {
+      "size": [
+        1152,
+        672
+      ],
+      "alpha": [
+        0,
+        255
+      ],
+      "bytes": 225896,
+      "sha256": "0cc490df488c320899eca059700daef25b1582bca9454662129736831c857abd",
+      "inputs": [
+        "10_Blender_Sources/source/press/"
+      ],
+      "cells": 12,
+      "fps": 6
+    },
+    "hatches": {
+      "size": [
+        512,
+        576
+      ],
+      "alpha": [
+        0,
+        255
+      ],
+      "bytes": 75514,
+      "sha256": "0a898a5f425abeeb430bd263917d0a32d0a110416f38faee446bdd361e04e319",
+      "inputs": [
+        "10_Blender_Sources/source/hatches/"
+      ],
+      "cells": 24,
+      "fps": null
+    },
+    "wings": {
+      "size": [
+        1024,
+        768
+      ],
+      "alpha": [
+        0,
+        255
+      ],
+      "bytes": 144058,
+      "sha256": "39c1c408c85b5c6dc5885134b272e16130700913e66b00d21d377f7b118ca987",
+      "inputs": [
+        "copper",
+        "pump",
+        "stall",
+        "tower",
+        "object-cemetery",
+        "object-forest",
+        "object-ash",
+        "object-circuit",
+        "object-mirror",
+        "object-heart",
+        "object-cemetery-b",
+        "object-forest-b"
+      ],
+      "cells": 12,
+      "fps": null
+    }
+  },
+  "regions": {
+    "floor": [
+      0,
+      0,
+      768,
+      768
+    ],
+    "vista": [
+      768,
+      0,
+      384,
+      384
+    ],
+    "wearOrBay": [
+      768,
+      384,
+      384,
+      384
+    ],
+    "elevationA": [
+      0,
+      768,
+      1152,
+      384
+    ],
+    "elevationB": [
+      0,
+      1152,
+      1152,
+      384
+    ]
+  }
+}
