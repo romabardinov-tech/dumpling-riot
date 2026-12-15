@@ -1,6 +1,10 @@
 name: Native Mobile Build
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'assets/environment-v2/**'
   push:
     branches: [main]
     paths:
