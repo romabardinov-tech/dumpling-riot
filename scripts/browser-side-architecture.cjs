@@ -82,6 +82,19 @@ async function run(){
    let frameCount=0;
    if(modules&&job.kind!=='memory'){
     const frames=await page.evaluate(kind=>{
+     const v2=typeof worksSlots!=='undefined';
+     if(v2){
+      const cache=()=>kind==='chamber'?nightChamberCache.get(dimension):kind==='portal'?refinedWorldCache.get(dimension):terrainCache;
+      const kit=cache()?.kit;
+      if(!kit?.complete||kit.naturalWidth!==1152||kit.naturalHeight!==1536)throw Error('V2 environment missing '+kind);
+      Object.defineProperty(kit,'complete',{configurable:true,value:false});
+      try{
+       render();
+       if(cache()?.kit)throw Error('Incomplete artwork used in '+kind);
+      }finally{delete kit.complete}
+      render();
+      if(cache()?.kit!==kit)throw Error('Recovered environment not used '+kind);
+     }
      if(kind==='chamber'&&!nightChamberCache.get(dimension)?.bayArt)throw Error('Missing chamber bay');
      if(kind==='portal'&&!refinedWorldCache.get(dimension)?.footingArt)throw Error('Missing rift footing');
      const sheet=document.createElement('canvas'),source=ctx.canvas;
@@ -95,6 +108,7 @@ async function run(){
      const original=CanvasRenderingContext2D.prototype.drawImage;
      CanvasRenderingContext2D.prototype.drawImage=function(image,...args){
       if(image===sideArchitecture&&args[0]===drSecretIds.indexOf(selectedMap)*160)cells.push(args[1]/96);
+      if(v2&&image===worksSlots.hatches?.image&&args[1]===drSecretIds.indexOf(selectedMap)*96)cells.push(2+args[0]/128);
       return original.call(this,image,...args);
      };
      try{
@@ -119,8 +133,21 @@ async function run(){
          if(!cells.length||cells.some(n=>n!==2))throw Error('Unstable blocked or static hatch '+cells);
         }
        }finally{route.blocked=false;horrorFx=fx}
-       // A discovered route must still mark the floor if both art packs failed.
        const atlases=[sideArchitecture,drSecretAtlas,drSecretIdle];
+       if(v2){
+        const hatch=worksSlots.hatches.image;
+        if(!hatch.complete||hatch.naturalWidth!==512||hatch.naturalHeight!==576)throw Error('V2 hatch missing');
+        // Validate all four V1 hold poses too, with the new sheet unavailable.
+        Object.defineProperty(hatch,'complete',{configurable:true,value:false});
+        const held=route.hold;
+        try{
+         cells.length=0;
+         for(const hold of [0,.2,.4,.6]){route.hold=hold;render()}
+         if(![2,3,4,5].every(n=>cells.includes(n)))throw Error('Incomplete fallback hatch animation');
+        }finally{delete hatch.complete;route.hold=held}
+        atlases.push(hatch);
+       }
+       // A discovered route must still mark the floor if all art packs failed.
        const sample=document.createElement('canvas').getContext('2d');
        sample.translate(32-route.entry.x,32-route.entry.y);
        try{

@@ -17,6 +17,63 @@ const profiles = [
   {name:'phone-landscape', width:844, height:390, mobile:true}
 ];
 const server = require('./environment-server.cjs')(root);
+const digest = data=>crypto.createHash('sha256').update(data).digest('hex');
+// Optional observation only. Do not fetch any job or prompt content into the report.
+async function queueDepth(){
+  if(!process.argv.includes('--watch-comfy')) return null;
+  try{
+    const base=new URL(process.env.DR_COMFY_URL);
+    if(base.protocol!=='http:'||!['localhost','127.0.0.1','[::1]'].includes(base.hostname))return 'unavailable';
+    const r=await fetch(new URL('/queue',base),{signal:AbortSignal.timeout(1000),redirect:'error'});
+    const q=await r.json(); return q.queue_running.length+q.queue_pending.length;
+  }catch{return 'unavailable'}
+}
+
+// Measure explicit decoding independently of the timed frames. HTTP fetch and blob
+// materialisation precede each timer. No claim about browser-internal cache residency.
+async function inspectArt() {
+  const paths=[...new Set(performance.getEntriesByType('resource').map(e=>new URL(e.name))
+    .filter(u=>u.origin===location.origin && u.pathname.startsWith('/assets/') && /\.(webp|png|jpe?g)$/i.test(u.pathname))
+    .map(u=>u.pathname+u.search))];
+  let decodeMs=0,rgbaBytes=0,assetBytes=0;
+  for(const name of paths){
+    const resource=await fetch(name,{cache:'force-cache'});
+    if(!resource.ok)throw Error('Asset unavailable '+name);
+    const blob=await resource.blob();
+    const t=performance.now(), image=await createImageBitmap(blob);
+    decodeMs+=performance.now()-t;
+    rgbaBytes+=image.width*image.height*4;assetBytes+=blob.size;
+    image.close();
+  }
+  return {decodeMs:+decodeMs.toFixed(3),rgbaBytes,assetBytes,assetCount:paths.length};
+}
+
+// Three camera positions after the rAF sample, including two off-centre views.
+// Only instrument top-level entry points and exclude nested calls.
+function animationProbe(extra){
+  const names=['paintBasementFullFX','paintKitchenFullFX','paintMallFullFX','nightMapFX',
+    'paintBasementMazeFX','paintKitchenMazeFX','paintFoodcourtMazeFX','paintFactoryMazeFX',
+    'paintCemeteryMazeFX','paintForestMazeFX','paintAshFX','paintCircuitFX','paintMirrorFX',
+    'paintHeartFX','livingPaint','livingPaintWorld','paintLivingLabyrinth','dxAir',...extra];
+  const positions=[{x:camera.x,y:camera.y},...[.25,.78].map(p=>mazeCenter(mazeNodes[Math.floor(mazeNodes.length*p)]))];
+  const saved=new Map(), frames=90;
+  let depth=0,elapsed=0,calls=0;
+  try{
+    for (const name of new Set(names)){
+      const original=window[name];
+      if(typeof original!=='function')continue;
+      saved.set(name,original);
+      window[name]=function(...args){
+        if(depth)return original.apply(this,args);
+        const t=performance.now();depth++;
+        try{return original.apply(this,args)}finally{depth--;elapsed+=performance.now()-t;calls++}
+      };
+    }
+    for(let i=0;i<frames;i++){Object.assign(camera,positions[Math.floor(i/30)]); horrorTime+=1/60;render()}
+    return {positions,animationMs:+(elapsed/frames).toFixed(4),animationCalls:calls,
+      terrainRgbaBytes:terrainCache?.canvas?terrainCache.canvas.width*terrainCache.canvas.height*4:0};
+  }finally{for(const [k,v] of saved)window[k]=v}
+}
 
 function stats(values) {
   const sorted = values.slice().sort((a,b)=>a-b);
@@ -28,6 +85,7 @@ function stats(values) {
 }
 
 async function measure(browser, url, profile, test, trial) {
+  const queueStart=await queueDepth();
   const context = await browser.newContext({
     viewport:{width:profile.width, height:profile.height}, deviceScaleFactor:1,
     isMobile:profile.mobile, hasTouch:profile.mobile, reducedMotion:'no-preference', serviceWorkers:'block'
@@ -36,7 +94,9 @@ async function measure(browser, url, profile, test, trial) {
     const page = await context.newPage();
     const faults = [];
     page.on('pageerror', e=>faults.push(e.message));
+    page.on('response', r=>{if(r.status()>=400 && r.url().includes('/assets/'))faults.push(r.status()+' '+r.url())});
     await page.addInitScript(() => {
+      performance.setResourceTimingBufferSize(2048);
       // Stop only the normal self-scheduling game callback; the full callback is invoked at each native rAF below.
       window.nativeRaf = window.requestAnimationFrame.bind(window);
       window.requestAnimationFrame = callback=>callback.name === 'frame' ? 0 : window.nativeRaf(callback);
@@ -51,10 +111,14 @@ async function measure(browser, url, profile, test, trial) {
       if(reduceMotion)throw Error('full effects expected');
       const before = performance.now();
       startGame();
+      const gameStartMs=performance.now()-before;
       wave=dense?25:3; soloRun.cleared=wave-1; beginWave(); player.inv=999;
+      let portalEntryMs=null;
       if(portal){
         wave=portal; soloRun.cleared=portal; waveState='clear';
+        const enteredAt=performance.now();
         if(!offerDimension()||!enterDimension())throw Error('failed to enter portal '+portal);
+        portalEntryMs=performance.now()-enteredAt;
       }
       const count=portal?enemies.length:dense?soloActiveLimit(wave):8;
       const types=arenaEnemyRoster[selectedMap];
@@ -73,14 +137,21 @@ async function measure(browser, url, profile, test, trial) {
       const nav=performance.getEntriesByType('navigation')[0];
       if(dense&&!boss)throw Error('dense scenario requires a live boss');
       return {map:selectedMap, hero:player.charId, bossId:boss?.bossId??null, wave, initialEnemies:enemies.length,
+        coldFirstSubmitMs:afterRender, gameStartMs, portalEntryMs, coldSceneSubmitMs:afterRender-before,
+        grid:Array.from(mazeFloor).join(''), position:[camera.x,camera.y,player.x,player.y],
         canvas:[ctx.canvas.width,ctx.canvas.height], viewport:[innerWidth,innerHeight], initMs:beforeRender-before,
         firstRenderSubmitMs:afterRender-beforeRender, navigationLoadMs:nav.loadEventEnd-nav.startTime,
         htmlBytes:nav.decodedBodySize, startHeapBytes:performance.memory?.usedJSHeapSize??null};
     },test);
+    init.gridSha256=digest(init.grid);delete init.grid;
     // Rendering a map can schedule lazy atlas requests on its first draw.
     await page.waitForLoadState('networkidle');
-    const raw = await page.evaluate(async({warmup,measured})=>{
+    const expectedKit=process.argv.includes('--require-v2')?
+      ({25:'ash',50:'circuit',75:'mirror',100:'heart'}[test.portal]||test.map):null;
+    const raw = await page.evaluate(async({warmup,measured,expectedKit})=>{
+      let kitFrames=0;
       const intervals=[],draw=[],cycle=[],active=[],visible=[],fx=[];
+      const poses=[];
       const original=render;
       let submitted=0,drawCost=0;
       render=function(){const t=performance.now();original();drawCost=performance.now()-t;submitted++};
@@ -95,11 +166,24 @@ async function measure(browser, url, profile, test, trial) {
               const elapsed=performance.now()-t;
               if(state!=='game'||submitted!==prior+1)throw Error('unexpected state or skipped render at '+frameIndex+': '+state);
               if(frameIndex>=warmup){
+                if(expectedKit){
+                  const slot=worksSlots[dimension?'side':'arena'];
+                  const kit=(dimension?refinedWorldCache.get(dimension):terrainCache)?.kit;
+                  if(slot?.id!==expectedKit||!kit||kit!==slot.image)throw Error('Missing V2 terrain '+expectedKit);
+                  if(!kitFrames){
+                    const wings=worksSlots.wings.image;
+                    if(!kit.complete||kit.naturalWidth!==1152||kit.naturalHeight!==1536||
+                       !kit.src.endsWith('/assets/environment-v2/'+expectedKit+'.webp')||
+                       !wings.complete||wings.naturalWidth!==1024||wings.naturalHeight!==768)throw Error('Invalid V2 artwork');
+                  }
+                  kitFrames++;
+                }
                 intervals.push(actual-prev);draw.push(drawCost);cycle.push(elapsed);
                 const view={x:camera.x-W/2,y:camera.y-H/2,w:W,h:H};
                 active.push(enemies.length);
                 visible.push(enemies.filter(e=>!e.dead&&visibleWorld(e,view,e.type==='boss'?112:55)&&fearActorVisible(e,player,nightmare)).length);
                 fx.push(particles.length);
+                poses.push(camera.x,camera.y,player.x,player.y);
               }
               prev=actual;
               if(++frameIndex>=warmup+measured)resolve();else window.nativeRaf(tick);
@@ -107,9 +191,11 @@ async function measure(browser, url, profile, test, trial) {
           };
           window.nativeRaf(tick);
         });
-        return {intervals,draw,cycle,active,visible,fx, heapBytes:performance.memory?.usedJSHeapSize??null};
+        return {intervals,draw,cycle,active,visible,fx,poses,kitFrames,heapBytes:performance.memory?.usedJSHeapSize??null};
       } finally {render=original}
-    },{warmup,measured});
+    },{warmup,measured,expectedKit});
+    if(expectedKit)assert.equal(raw.kitFrames,measured);
+    const queueEnd=await queueDepth();
     assert.deepEqual(faults,[]);
     assert.ok(raw.intervals.every(x=>x>0));
     // Capture only after timing the last frame so encoding never enters the sample.
@@ -120,7 +206,13 @@ async function measure(browser, url, profile, test, trial) {
       await page.screenshot({path:path.join(directory,profile.name+'-'+scene+'.png')});
     }
     const intervalMs=stats(raw.intervals), renderSubmitMs=stats(raw.draw);
+    const animation=await page.evaluate(animationProbe,process.argv.filter(s=>s.startsWith('--fx=')).map(s=>s.slice(5)));
+    const art=await page.evaluate(inspectArt);
+    assert.deepEqual(faults,[]);
     return {profile:profile.name, scenario:test.portal?'portal-'+test.portal:test.dense?'dense':'normal', trial, ...init, intervalMs, renderSubmitMs,
+      ...art,...animation,queueDepth:[queueStart,queueEnd],expectedKit,kitFrames:raw.kitFrames,
+      poseSha256:digest(JSON.stringify(raw.poses)),loadSha256:digest(JSON.stringify([raw.active,raw.visible,raw.fx])),
+      over25:raw.intervals.filter(i=>i>25).length,over50:raw.intervals.filter(i=>i>50).length,
       fps:Math.round(1e6/intervalMs.mean)/1000, lowOnePercentFps:Math.round(1e6/intervalMs.slowestOnePercentMean)/1000,
       gameLoopMs:stats(raw.cycle), enemies:stats(raw.active), visibleEnemies:stats(raw.visible), particles:stats(raw.fx),
       peakParticles:Math.max(...raw.fx), endHeapBytes:raw.heapBytes, faults,
@@ -142,7 +234,9 @@ function listAssets(dir){
   const assets=listAssets(path.join(root,'assets'));
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const browser=await chromium.launch({headless:true,args:['--enable-precise-memory-info']});
-  const report={browser:browser.version(), sourceSha256:crypto.createHash('sha256').update(fs.readFileSync(path.join(root,'index.html'))).digest('hex'),
+  const session=await browser.newBrowserCDPSession();
+  const {gpu}=await session.send('SystemInfo.getInfo');await session.detach();
+  const report={browser:browser.version(), renderer:gpu.auxAttributes?.glRenderer, sourceSha256:digest(fs.readFileSync(path.join(root,'index.html'))),
     seed:820103, warmupFrames:warmup, measuredFrames:measured, repetitions, artBytes:assets.reduce((s,a)=>s+a.bytes,0), assets, rows:[],
     methodology:'Fresh browser context per scenario. Synthetic spatial placement on walkable nodes, normal game callback at one fixed simulation step per real rAF. JS submit cost excludes asynchronous GPU work. 1% low uses reciprocal of the mean of the slowest ceil(N/100) frame intervals. Mobile is a viewport emulation at DPR 1.'};
   try{

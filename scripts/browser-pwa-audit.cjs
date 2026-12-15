@@ -2,7 +2,43 @@
 // Actual service-worker lifecycle at the GitHub Pages-style subdirectory.
 // Chromium only: the WebKit runner is not an iOS installed-PWA environment.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-module.exports=async function pwaAudit(browser,url,out){
+const crypto=require('node:crypto');
+const maps=['kitchen','basement','foodcourt','slaughter','cemetery','forest'];
+const portals=['ash','circuit','mirror','heart'];
+const sizes={
+ ...Object.fromEntries([...maps,...maps.map(m=>'room-'+m),...portals].map(id=>[id,[1152,1536]])),
+ wings:[1024,768],fan:[1152,672],press:[1152,672],hatches:[512,576]
+};
+async function checkStudio(page,cache,root){
+ const result=await page.evaluate(async cache=>{
+  const active=await navigator.serviceWorker.ready;
+  const base=new URL('assets/environment-v2/',active.scope).href;
+  const keys=await caches.keys();
+  if(!keys.includes(cache))throw Error('Missing active cache '+cache);
+  const entries=await (await caches.open(cache)).keys();
+  const assets=[];
+  for(const entry of entries){
+   if(!entry.url.startsWith(base))continue;
+   const response=await fetch(entry.url,{cache:'reload'});
+   if(!response.ok)throw Error('Offline HTTP '+response.status+' for '+entry.url);
+   const data=await response.blob(),bitmap=await createImageBitmap(data);
+   const size=[bitmap.width,bitmap.height];bitmap.close();
+   const hash=await crypto.subtle.digest('SHA-256',await data.arrayBuffer());
+   assets.push({file:entry.url.slice(base.length),size,bytes:data.size,
+    hash:Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('')});
+  }
+  return {keys,entryCount:entries.length,assets};
+ },cache);
+ assert.deepEqual(result.keys.filter(k=>k.startsWith('dumpling-riot-')),[cache]);
+ assert.deepEqual(result.assets.map(a=>a.file).sort(),Object.keys(sizes).map(id=>id+'.webp').sort());
+ for(const a of result.assets){
+  assert.deepEqual(a.size,sizes[a.file.slice(0,-5)],a.file);
+  const expected=fs.readFileSync(path.join(root,'assets','environment-v2',a.file));
+  assert.equal(a.hash,crypto.createHash('sha256').update(expected).digest('hex'),a.file);
+ }
+ return result;
+}
+module.exports=async function pwaAudit(browser,url,out,root=path.resolve(__dirname,'..')){
  const context=await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true,serviceWorkers:'allow'});
  const page=await context.newPage(),rows=[],errors=[];
  page.setDefaultTimeout(20000);
@@ -27,7 +63,7 @@ module.exports=async function pwaAudit(browser,url,out){
   });
   assert.equal(installed.scope,scope);
   assert.equal(installed.controller,new URL('sw.js',scope).href);
-  const expectedCache=fs.readFileSync(path.resolve(__dirname,'../sw.js'),'utf8').match(/^const CACHE='([^']+)'/m)?.[1];
+  const expectedCache=fs.readFileSync(path.join(root,'sw.js'),'utf8').match(/^const CACHE='([^']+)'/m)?.[1];
   assert.ok(expectedCache&&installed.cache.includes(expectedCache), 'Expected build cache: '+expectedCache);
   assert.ok(installed.assets.every(a=>a.present),JSON.stringify(installed.assets));
   rows.push({scenario:'online-install',...installed});report();
@@ -43,9 +79,12 @@ module.exports=async function pwaAudit(browser,url,out){
   });
   assert.deepEqual(atlas,[960,576]);
   rows.push({scenario:'offline-environment-atlas',atlas});report();
+  const studio=await checkStudio(page,expectedCache,root);
+  rows.push({scenario:'offline-environment-v2',entries:studio.entryCount,verified:studio.assets.length});report();
   for(const target of ['?offline=1','index.html?offline=2']){
    const response=await page.goto(new URL(target,scope).href,{waitUntil:'domcontentloaded'});
    assert.ok(response&&response.ok(),'offline game navigation '+target);
+   assert.ok(response.fromServiceWorker(),'navigation bypassed the Service Worker');
    await menu();
    assert.equal(await page.locator('html').getAttribute('lang'),'ru');
    assert.ok(await page.evaluate(()=>!!navigator.serviceWorker.controller));
@@ -53,6 +92,9 @@ module.exports=async function pwaAudit(browser,url,out){
   }
   await page.locator('#startBtn').tap();
   await page.waitForFunction(()=>state==='game'&&wave===1);
+  await page.waitForFunction(()=>terrainCache?.kit && terrainCache.kit===worksSlots.arena?.image &&
+   terrainCache.id===selectedMap && worksSlots.arena.id===selectedMap && terrainCache.kit.complete &&
+   terrainCache.kit.naturalWidth===1152 && terrainCache.kit.naturalHeight===1536);
   assert.equal(await page.locator('#fatalError').isVisible(),false);
   await page.locator('#pauseBtn').tap();await page.waitForFunction(()=>state==='pause');
   await page.locator('#resumeBtn').tap();await page.waitForFunction(()=>state==='game');
@@ -70,3 +112,4 @@ module.exports=async function pwaAudit(browser,url,out){
  }catch(e){errors.push(String(e));report();await page.screenshot({path:path.join(out,'pwa-audit-failure.png')}).catch(()=>{});throw e}
  finally{await context.close()}
 };
+Object.assign(module.exports,{checkStudio,maps,portals,sizes});
