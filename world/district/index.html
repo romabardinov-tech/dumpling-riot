@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dumpling Riot · Ночная смена</title><link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"../vendor/three/build/three.module.js","three/addons/":"../vendor/three/examples/jsm/"}}</script>
+</head><body>
+<canvas id="view"></canvas>
+<div id="hud" hidden>
+<header><small>✦ &nbsp; ДВОРЦОВАЯ КУХНЯ</small><h1 id="area"></h1><div id="goal"></div></header>
+<div id="guide"><span id="arrow">↑</span><span id="meters"></span></div>
+<nav><button data-key="KeyM">Карта <kbd>M</kbd></button><button data-key="Tab">Сумка <kbd>Tab</kbd></button><button data-key="Escape" aria-label="Пауза">Ⅱ</button></nav>
+<div id="reticle" hidden>◎</div><div id="notice"></div>
+<button id="near" data-key="KeyE" hidden></button>
+<div id="pad"><i></i></div>
+<div id="touch">
+<button data-key="ShiftLeft">Бег</button><button data-key="KeyQ">Цель</button><button data-key="KeyV">Плечо</button>
+<button data-key="AltLeft">Рывок</button><button data-key="Space">Прыжок</button>
+<button data-key="Aim">Прицел</button><button data-key="Hit">Удар</button>
+</div>
+</div>
+<main id="menu"><section><small>✦ &nbsp; DUMPLING RIOT &nbsp; / &nbsp; II</small>
+<h2 id="heading">Ночная смена</h2>
+<div id="body">Открываем ворота кухни…</div>
+<div id="settings" hidden>
+<label>Графика <select id="quality"><option value="low">Низкая</option><option value="medium">Средняя</option><option value="high">Высокая</option><option value="ultra">Ультра</option></select></label>
+<label>Чувствительность <input type="range" min="1" max="9" step=".25" value="3" id="sense"></label>
+<label>Дистанция камеры <input type="range" min="1.8" max="7.5" step=".1" value="4.5" id="zoom"></label>
+<label>Указатель пути <input type="checkbox" id="guideOn" checked></label>
+<button id="return">К точке отдыха</button>
+</div>
+<button id="resume" hidden>Продолжить</button></section></main>
+<script type="module" src="main.js"></script></body></html>

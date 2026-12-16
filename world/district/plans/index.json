@@ -1,0 +1,800 @@
+[
+ {
+  "id": "gate",
+  "title": "Вестибюль смены",
+  "l": 42,
+  "b": 0,
+  "r": 66,
+  "t": 18,
+  "material": "stone",
+  "light": "d99860",
+  "h": 6,
+  "points": [
+   {
+    "id": "start",
+    "x": 54,
+    "y": 5,
+    "z": 0,
+    "text": "Журнал ночной смены",
+    "note": "Из дворцовой кухни пропал огонь. Латунный ключ остался в раздевалке западнее входа.",
+    "need": ""
+   }
+  ],
+  "links": [
+   {
+    "to": "hall",
+    "x": 54,
+    "y": 18,
+    "upright": false,
+    "door": "",
+    "requirement": "",
+    "owner": true
+   },
+   {
+    "to": "staff",
+    "x": 42,
+    "y": 9,
+    "upright": true,
+    "door": "",
+    "requirement": "",
+    "owner": true
+   }
+  ]
+ },
+ {
+  "id": "staff",
+  "title": "Раздевалка",
+  "l": 12,
+  "b": 0,
+  "r": 42,
+  "t": 18,
+  "material": "wood",
+  "light": "b87045",
+  "h": 6,
+  "points": [
+   {
+    "id": "key",
+    "x": 18,
+    "y": 10,
+    "z": 0,
+    "text": "Ключ старшего повара",
+    "note": "Открывает две служебные двери. В цехе мойки остановился насос.",
+    "need": ""
+   },
+   {
+    "id": "rest",
+    "x": 32,
+    "y": 9,
+    "z": 0,
+    "text": "Скамья у окна",
+    "note": "Место отдыха сохранено.",
+    "need": ""
+   }
+  ],
+  "links": [
+   {
+    "to": "gate",
+    "x": 42,
+    "y": 9,
+    "upright": true,
+    "door": "",
+    "requirement": "",
+    "owner": false
+   },
+   {
+    "to": "prep",
+    "x": 24,
+    "y": 18,
+    "upright": false,
+    "door": "staffGate",
+    "requirement": "",
+    "owner": true
+   }
+  ]
+ },
+ {
+  "id": "prep",
+  "title": "Разделочная",
+  "l": 12,
+  "b": 18,
+  "r": 36,
+  "t": 36,
+  "material": "tile",
+  "light": "fc9061",
+  "h": 6,
+  "points": [
+   {
+    "id": "spice",
+    "x": 33,
+    "y": 28,
+    "z": 0,
+    "text": "Чёрная соль",
+    "note": "Соль из последнего мешка. Ею присыпали следы у закрытых шкафов.",
+    "need": ""
+   }
+  ],
+  "links": [
+   {
+    "to": "staff",
+    "x": 24,
+    "y": 18,
+    "upright": false,
+    "door": "staffGate",
+    "requirement": "",
+    "owner": false
+   },
+   {
+    "to": "hall",
+    "x": 36,
+    "y": 27,
+    "upright": true,
+    "door": "",
+    "requirement": "",
+    "owner": true
+   },
+   {
+    "to": "wash",
+    "x": 24,
+    "y": 36,
+    "upright": false,
+    "door": "",
+    "requirement": "",
+    "owner": true
+   }
+  ]
+ },
+ {
+  "id": "wash",
+  "title": "Мойка",
+  "l": 12,
+  "b": 36,
+  "r": 36,
+  "t": 54,
+  "material": "tile",
+  "light": "6bb5c3",
+  "h": 6,
+  "points": [
+   {
+    "id": "water",
+    "x": 15,
+    "y": 44.3,
+    "z": 0,
+    "text": "Подать воду",
+    "note": "Насос ожил. На складе муки ищите старый шкаф с латунной скважиной.",
+    "need": ""
+   }
+  ],
+  "links": [
+   {
+    "to": "prep",
+    "x": 24,
+    "y": 36,
+    "upright": false,
+    "door": "",
+    "requirement": "",
+    "owner": false
+   },
+   {
+    "to": "hall",
+    "x": 36,
+    "y": 42,
+    "upright": true,
+    "door": "",
+    "requirement": "",
+    "owner": true
+   },
+   {
+    "to": "stock",
+    "x": 24,
+    "y": 54,
+    "upright": false,
+    "door": "",
+    "requirement": "",
+    "owner": true
+   }
+  ]
+ },
+ {
+  "id": "stock",
+  "title": "Склад муки",
+  "l": 12,
+  "b": 54,
+  "r": 42,
+  "t": 78,
+  "material": "wood",
+  "light": "ffb265",
+  "h": 9,
+  "points": [
+   {
+    "id": "flour",
+    "x": 24,
+    "y": 70,
+    "z": 0,
+    "text": "Мешок муки",
+    "note": "На шве выжжено клеймо затопленной котельной.",
+    "need": ""
+   }
+  ],
+  "links": [
+   {
+    "to": "wash",
+    "x": 24,
+    "y": 54,
+    "upright": false,
+    "door": "",
+    "requirement": "",
+    "owner": false
+   },
+   {
+    "to": "cache",
+    "x": 12,
+    "y": 63,
+    "upright": true,
+    "door": "ledger",
+    "requirement": "key",
+    "owner": true
+   },
+   {
+    "to": "yard",
+    "x": 42,
+    "y": 69,
+    "upright": true,
+    "door": "loading",
+    "requirement": "",
+    "owner": true
+   }
+  ]
+ },
+ {
+  "id": "cache",
+  "title": "Кладовая приказчика",
+  "l": 0,
+  "b": 54,
+  "r": 12,
+  "t": 72,
+  "material": "wood",
+  "light": "ae68d5",
+  "h": 6,
+  "points": [
+   {
+    "id": "seal",
+    "x": 6,
+    "y": 63,
+    "z": 0,
+    "text": "Печать кладовщика",
+    "note": "Вторая кладовая спрятана за стеллажом в восточной стене ледника. Печать отпирает замок.",
+    "need": "key"
+   }
+  ],
+  "links": [
+   {
+    "to": "stock",
+    "x": 12,
+    "y": 63,
+    "upright": true,
+    "door": "ledger",
+    "requirement": "key",
+    "owner": false
+   }
+  ]
+ },
+ {
+  "id": "hall",
+  "title": "Зал девяти печей",
+  "l": 36,
+  "b": 18,
+  "r": 72,
+  "t": 48,
+  "material": "tile",
+  "light": "f88441",
+  "h": 12,
+  "points": [
+   {
+    "id": "plate",
+    "x": 54,
+    "y": 27,
+    "z": 0,
+    "text": "Клапан давления",
+    "note": "Проверка контура. Остерегайтесь пара.",
+    "need": ""
+   },
+   {
+    "id": "lift",
+    "x": 54,
+    "y": 38.42,
+    "z": 0,
+    "text": "Подъёмная клеть",
+    "note": "Лебёдка приводится в движение.",
+    "need": ""
+   },
+   {
+    "id": "winch",
+    "x": 58,
+    "y": 35,
+    "z": 4.5,
+    "text": "Включить привод ворот",
+    "note": "Заслонки отпущены. Выход на север, через линию выдачи и двор.",
+    "need": "pressure"
+   }
+  ],
+  "links": [
+   {
+    "to": "gate",
+    "x": 54,
+    "y": 18,
+    "upright": false,
+    "door": "",
+    "requirement": "",
+    "owner": false
+   },
+   {
+    "to": "prep",
+    "x": 36,
+    "y": 27,
+    "upright": true,
+    "door": "",
+    "requirement": "",
+    "owner": false
+   },
+   {
+    "to": "wash",
+    "x": 36,
+    "y": 42,
+    "upright": true,
+    "door": "",
+    "requirement": "",
+    "owner": false
+   },
+   {
+    "to": "service",
+    "x": 54,
+    "y": 48,
+    "upright": false,
+    "door": "",
+    "requirement": "",
+    "owner": true
+   },
+   {
+    "to": "repair",
+    "x": 72,
+    "y": 30,
+    "upright": true,
+    "door": "workshop",
+    "requirement": "",
+    "owner": true
+   }
+  ]
+ },
+ {
+  "id": "service",
+  "title": "Линия выдачи",
+  "l": 42,
+  "b": 48,
+  "r": 72,
+  "t": 60,
+  "material": "iron",
+  "light": "ecad54",
+  "h": 6,
+  "points": [
+   {
+    "id": "dispatch",
+    "x": 54,
+    "y": 52,
+    "z": 0,
+    "text": "Диспетчерский пост",
+    "note": "Пост смены сохранён.",
+    "need": ""
+   }
+  ],
+  "links": [
+   {
+    "to": "hall",
+    "x": 54,
+    "y": 48,
+    "upright": false,
+    "door": "",
+    "requirement": "",
+    "owner": false
+   },
+   {
+    "to": "yard",
+    "x": 54,
+    "y": 60,
+    "upright": false,
+    "door": "hatch",
+    "requirement": "pressure",
+    "owner": true
+   },
+   {
+    "to": "cold",
+    "x": 72,
+    "y": 51,
+    "upright": true,
+    "door": "",
+    "requirement": "",
+    "owner": true
+   }
+  ]
+ },
+ {
+  "id": "yard",
+  "title": "Разгрузочный двор",
+  "l": 42,
+  "b": 60,
+  "r": 78,
+  "t": 84,
+  "material": "stone",
+  "light": "92b8d5",
+  "h": 0,
+  "points": [
+   {
+    "id": "yard",
+    "x": 54,
+    "y": 70,
+    "z": 0,
+    "text": "Путевой фонарь",
+    "note": "Двор открыт. Здесь можно продолжить путь после возвращения.",
+    "need": ""
+   }
+  ],
+  "links": [
+   {
+    "to": "stock",
+    "x": 42,
+    "y": 69,
+    "upright": true,
+    "door": "loading",
+    "requirement": "",
+    "owner": false
+   },
+   {
+    "to": "service",
+    "x": 54,
+    "y": 60,
+    "upright": false,
+    "door": "hatch",
+    "requirement": "pressure",
+    "owner": false
+   },
+   {
+    "to": "fans",
+    "x": 78,
+    "y": 72,
+    "upright": true,
+    "door": "",
+    "requirement": "",
+    "owner": true
+   },
+   {
+    "to": "exit",
+    "x": 54,
+    "y": 84,
+    "upright": false,
+    "door": "outer",
+    "requirement": "winch",
+    "owner": true
+   },
+   {
+    "to": "locks",
+    "x": 72,
+    "y": 84,
+    "upright": false,
+    "door": "",
+    "requirement": "",
+    "owner": true
+   }
+  ]
+ },
+ {
+  "id": "exit",
+  "title": "Дорога к поселению",
+  "l": 42,
+  "b": 84,
+  "r": 66,
+  "t": 96,
+  "material": "stone",
+  "light": "c49060",
+  "h": 0,
+  "points": [
+   {
+    "id": "finish",
+    "x": 54,
+    "y": 92,
+    "z": 0,
+    "text": "Зажечь сигнальный огонь",
+    "note": "Смена окончена. Дорога в поселение отмечена на карте.",
+    "need": "winch"
+   }
+  ],
+  "links": [
+   {
+    "to": "yard",
+    "x": 54,
+    "y": 84,
+    "upright": false,
+    "door": "outer",
+    "requirement": "winch",
+    "owner": false
+   },
+   {
+    "to": "locks",
+    "x": 66,
+    "y": 90,
+    "upright": true,
+    "door": "grille",
+    "requirement": "winch",
+    "owner": true
+   }
+  ]
+ },
+ {
+  "id": "repair",
+  "title": "Инструментальная",
+  "l": 72,
+  "b": 18,
+  "r": 96,
+  "t": 42,
+  "material": "iron",
+  "light": "f59850",
+  "h": 9,
+  "points": [
+   {
+    "id": "target",
+    "x": 82,
+    "y": 28,
+    "z": 0,
+    "text": "Испытательный стенд",
+    "note": "Q фиксирует взгляд. Удерживайте правую кнопку для прицеливания.",
+    "need": ""
+   }
+  ],
+  "links": [
+   {
+    "to": "hall",
+    "x": 72,
+    "y": 30,
+    "upright": true,
+    "door": "workshop",
+    "requirement": "",
+    "owner": false
+   },
+   {
+    "to": "cold",
+    "x": 87,
+    "y": 42,
+    "upright": false,
+    "door": "",
+    "requirement": "",
+    "owner": true
+   },
+   {
+    "to": "boiler",
+    "x": 96,
+    "y": 30,
+    "upright": true,
+    "door": "",
+    "requirement": "",
+    "owner": true
+   }
+  ]
+ },
+ {
+  "id": "boiler",
+  "title": "Нижняя котельная",
+  "l": 96,
+  "b": 18,
+  "r": 114,
+  "t": 42,
+  "material": "iron",
+  "light": "ff7325",
+  "h": 9,
+  "points": [
+   {
+    "id": "pressure",
+    "x": 106,
+    "y": 35,
+    "z": -3,
+    "text": "Запустить котёл",
+    "note": "Давление восстановлено. Поднимитесь к приводу на мостике над печами.",
+    "need": "frost"
+   },
+   {
+    "id": "basement",
+    "x": 106,
+    "y": 20,
+    "z": -3,
+    "text": "Спуск в подвал",
+    "note": "Заперто с нижней стороны. За дверью слышно, как медленно наполняются трубы.",
+    "need": ""
+   }
+  ],
+  "links": [
+   {
+    "to": "repair",
+    "x": 96,
+    "y": 30,
+    "upright": true,
+    "door": "",
+    "requirement": "",
+    "owner": false
+   }
+  ]
+ },
+ {
+  "id": "cold",
+  "title": "Ледник",
+  "l": 72,
+  "b": 42,
+  "r": 102,
+  "t": 60,
+  "material": "tile",
+  "light": "75cef4",
+  "h": 6,
+  "points": [
+   {
+    "id": "frost",
+    "x": 96,
+    "y": 51,
+    "z": 0,
+    "text": "Извлечь хладагент",
+    "note": "Осталось вернуть давление. Из мастерской спуститесь по восточному пандусу.",
+    "need": "water"
+   }
+  ],
+  "links": [
+   {
+    "to": "service",
+    "x": 72,
+    "y": 51,
+    "upright": true,
+    "door": "",
+    "requirement": "",
+    "owner": false
+   },
+   {
+    "to": "repair",
+    "x": 87,
+    "y": 42,
+    "upright": false,
+    "door": "",
+    "requirement": "",
+    "owner": false
+   },
+   {
+    "to": "dry",
+    "x": 102,
+    "y": 51,
+    "upright": true,
+    "door": "stores",
+    "requirement": "seal",
+    "owner": true
+   },
+   {
+    "to": "fans",
+    "x": 90,
+    "y": 60,
+    "upright": false,
+    "door": "cooling",
+    "requirement": "key",
+    "owner": true
+   }
+  ]
+ },
+ {
+  "id": "fans",
+  "title": "Вытяжные камеры",
+  "l": 78,
+  "b": 60,
+  "r": 102,
+  "t": 84,
+  "material": "iron",
+  "light": "85beae",
+  "h": 9,
+  "points": [
+   {
+    "id": "filter",
+    "x": 90,
+    "y": 77,
+    "z": 0,
+    "text": "Фильтр вентиляции",
+    "note": "На сетке осела чёрная соль. Воздух идёт из нижних тоннелей.",
+    "need": ""
+   }
+  ],
+  "links": [
+   {
+    "to": "cold",
+    "x": 90,
+    "y": 60,
+    "upright": false,
+    "door": "cooling",
+    "requirement": "key",
+    "owner": false
+   },
+   {
+    "to": "yard",
+    "x": 78,
+    "y": 72,
+    "upright": true,
+    "door": "",
+    "requirement": "",
+    "owner": false
+   }
+  ]
+ },
+ {
+  "id": "dry",
+  "title": "Запечатанный запас",
+  "l": 102,
+  "b": 42,
+  "r": 114,
+  "t": 60,
+  "material": "wood",
+  "light": "d07e6a",
+  "h": 6,
+  "points": [
+   {
+    "id": "relic",
+    "x": 108,
+    "y": 51,
+    "z": 0,
+    "text": "Личная книга повара",
+    "note": "В последней строке одна и та же порция выдана дважды. Второй раз — через семь лет.",
+    "need": "seal"
+   }
+  ],
+  "links": [
+   {
+    "to": "cold",
+    "x": 102,
+    "y": 51,
+    "upright": true,
+    "door": "stores",
+    "requirement": "seal",
+    "owner": false
+   }
+  ]
+ },
+ {
+  "id": "locks",
+  "title": "Отсек грузчиков",
+  "l": 66,
+  "b": 84,
+  "r": 78,
+  "t": 96,
+  "material": "brick",
+  "light": "fea959",
+  "h": 6,
+  "points": [
+   {
+    "id": "token",
+    "x": 72,
+    "y": 90,
+    "z": 0,
+    "text": "Жетон грузчика",
+    "note": "Смену закрыли до разгрузки последней телеги.",
+    "need": ""
+   }
+  ],
+  "links": [
+   {
+    "to": "yard",
+    "x": 72,
+    "y": 84,
+    "upright": false,
+    "door": "",
+    "requirement": "",
+    "owner": false
+   },
+   {
+    "to": "exit",
+    "x": 66,
+    "y": 90,
+    "upright": true,
+    "door": "grille",
+    "requirement": "winch",
+    "owner": false
+   }
+  ]
+ }
+]
