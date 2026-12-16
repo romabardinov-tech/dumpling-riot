@@ -15,14 +15,17 @@ function character(gltf, config) {
   const clips = (gltf.animations || []).filter(c => !/root[ _-]*motion/i.test(c.name));
   const names = {
     idle: /idle/i, walk: /walk/i, run: /run/i, sprint: /sprint/i, attack: /blade|attack/i,
-    dodge: /dodge|roll/i, jump: /jump/i, fall: /fall/i
+    dodge: /^dodge$|roll/i, jump: /jump/i, fall: /fall/i, land: /^land$/i,
+    combotwo:/^combotwo$/i, combothree:/^combothree$/i, heavy:/^heavy$/i,
+    ultimate:/^ultimate$/i, guard:/^guard$/i, dodgeleft:/^dodgeleft$/i, dodgeright:/^dodgeright$/i,
+    dash:/^dash$/i, dodgecut:/^dodgecut$/i
   };
   for (const [name, pattern] of Object.entries(names)) {
     const exact = config.clips?.[name];
     const clip = clips.find(c => exact ? c.name === exact : pattern.test(c.name));
     if (!clip) continue;
     const action = actions[name] = mixer.clipAction(clip);
-    if (['attack', 'dodge', 'jump'].includes(name)) {
+    if (!['idle','walk','run','sprint','fall','guard'].includes(name)) {
       action.setLoop(T.LoopOnce, 1);
       action.clampWhenFinished = true;
     }
@@ -60,9 +63,12 @@ function character(gltf, config) {
     root.position.set(s.x, s.z, -s.y);
     root.rotation.y = config.modelYaw - s.facing;
     model.scale.copy(baseScale).multiplyScalar(config.scale);
-    s.animation = s.dodgeTime > 0 ? 'dodge' : s.attackTime > 0 ? 'attack' :
+    s.animation = s.dodgeTime > eps ? s.dodgeKind : s.attackTime > eps ? s.attackKind :
       !s.grounded ? (s.vz > 0 ? 'jump' : 'fall') :
-      actions.sprint && s.speed > config.walk * 1.55 ? 'sprint' : s.speed > config.walk * 1.06 ? 'run' : s.speed > .06 ? 'walk' : 'idle';
+      s.landTime > eps && s.speed < config.walk * .75 ? 'land' :
+      s.speed > (config.run+config.sprint)/2 && actions.sprint ? 'sprint' :
+      s.speed > (config.walk+config.run)/2 ? 'run' : s.speed > .055 ? 'walk' :
+      s.combat && actions.guard ? 'guard' : 'idle';
     // V3 only has in-place idle/walk/run and attack. For missing airborne
     // poses, briefly hold a stride while the controller handles the arc.
     const action = actions[s.animation] ||
@@ -70,22 +76,23 @@ function character(gltf, config) {
     if (!action) return;
     if (action !== active || restart) {
       if (active && active !== action) {
-        active.fadeOut(.13);
-        action.reset().fadeIn(.13).play();
+        const blend=(s.attackTime>eps||s.dodgeTime>eps) ? .075 : .10;
+        active.fadeOut(blend);
+        action.reset().fadeIn(blend).play();
       } else {
         action.reset().play();
       }
       active = action;
     }
-    // Preserve a readable gait at district scale. The pilot run has a very
-    // short authored stride and cannot match full sprint without skating.
-    if (action === actions.walk) action.timeScale = clamp(s.speed / 1.48, .55, 1.82);
-    if (action === actions.run) action.timeScale = s.grounded ? clamp(s.speed / 2.45, .8, 2.1) : .24;
-    if (action === actions.sprint) action.timeScale = clamp(s.speed / config.sprint, .75, 1.25);
-    if (action === actions.dodge) action.timeScale = action.getClip().duration / config.dodgeDuration;
+    // Match travel per cycle to the authored root track, using measured (post-collision) velocity.
+    for(const gait of ['walk','run','sprint'])if(action===actions[gait]){
+      action.timeScale=s.grounded?clamp(s.speed/(config.gait[gait]*config.scale),.14,2.4):.25;
+      s.gaitRate=action.timeScale;
+    }
+    if(!['walk','run','sprint'].includes(s.animation))s.gaitRate=0;
     mixer.update(dt);
   }
-  return { root, equip, pose, attackDuration: actions.attack?.getClip().duration || .46 };
+  return { root, equip, pose, durations:Object.fromEntries(Object.entries(actions).map(([k,a])=>[k,a.getClip().duration])) };
 }
 
 // Plan coordinates: x east, y north, z elevation. Resolve a vertical capsule
@@ -249,7 +256,7 @@ function cameraRig(camera, config) {
 
 export function createMotion(camera, gltf, initial = {}) {
   const config = {
-    walk: 2.45, sprint: 5.2, acceleration: 19, deceleration: 23, turn: 11,
+    walk: .84, run: 1.57, sprint: 3.46, gait:{walk:.42,run:1.36,sprint:2.8767}, paths:{}, pathFps:24, acceleration: 19, deceleration: 23, turn: 11,
     jumpSpeed: 6.1, gravity: 18, step: .20, maxSlope: 32 * Math.PI / 180,
     radius: .60, height: 1.83, killZ: -12, dodgeDuration: .32, dodgeSpeed: 7.3,
     sensitivity: .003, minPitch: -1.05, maxPitch: 1.18, minDistance: 1.8, maxDistance: 7.5,
@@ -261,13 +268,13 @@ export function createMotion(camera, gltf, initial = {}) {
   const rig = character(gltf, config);
   const follow = cameraRig(camera, config);
   const s = { respawns: 0, distance: initial.distance ?? 4.45, shoulder: 1 };
-  let snap = true, dodgeX = 0, dodgeY = 0;
+  let snap=true;
   function respawn(point = initial) {
     Object.assign(s, {
       x: point.x ?? 0, y: point.y ?? 0, z: point.z ?? 0,
       yaw: point.yaw ?? 0, pitch: point.pitch ?? .17, facing: point.yaw ?? 0,
       vx: 0, vy: 0, vz: 0, speed: 0, grounded: true,
-      attackTime: 0, dodgeTime: 0, cooldown: 0, combat: false
+      attackTime: 0, dodgeTime: 0, landTime:0, attackKind:'attack', dodgeKind:'dash', cooldown: 0, combat: false
     });
     snap = true;
     rig.pose(s, 0, true);
@@ -297,38 +304,60 @@ export function createMotion(camera, gltf, initial = {}) {
     const norm = Math.max(1, Math.hypot(right, ahead));
     const x = (right * cos + ahead * sin) / norm, y = (ahead * cos - right * sin) / norm;
 
-    let restart = false;
-    if (input.dodge && s.grounded && !s.cooldown && !s.attackTime) {
-      const length = Math.hypot(x, y);
-      dodgeX = length > .01 ? x / length : sin;
-      dodgeY = length > .01 ? y / length : cos;
-      s.dodgeTime = c.dodgeDuration;
-      s.cooldown = .72;
-      restart = true;
-    } else if (input.jump && s.grounded && !s.dodgeTime) {
-      s.grounded = false;
-      s.vz = c.jumpSpeed;
-    } else if (input.attack && !s.attackTime && !s.dodgeTime) {
-      s.attackTime = rig.attackDuration;
-      restart = true;
+    let restart=false;
+    const lockedBefore=s.attackTime>eps||s.dodgeTime>eps;
+    if(s.grounded&&!lockedBefore){
+      if(input.dodge&&!s.cooldown){
+        s.dodgeKind=right<-.12?'dodgeleft':right>.12?'dodgeright':'dash';
+        if(!rig.durations[s.dodgeKind])s.dodgeKind='dodge';
+        if(s.dodgeKind==='dash'&&ahead<-.12)s.facing=wrap(s.facing+Math.PI);
+        if(s.dodgeKind==='dash'&&Math.hypot(x,y)>.01)s.facing=Math.atan2(x,y);
+        s.dodgeTime=rig.durations[s.dodgeKind]||c.dodgeDuration;
+        s.cooldown=Math.max(.72,s.dodgeTime+.10);
+        s.vx=s.vy=0;restart=true;
+      }else if(input.attack){
+        s.attackKind=({attack:1,combotwo:1,combothree:1,heavy:1,ultimate:1,dodgecut:1})[input.attack]&&rig.durations[input.attack]?input.attack:'attack';
+        s.attackTime=rig.durations[s.attackKind]||.46;
+        s.vx=s.vy=0;s.landTime=0;restart=true;
+      }else if(input.jump){
+        s.grounded=false;s.vz=c.jumpSpeed;s.landTime=0;
+      }
     }
-    s.combat = !!(input.aim || target || s.attackTime);
-    const speed = input.sprint && !s.combat ? c.sprint : c.walk;
+    s.combat=!!(input.aim||target||s.attackTime>eps);
+    const speed=input.sprint&&!s.combat?c.sprint:input.run&&!s.combat?c.run:c.walk;
+    const at=(path,time)=>{
+      const f=clamp(time*c.pathFps,0,path.length-1),i=Math.floor(f),j=Math.min(i+1,path.length-1);
+      return [lerp(path[i][0],path[j][0],f-i),lerp(path[i][1],path[j][1],f-i)];
+    };
     const steps = Math.max(1, Math.ceil(dt * 90)), tick = dt / steps;
     const x0 = s.x, y0 = s.y;
     for (let i = 0; i < steps; i++) {
-      const dodge = s.dodgeTime > 0;
-      const vx = (dodge ? dodgeX * c.dodgeSpeed : x * speed) - s.vx;
-      const vy = (dodge ? dodgeY * c.dodgeSpeed : y * speed) - s.vy;
-      const accel = dodge ? 66 : x || y ? c.acceleration : c.deceleration;
-      const k = Math.min(1, accel * tick / Math.max(eps, Math.hypot(vx, vy)));
-      s.vx += vx * k;
-      s.vy += vy * k;
-      let desired = s.facing;
-      if (s.combat) desired = s.yaw;
-      else if (x || y || dodge) desired = dodge ? Math.atan2(dodgeX, dodgeY) : Math.atan2(x, y);
-      s.facing = wrap(s.facing + clamp(wrap(desired - s.facing), -c.turn * tick, c.turn * tick));
-      advance(s, env, c, tick);
+      const fighting=s.attackTime>eps,dodging=s.dodgeTime>eps;
+      if(fighting||dodging){
+        // A held movement/jump button cannot translate the strike.
+        // Authored dodge paths are the sole exception and still sweep through collision boxes.
+        const kind=fighting?s.attackKind:s.dodgeKind;
+        const path=c.paths[kind];
+        s.vx=s.vy=0;
+        if(path&&tick>eps){
+          const elapsed=rig.durations[kind]-(fighting?s.attackTime:s.dodgeTime);
+          const old=at(path,elapsed),next=at(path,elapsed+tick);
+          const right=next[0]-old[0],front=next[1]-old[1];
+          const si=Math.sin(s.facing),co=Math.cos(s.facing);
+          s.vx=(right*co+front*si)/tick;s.vy=(front*co-right*si)/tick;
+        }
+      } else {
+        const vx=x*speed-s.vx,vy=y*speed-s.vy;
+        const accel=x||y?c.acceleration:c.deceleration;
+        const k=Math.min(1,accel*tick/Math.max(eps,Math.hypot(vx,vy)));
+        s.vx+=vx*k;s.vy+=vy*k;
+        const desired=x||y?Math.atan2(x,y):s.combat?s.yaw:s.facing;
+        s.facing=wrap(s.facing+clamp(wrap(desired-s.facing),-c.turn*tick,c.turn*tick));
+      }
+      const wasGround=s.grounded;
+      advance(s,env,c,tick);
+      if(!wasGround&&s.grounded)s.landTime=rig.durations.land||0;
+      s.landTime=Math.max(0,s.landTime-tick);
       if (s.z < c.killZ) {
         s.respawns++;
         respawn(env.checkpoint || initial);
