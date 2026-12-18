@@ -1,0 +1,39 @@
+from studio import *
+# Each elevation is cut into a separate vista, wall bays and pilasters during assembly.
+places={
+'kitchen':('grand abandoned blue enamel tiled abattoir bakehouse, black iron oven doors and copper hoods','aged broken celadon green and ivory alternating square glazed ceramic floor tiles, missing tiles revealing mortar below, scattered black grease cracks, a few dark rust stains in grout','a massive cast iron coal burning oven with orange embers under an iron vent hood, rusty pipes'),
+'basement':('Roman stone vaulted subterranean aqueduct converted into a water pumping station, fluted archways, corroded bronze pipe manifold, verdigris green and turquoise, dim lanterns, dark recessed tunnels','large chipped rectangular gray slate paving blocks with green moss, dark teal water in seams, thin damp patches and reflected bronze','wall of gigantic circular bolted rusty pipe orifices, dark pipes, pressure valves and trickling green water'),
+'foodcourt':('deserted ruined Belle Epoque shopping arcade noodle stalls, red striped shop blinds, cracked pink stained glass canopies, purple and amber signs, luminous counter windows vanishing into darkness','faded violet and ochre art deco ornamental mosaic terrazzo tiling, broad borders of plum and ivory, large geometric scallop pattern in broken small ceramic pieces set in old mortar, hairline cracks','abandoned faded striped awning fast food kiosks with smashed display cases, teal neon and silk banners'),
+'slaughter':('cathedral scale steelworks, massive hydraulic stamping rams over orange hot foundry crucibles, suspension chains, riveted steel piers, copper pipes, distant layered catwalks over darkness','massive gunmetal industrial riveted rectangular steel deck panels, channels of old oil and rust, grated welded parallel seams, iron strips and metal bolts at corners','chain hoists and black iron smelting furnace doors belching molten orange heat into a cavernous workshop behind gears'),
+'cemetery':('forbidding overgrown baroque graveyard, vaulted family tombs, stairs to gothic cathedral ruins fading into pale silver mist, wrought iron fences, cypress trees, cool lavender sky','ancient overgrown broken stone pathway, large irregular worn pale gray stone pavers and black soil, tufts of olive moss, grass growing in cracks, fallen brown and yellow leaves','overgrown wrought iron cemetery gate between crooked stone pillars, pale moonlit abbey in the mist'),
+'forest':('impenetrable old-growth forest of twisted gnarled yew trees and arched exposed roots, dense tangled mossy branches with hanging vines, dark distant trunks under bluegreen mist, pale orange fungi','tangled spreading dark gnarled tree roots embedded in deep green moss and umber soil, ochre leaf litter, patches of lichen and a few small red mushrooms, dark woodland path','ruined pagan shrine swallowed by huge roots, between black yew tree trunks with bioluminescent mushrooms, layers of shadowy distant trees'),
+'ash':('catacombs of the ashen dead, three enormous gothic brick cremation kilns below charred rib vaults, iron grilles, distant layers of smoke, smoldering crimson light','charcoal broken slate and soot covered ancient blackened bricks, scattered grey ash over fragments of charred bones, occasional very thin rusty red fissure','broken arched chimney flues and a sealed crypt with charred columns red fire shining through cracks'),
+'circuit':('drowned electrical powerhouse in deep undersea ruins, barnacle crusted steel pylons, endless hanging power cables, emerald glow and broken switchboards in flooded blue fog','blue green corroded parallel copper power rails and slender wires embedded in dark teal flooded rough metal floor plates, pools of iridescent reflective water','hanging tangles of cables braided around corroded turquoise transformer banks against distant flooded substations'),
+'mirror':('broken cathedral entirely built of tall silver mirror shards in a violet abyss, reflecting distant distorted lancet windows in fractured crystal pillars, prismatic silver light','mirrored lavender silver mosaic floor, large polygonal irregular dark purple slabs of smoky reflective cracked glass, delicate silver veins, muted violet and cold blue reflections','twisted silver arches made of angular blades of purple obsidian, shattered reflective fragments receding to infinity'),
+'heart':('eldritch cavern built of living red muscle fibers and twisting climbing arteries, gigantic pale rib arches surrounding a dark beating heart suspended by crimson tendons, dark wine and warm ivory','ancient burgundy sinewy living membrane, dark red veins intertwined beneath layers of smoky aubergine tissue, intricate but restrained mottled maroon surface','colossal chamber of tangled vessels and spine pillars with red heart shaped seed pod glowing from within crimson silk tendrils')}
+rooms={
+'kitchen':('forgotten pantry crammed with towering crooked oak shelves and jars of spoiled preserves, tarnished kettles, amber candle, immense copper stockpot','aged honey brown worn oak parquet boards, spilled flour and dark stains'),
+'basement':('sealed maintenance vault of brass pipes, huge circular pressure hatch in steel riveted wall, steam gauge, cyan lights','square reinforced concrete slabs with a narrow ochre safety stripe, parallel iron grilles and damp moss'),
+'foodcourt':('closed staff service room, ghostly pink lit retro vending machine between ranks of old metal lockers, abandoned coffee station','cracked rose and pale grey hexagonal linoleum, faded café floor with dusty fragments, dark seams'),
+'slaughter':('abandoned inspection cell, large rusted stamping press in a row of copper wire mesh cages with numbered hooks, yellow hot lamps','charcoal iron tread plates mixed with oxidized copper grates, riveted channels stained with black oil'),
+'cemetery':('nameless crypt, medieval carved stone sarcophagus flanked by crumbling pillars below arched niches with urns, beeswax candles and roots, pale blue mist','deep blue marble mortuary slab floor, ancient worn ivory intertwined knotwork inlay and cracks, scattered dry leaves'),
+'forest':('buried hollow under an enormous tree, illuminated orange seed core held within an altar of tangled roots, mushrooms, dense luminous moss and cobwebs','dark peat, brown rotting wood fibers, peeling bark, amber leaf litter and underground rootlets with moss')}
+elevation='strict straight-on frontal elevation, panoramic flat cutaway background for 2D platform game, asymmetric row of connected structures completely filling frame from side to side, vertical columns and horizontal lintels, minimal ground, '
+surface='orthographic directly overhead close up photo scan of flat seamless material, 2D RPG game tileable floor texture, flat even light, fills entire frame edge to edge, no horizon no objects, '
+def job(key,i,room=False,variant='A'):
+ info=(rooms if room else places)[key]
+ name=('room-' if room else '')+key
+ seed=(417500 if room else 306800)+100*i
+ if variant=='floor':return run(name+'-floor',root/'04_Textures',text=surface+info[1],seed=seed+3,w=1024,h=1024,n=24)
+ if variant=='A' and key=='kitchen' and not room:return concept/'kitchen-A.png'
+ prompt=info[0] if variant=='A' else (info[0]+', intricate decayed door and a recessed shelving bay, close up' if room else info[2])
+ ip={} if variant=='A' else dict(ip='style transfer',ref=concept/(name+'-A.png'),weight=.68)
+ return run(name+'-'+variant,text=elevation+prompt,seed=seed+(1 if variant=='A' else 2),w=1216 if variant=='A' else 1152,h=704 if variant=='A' else 640,n=24 if variant=='A' else 20,**ip)
+if __name__=='__main__':
+ for variant in sys.argv[1:]:
+  for room,group in [(False,places),(True,rooms)]:
+   for i,key in enumerate(group):
+    try:job(key,i,room,variant)
+    except Exception as e:
+     print('Failed',key,e,flush=True)
+     if 'Connection' in str(e) or '10061' in str(e):raise

@@ -3274,7 +3274,7 @@ function drawPassageCacheRoute(g,route,view){
   const near=Math.hypot(player.x-p.x,player.y-p.y)<=34&&mazeCanHit(player.x,player.y,p.x,p.y);
   g.save();g.translate(p.x,p.y);g.globalAlpha=near?.9:.54;
   const opening=entry&&!route.blocked&&!reduceMotion&&horrorFx&&livingQuality!=='off'?Math.min(3,Math.floor(route.hold*4/.65)):0;
-  const painted=sideModule(g,drSecretIds.indexOf(route.map),2+opening,-21,-13,42,26);
+  const painted=worksHatch(g,route.map,opening)||sideModule(g,drSecretIds.indexOf(route.map),2+opening,-21,-13,42,26);
   if(!painted&&!(drSecretReady()&&drSecretSeam(g,route.map,entry?1:-1,near))){
    passageP(g,ink,[-12,3,-8,-5,7,-5,12,0,9,5,-9,5]);
    passageP(g,mid,[-9,2,-7,-4,7,-4,10,0,8,3,-8,3]);
@@ -9079,7 +9079,8 @@ function nightMapPreload(){
  for(const id of Object.keys(nightMapThemes)){
   const keys=nightMapFiles[id];let pending=keys.length;
   function settle(){if(--pending!==0)return;nightMapReady[id]=keys.every(k=>nightMapArt[k]);
-   if(nightMapReady[id]){if(terrainCache?.id===id)terrainCache=null;terrainThumbs.delete(id);}
+   if(terrainCache?.id===id)terrainCache=null;
+   if(nightMapReady[id])terrainThumbs.delete(id);
   }
   for(const key of keys){const im=new Image();im.decoding='async';im.onload=()=>{if(im.naturalWidth)nightMapArt[key]=im;settle()};im.onerror=settle;im.src='assets/concept/nightwork-maps/'+key+'.webp';}
  }
@@ -9108,7 +9109,7 @@ function nightMapPlan(id){
  for(let z=0;z<zones.length;z++){
   const [cx,cy,rx,ry]=zones[z],ax=cx*32,ay=cy*32,H=ry*32,W=rx*32;
   for(let n=0;n<q.items[z].length;n++){
-   const k=prefix+'-'+q.items[z][n],im=nightMapArt[k];if(!im)continue;
+   const k=prefix+'-'+q.items[z][n],im=nightMapArt[k];if(!im&&!nightMapPlacementSizes[k])continue;
    const [sourceW,sourceH]=nightMapPlacementSizes[k]||[im.naturalWidth,im.naturalHeight];
    let best=null,score=Infinity;
    for(const maxW of (n===0?[181,145,112,86,60]:[137,107,82,60])){
@@ -10663,14 +10664,276 @@ function dxAir(g,id,view,time){
  g.restore();
 }
 
+// Environment Studio V2. A terrain and a side chamber each hold one decoded kit.
+// The previous artwork remains the fallback while bytes are in flight or corrupt.
+const worksPalette={
+ kitchen:['#efa357','#6eaca7',392],basement:['#69c8ba','#bc813e',472],
+ foodcourt:['#e07298','#e0ac66',524],slaughter:['#ed792d','#698b96',432],
+ cemetery:['#a4b9e8','#839349',396],forest:['#8bb87a','#36797b',508],
+ ash:['#f37732','#a44d3b',414],circuit:['#58c8cf','#3984b6',464],
+ mirror:['#b79eff','#729bde',512],heart:['#dc4b55','#913861',528]
+};
+const worksSlots={};
+window.addEventListener('online',()=>{
+ for(const slot of Object.keys(worksSlots)){
+  const {image:img,width,height}=worksSlots[slot];
+  if(img.complete&&(img.naturalWidth!==width||img.naturalHeight!==height))delete worksSlots[slot];
+ }
+});
+function worksImage(id,slot='arena',width=1152,height=1536){
+ let asset=worksSlots[slot];
+ if(asset?.id!==id){
+  const image=new Image();
+  image.decoding='async';
+  asset=worksSlots[slot]={id,image,width,height};
+  image.src='./assets/environment-v2/'+id+'.webp';
+ }
+ const img=asset.image;
+ return img.complete&&img.naturalWidth===width&&img.naturalHeight===height?img:null;
+}
+function worksMachine(g,type,x,y,w,h,t){
+ const img=worksImage(type,type,1152,672);if(!img)return false;
+ const rate=type==='press'?6:12,scale=Math.min(w/288,h/224);
+ const stride=livingQuality==='low'?2:1,frame=Math.floor(t*rate/stride)*stride%12;
+ g.drawImage(img,frame%4*288,Math.floor(frame/4)*224,288,224,x-144*scale,y-216*scale,288*scale,224*scale);
+ return true;
+}
+function worksHatch(g,map,frame){
+ const img=worksImage('hatches','hatches',512,576);
+ if(!img)return false;
+ g.drawImage(img,frame*128,drSecretIds.indexOf(map)*96,128,96,-26,-24,52,39);
+ return true;
+}
+// Merge continuous edges before slicing the elevations. One long lintel can
+// bridge many collision cells. The mask is read only, including open shortcuts.
+function worksEdges(cells){
+ const runs=[new Map(),new Map(),new Map(),new Map()];
+ for(const [x,y,n,s,w,e,width,height] of cells){
+  if(n)add(0,y,x,width);if(s)add(1,y+height,x,width);
+  if(w)add(2,x,y,height);if(e)add(3,x+width,y,height);
+ }
+ function add(side,line,start,size){
+  const list=runs[side];let spans=list.get(line);
+  if(!spans){spans=[];list.set(line,spans);}
+  const end=spans.at(-1);
+  if(end&&end[0]+end[1]===start)end[1]+=size;
+  else spans.push([start,size]);
+ }
+ return runs;
+}
+// Flush inlays follow the work areas, aisles, flooded channels and earth paths.
+// A single secondary scan carries its own broken alpha edge, baked at packing time.
+const worksInlays={
+ kitchen:[[348,286,584,395],[878,226,425,352],[1175,760,774,465],[2151,400,646,350],[1770,1192,814,425],[380,1112,560,365],[2058,845,315,515]],
+ basement:[[543,326,788,382],[1100,602,707,340],[1742,709,884,287],[2064,1006,630,437],[564,1120,505,362]],
+ foodcourt:[[486,379,520,510],[1251,726,948,884],[2053,1116,544,546],[2276,321,426,430]],
+ slaughter:[[450,420,603,287],[1258,680,1190,355],[2140,600,572,302],[1177,1178,880,288],[480,990,472,637]],
+ cemetery:[[368,642,492,830],[886,863,727,477],[1325,686,494,431],[1746,396,566,410],[2072,690,547,813],[1126,1066,910,313]],
+ forest:[[378,727,506,992],[757,600,719,406],[1310,748,807,574],[1583,935,536,398],[2047,704,576,983],[1463,280,1015,442],[800,1197,938,357]],
+ ash:[[535,534,528,634],[906,614,568,365],[1289,445,480,425],[1341,871,512,311]],
+ circuit:[[511,459,504,576],[940,540,799,481],[1551,466,537,362],[1389,929,830,343]],
+ mirror:[[530,457,714,563],[969,540,439,547],[1479,359,639,327],[1476,883,468,681],[692,1034,728,359]],
+ heart:[[458,486,551,797],[926,510,724,616],[1466,471,640,658],[1752,863,581,446],[1139,1103,899,412]]
+};
+function worksKit(id,slot='arena'){
+ const kit=worksImage(id,slot);
+ worksImage('wings','wings',1024,768);
+ // Start both requests together. A failed cutout sheet cannot block the painted world.
+ return worksSlots.wings.image.complete?kit:null;
+}
+const worksProfiles={kitchen:[0,59],basement:[1,95],foodcourt:[2,188],slaughter:[3,204],
+ cemetery:[4,111],forest:[5,158],ash:[6,66],circuit:[7,89],mirror:[8,104],heart:[9,183]};
+function worksWings(g,id,edges){
+ const img=worksImage('wings','wings',1024,768);if(!img)return;
+ const [part,size]=worksProfiles[id];
+ function place(x,y,z,span){
+  const n=part===5&&z>.45?11:part===4&&span>200&&z<.42?10:part;
+  const w=(n===10?92:size)*(.83+.25*z);
+  dxLight(g,'#0c0914',x,y-2,w*.56,13,.92);
+  g.drawImage(img,n%4*256,Math.floor(n/4)*256,256,256,x-w/2,y-w+2,w,w);
+ }
+ for(const [y,spans] of edges[0])for(const [x,w] of spans){
+  if(w<size*.8)continue;
+  const count=Math.max(1,Math.floor(w/(size+194)));
+  for(let i=0;i<count;i++){
+   const z=terrainHash(x+i,y,501);
+   place(x+w*(i+.22+z*.55)/count,y-1,z,w);
+  }
+ }
+ // Alternate tree and grave silhouettes down the near sides, inside the solid mask.
+ if(id==='forest'||id==='cemetery')for(const s of [2,3])for(const [x,spans] of edges[s]){
+  for(const [y,h] of spans)for(let k=60;k<h;k+=132){
+   const z=terrainHash(x,y+k,791);
+   place(x+(s===2?-1:1)*(16+18*z),y+k,z,h);
+  }
+ }
+}
+function worksSet(g,id,img,bounds,rect,floor,cells,room=false){
+ const [warm,cool,unit]=worksPalette[id],natural=!room&&['forest','cemetery','mirror','heart'].includes(id);
+ const [x0,y0,width,height]=rect,edges=worksEdges(cells);
+ const ink='#0b0c16';
+ g.save();g.imageSmoothingEnabled=true;
+ // Recesses extend behind boundaries, with a second facade scale closer to the floor.
+ const vistaW=natural?478:343,vistaH=natural?276:207;
+ for(let y=y0;y<y0+height;y+=vistaH)for(let x=x0;x<x0+width;x+=vistaW)
+  g.drawImage(img,768,0,384,384,x,y,vistaW+.5,vistaH+.5);
+ g.save();const outside=new Path2D();outside.rect(x0,y0,width,height);outside.addPath(floor);g.clip(outside,'evenodd');
+ for(const [y,spans] of edges[0])for(const [x,w] of spans){
+  if(natural&&w<92)continue;
+  const size=room?105:natural?135:98;
+  const count=Math.max(1,Math.round(w/(room?270:214)));
+  const len=w/count;
+  for(let i=0;i<count;i++){
+   const X=x+i*len,z=terrainHash(X,y,731),h=room?size:Math.round(size*(.77+.22*z));
+   const sw=Math.min(1152,Math.round((len+6)*384/h)),sx=Math.floor((1152-sw)*terrainHash(y,X,739));
+   const sy=768+(room&&i===Math.floor(count/2)?0:(i+Math.round(y/32))%2)*384;
+   if(natural){
+    g.drawImage(img,0,sy,1152,384,X-36,y-h,len+72,h);
+    continue;
+   }
+   g.drawImage(img,sx,sy,sw,384,X-2,y-h,len+4,h);
+   refinedWorldShade(g,X-2,y-h,len+4,h*.3,0,ink,'ac');
+   if(len>68){
+    // Recessed jamb between adjacent shop fronts, vent bays and crypt doors.
+    g.drawImage(img,23+Math.floor(z*1060),1157,45,366,X-4,y-h,9,h);
+    refinedWorldShade(g,X+4,y-h,11,h,2,ink,'b0');
+   }
+  }
+  if(!natural)g.drawImage(img,432,1104,384,28,x,y-5,w,5);
+  refinedWorldShade(g,x,y-11,w,11,1,ink,'bf');
+ }
+ for(const [y,spans] of edges[1])for(const [x,w] of spans){
+  if(natural)continue;
+  for(let p=0;p<w;p+=142){
+   const len=Math.min(142,w-p),v=terrainHash(x+p,y,999);
+   g.drawImage(img,Math.floor(690*v),768+Math.floor(112*v),Math.ceil(len*3),148,x+p,y,len,36);
+  }
+  refinedWorldShade(g,x,y,w,42,1,ink,'de');
+ }
+ for(const side of [2,3])for(const [x,spans] of edges[side])for(const [y,h] of spans){
+  if(natural)continue;
+  const x1=side===2?x-32:x;
+  for(let p=0;p<h;p+=112){
+   const len=Math.min(h-p,112);
+   g.drawImage(img,Math.floor(terrainHash(y+p,x,727)*984),1152,135,len*3,x1,y+p,32,len);
+  }
+  refinedWorldShade(g,x1,y,32,h,side,ink,'de');
+ }
+ if(!room){
+  if(id==='mirror'||id==='ash')portalRockLip(g,id,cells);
+  if(id==='heart')heartLip(g,cells);
+  worksWings(g,id,edges);
+ }
+ g.restore();
+ // One unbroken material field across every passage. The repeating unit is
+ // assembled from a seam-cut painting, never from a grid of colour stamps.
+ g.save();g.clip(floor);
+ const {l,t,r,b}=bounds;
+ const u=room?Math.round(unit*.83):unit;
+ for(let y=t;y<b;y+=u)for(let x=l;x<r;x+=u)g.drawImage(img,0,0,768,768,x,y,u+.45,u+.45);
+ if(!room)for(const [x,y,w,h] of worksInlays[id]){
+  // Keep the size of leaves, joints and treads independent of the patch length.
+  const limit=id==='cemetery'?206:id==='foodcourt'?329:id==='forest'?490:412;
+  const cols=Math.ceil(w/limit),rows=Math.ceil(h/limit);
+  const sx=w/cols*1.14,sy=h/rows*1.14;
+  for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
+   const shift=terrainHash(x+i,y+j,48);
+   g.save();g.translate(x+(i-(cols-1)/2)*sx*.64,y+(j-(rows-1)/2)*sy*.64);
+   g.scale(shift<.5?-1:1,shift<.22||shift>.77?-1:1);
+   if(natural)g.rotate(shift*3);
+   g.globalAlpha=id==='slaughter'?.48:id==='cemetery'?.78:.86;
+   g.drawImage(img,768,384,384,384,-sx/2,-sy/2,sx,sy);g.restore();
+  }
+ }
+ for(const [y,spans] of edges[0])for(const [x,w] of spans){
+  refinedWorldShade(g,x,y,w,30,0,ink,'ae');
+  if(w>75){
+   const len=w>385?3:1;
+   for(let j=0;j<len;j++){
+    const xx=x+w*(j+.45)/len;
+    dxLight(g,j%2?cool:warm,xx,y+4,Math.min(w*.62,129),77,.37);
+    // Faint broken reflection directly under its supporting bay.
+    if(id==='basement'||id==='circuit'||id==='mirror'||id==='foodcourt'){
+     g.save();g.globalAlpha=id==='mirror'?.16:.11;g.translate(xx,y);g.scale(1,-1);
+     g.drawImage(img,179,899,728,239,-62,-46,124,46);g.restore();
+    }
+   }
+  }
+ }
+ for(const [y,spans] of edges[1])for(const [x,w] of spans)refinedWorldShade(g,x,y-13,w,13,1,ink,'99');
+ for(const s of [2,3])for(const [x,spans] of edges[s])for(const [y,h] of spans)refinedWorldShade(g,s===2?x:x-15,y,15,h,s,ink,s===2?'9a':'71');
+ if(room){
+  const center=(l+r)/2;
+  dxLight(g,warm,center,t+25,188,128,.42);dxLight(g,cool,center,(t+b)/2,306,153,.22);
+ }
+ g.restore();g.restore();
+}
+function worksArena(g,id,img){
+ useMaze(id);
+ const bounds={l:0,t:0,r:world.w,b:world.h};
+ const cells=[],floor=dxPath(0,0,world.w,world.h,(x,y)=>mazeCell(x/32,y/32));
+ for(let j=0;j<mazeRows;j++)for(let i=0;i<mazeCols;i++){
+  if(mazeCell(i,j)&&(!mazeCell(i,j-1)||!mazeCell(i,j+1)||!mazeCell(i-1,j)||!mazeCell(i+1,j)))
+   cells.push([i*32,j*32,!mazeCell(i,j-1),!mazeCell(i,j+1),!mazeCell(i-1,j),!mazeCell(i+1,j),32,32]);
+ }
+ worksSet(g,id,img,bounds,[0,0,world.w,world.h],floor,cells);
+ // Keep the installed fixtures whose existing FX and interactive positions are authored together.
+ const props=id==='kitchen'?(kitchenFullNorthPlans=kitchenFullPlan()):
+  id==='basement'?(basementFullPlacements=basementFullPlan()):
+  id==='foodcourt'?(mallFullPlacements=mallFullPlan()):nightMapPlan(id);
+ g.save();g.imageSmoothingEnabled=true;
+ if(id==='kitchen')kitchenServiceWall(g,props,0,0,world.w,world.h);
+ for(const p of props){
+  const k=p.key||p.k;
+  const tex=id==='kitchen'?kitchenFullSprite(k)?.img:id==='basement'?basementFullArt[k]:
+   id==='foodcourt'?mallFullArt[k]:nightMapArt[k];
+  // The press has one owner even if the sheet decodes after the terrain.
+  if(k==='factory-piston'){
+   nrContact(g,p.x+p.w/2,p.y+p.h-2,p.w*.91,12,.76);
+   continue;
+  }
+  if(k==='sewer-gate')seamSewerGate(g,tex,p);
+  else setScenery(g,tex,id,p.x,p.y,p.w,p.h,p.facing,id==='forest'?.96:id==='cemetery'?.64:0);
+  if(id==='cemetery'&&/mausoleum|bellgate|sepulchre/.test(k))seamYardFoot(g,p);
+ }
+ g.restore();
+}
+function worksChamber(g,set,a,x,y,w,h,img){
+ const {l,t,r,b}=a,floor=new Path2D();floor.rect(l,t,r-l,b-t);
+ worksSet(g,drSecretIds[set.id],img,a,[x,y,w,h],floor,[[l,t,true,true,true,true,r-l,b-t]],true);
+ const cx=(l+r)/2;
+ g.drawImage(img,768,384,384,384,cx-68,t-102,136,100);
+ for(const side of [-1,1])refinedWorldShade(g,cx+(side<0?-68:48),t-102,20,100,side<0?2:3,'#0e1016','ce');
+}
+function worksMotion(g,id,view,t){
+ if(terrainCache?.id!==id||!terrainCache.kit)return;
+ if(id==='slaughter'){
+  for(const p of nightMapPlacement.get(id)?.props||[]){
+   if(p.k!=='factory-piston'||!fixtureVisible(p.x+p.w/2,p.y+p.h/2,112,view))continue;
+   if(!worksMachine(g,'press',p.x+p.w/2,p.y+p.h,p.w,p.h,t))
+    setScenery(g,nightMapArt[p.k],id,p.x,p.y,p.w,p.h,p.facing);
+  }
+ }else if(id==='kitchen'||id==='basement'){
+  const props=id==='kitchen'?kitchenFullNorthPlans:basementFullPlacements;
+  for(const p of props){
+   if(!['oven-bank','generator','pressure-bank'].includes(p.key)||!fixtureVisible(p.x,p.y,128,view))continue;
+   const X=p.x+p.w*.5,Y=p.y+4;
+   if(!mazePoint(X,Y-14))worksMachine(g,'fan',X,Y,39,30,t);
+  }
+ }
+}
 function getTerrain(id){
  const density=sceneryDensity();
- if(terrainCache?.id===id&&terrainCache.density===density)return terrainCache.canvas;
+ const kit=worksKit(id);
+ if(terrainCache?.id===id&&terrainCache.density===density&&terrainCache.kit===kit)return terrainCache.canvas;
  // Only one main arena cached. Static pixels never share the combat raster's logical scale.
  const cv=document.createElement('canvas');cv.width=Math.ceil(world.w*density);cv.height=Math.ceil(world.h*density);
  const g=cv.getContext('2d',{alpha:false});g.scale(cv.width/world.w,cv.height/world.h);
+ if(kit){worksArena(g,id,kit);districtFloor(g,id,0,0,world.w,world.h);dxArenaFront(g,id,0,0,world.w,world.h);wallworkFloorContact(g,id,0,0,world.w,world.h);if(id==='forest')forestSoilJoin(g);}
+ else{
  g.imageSmoothingEnabled=density>1;paintTerrain(g,id,0,0,world.w,world.h);districtFloor(g,id,0,0,world.w,world.h);directorPaintMaterial(g,id,0,0,world.w,world.h);dxArenaFront(g,id,0,0,world.w,world.h);wallworkFloorContact(g,id,0,0,world.w,world.h);if(id==='forest')forestSoilJoin(g);
- terrainCache={id,canvas:cv,density};return cv;
+ }
+ terrainCache={id,canvas:cv,density,kit};return cv;
 }
 function mapThumbnail(id){
  if(terrainThumbs.has(id))return terrainThumbs.get(id);
@@ -11310,6 +11573,7 @@ function livingPaint(g,map,view,seconds,p,b,w,less,fx){
  livingStats.seen=livingStats.drawn=livingStats.invalid=0;livingStats.stage=livingStage(w);
  if(mazeGeometryId!==map)return;
  if(livingQuality==='off'){less=true;fx=false;}
+ worksMotion(g,map,view,less||!fx?0:livingMotionTime(seconds));
  const low=livingQuality==='off'||livingQuality==='low'||(livingQuality==='auto'&&livingCoarse.matches);
  const list=livingRegistry[map]||[];
  let count=0,emitters=low?2:5;
@@ -12685,6 +12949,10 @@ function makeMenu(){
  const cc=document.getElementById('charChoices');cc.innerHTML='';document.getElementById('recordLine').textContent=recordText(loadRecord());
  for(const ch of chars){const d=document.createElement('button');d.type='button';d.className='choice'+(ch.id===selectedChar?' sel':'');d.style.setProperty('--accent',ch.color);d.setAttribute('aria-pressed',String(ch.id===selectedChar));d.innerHTML=`<b>${locName(ch)}</b>`;const portrait=document.createElement('canvas');portrait.width=64;portrait.height=56;portrait.className='heroPortrait';portrait.setAttribute('aria-hidden','true');portrait.dataset.conceptHero=ch.id;paintConceptHeroTile(portrait,ch.id);d.prepend(portrait);if(!heroPlayable(ch,meta,journal,coop||onlineMode)){d.classList.add('heroLocked');d.disabled=true;const note=document.createElement('small');note.textContent=ch.unlock&&(coop||onlineMode)?L('Solo only','Только соло'):heroLockText(ch);d.append(note)}d.onclick=()=>{if(!heroPlayable(ch,meta,journal,coop||onlineMode))return;selectedChar=ch.id;if(campaignMode&&!coop&&!onlineMode)selectedMap=storyFor(ch.id).maps[0];saveMenuSelection();makeMenu();cc.querySelector('.sel')?.focus({preventScroll:true})};cc.appendChild(d)}
  const modeBox=document.getElementById('modeChoices');if(modeBox){modeBox.innerHTML='';const modes=[{id:'solo',title:L('Endless survival','Бесконечное выживание'),desc:T('modeOneDesc')+' · '+L('Portals after waves 25, 50, 75 and 100','Порталы после волн 25, 50, 75 и 100')},{id:'local',title:T('twoPlayers'),desc:T('modeTwoDesc')},{id:'online',title:T('onlinePlayers'),desc:T('onlineDesc')}];for(const md of modes.filter(q=>q.id!=='online'||ONLINE_COOP_ENABLED)){const d=document.createElement('button');d.type='button';d.className='modeChoice'+((md.id==='solo'&&!campaignMode&&!coop&&!onlineMode)||(md.id==='campaign'&&campaignMode&&!coop&&!onlineMode)||(md.id==='local'&&coop&&!onlineMode)||(md.id==='online'&&onlineMode)?' sel':'');d.setAttribute('aria-pressed',String(d.classList.contains('sel')));d.innerHTML=uiPixelIcon(md.id==='campaign'?'solo':md.id)+`<div class="modeCopy"><b>${md.title}</b><p>${md.desc}</p></div>`;d.onclick=()=>{if(md.id!=='online'&&onlineMode&&(netConn||peer))disconnectOnline(L('Left the room','Выход из комнаты'));campaignMode=md.id==='campaign';onlineMode=md.id==='online';coop=md.id==='local'||md.id==='online';if(campaignMode){selectedMap=storyFor(selectedChar).maps[0];saveMenuSelection()}document.getElementById('onlinePanel').style.display=onlineMode?'block':'none';makeMenu();modeBox.querySelector('.sel')?.focus({preventScroll:true})};modeBox.appendChild(d)}const p2=document.getElementById('modeP2Info');if(p2)p2.textContent=coop&&!onlineMode?T('p2Info')+' · '+locName(chars.find(c=>c.id===otherCharId())):(onlineMode?'ONLINE: '+(netRoom||L('No room')):'')}
+ if(state==='menu'){
+  delete worksSlots.side;
+  worksKit(selectedMap);
+ }
  const mc=document.getElementById('mapChoices');mc.innerHTML='';
  for(const m of maps){const d=document.createElement('button');d.type='button';d.className='choice'+(m.id===selectedMap?' sel':'');d.style.setProperty('--accent',m.accent);d.style.setProperty('--card',m.tile);d.setAttribute('aria-pressed',String(m.id===selectedMap));d.innerHTML=`<b>${locName(m).split(' — ')[0]}</b>`;const thumbnail=document.createElement('canvas');thumbnail.width=160;thumbnail.height=90;thumbnail.className='mapPortrait';thumbnail.setAttribute('aria-hidden','true');menuArtwork(()=>thumbnail.getContext('2d').drawImage(mapThumbnail(m.id),0,0));d.prepend(thumbnail);d.onclick=()=>{selectedMap=m.id;saveMenuSelection();makeMenu();mc.querySelector('.sel')?.focus({preventScroll:true})};mc.appendChild(d)}
  refreshCampaignModeCard();const guide=document.getElementById('storyGuide');guide.hidden=!campaignMode||coop||onlineMode;guide.textContent=SU(14)+'\n'+SU(15)+'\n'+L('Optional story rooms open after waves 3, 8 and 13.','Сюжетные тайные комнаты открываются после волн 3, 8 и 13.');applyLanguageStatic();renderCheckpointMenu();
@@ -13647,7 +13915,13 @@ function refinedChamberDraw(g,S,key,x,y,w,h){
  const body=key==='prop'||key==='base'||key==='lid'||key==='shaft'||key==='ram';
  g.drawImage(body?setCutout(img,id,null,id==='forest'&&key==='prop'?.70:0)||img:img,x,y,w,h);
 }
-function refinedChamberSelected(spec){const set=nightChamberSet(spec);if(set)refinedChamberLoad(set.id);}
+function refinedChamberSelected(spec){
+ const set=nightChamberSet(spec);
+ if(set){
+  worksImage('room-'+drSecretIds[set.id],'side');
+  refinedChamberLoad(set.id);
+ }
+}
 function refinedChamberFloor(g,a,set){
  const n=set.id,S=refinedChambers[n],W=[43,57,38,44,55,51][n],H=[31,36,31,34,35,38][n],dark=set.colors[1];
  g.save();g.beginPath();g.rect(a.l,a.t,a.r-a.l,a.b-a.t);g.clip();
@@ -13775,13 +14049,15 @@ function refinedChamberProps(g,set,index,t,near){
 
 function nightRoomCanvas(d,set){
  refinedChamberLoad(set.id);const refined=refinedChambers[set.id].ready,density=sceneryDensity(true);
- const bayArt=sideArchitectureReady();
- let cached=nightChamberCache.get(d);if(cached&&cached.refined===refined&&cached.bayArt===bayArt&&cached.density===density&&cached.depthArt===!!dxAtlas.naturalWidth)return cached;
+ const bayArt=sideArchitectureReady(),kit=worksImage('room-'+drSecretIds[set.id],'side');
+ let cached=nightChamberCache.get(d);if(cached&&cached.kit===kit&&(kit||cached.refined===refined)&&cached.bayArt===bayArt&&cached.density===density&&(kit||cached.depthArt===!!dxAtlas.naturalWidth))return cached;
  const a={l:arena.l,r:arena.r,t:arena.t,b:arena.b},x=a.l-156,y=a.t-109;
  const w=a.r-a.l+312,h=a.b-a.t+205;
  const canvas=document.createElement('canvas');canvas.width=Math.ceil(w*density);canvas.height=Math.ceil(h*density);
  const gg=canvas.getContext('2d',{alpha:false});gg.scale(canvas.width/w,canvas.height/h);gg.translate(-x,-y);
  const {r,l}=nightRoomBrush(gg),[ink,dark,base,mid,rim,dim]=set.colors;
+ if(kit)worksChamber(gg,set,a,x,y,w,h,kit);
+ else{
  r(ink,x,y,w,h);
  if(refined){refinedChamberFloor(gg,a,set);refinedChamberWall(gg,a,set);gg.save();if(set.id===1||set.id===2)gg.globalAlpha=.64;refinedChamberInserts(gg,a,set);gg.restore()}else{
  nightRoomGround(gg,a,set);nightRoomWall(gg,a,set);
@@ -13842,7 +14118,8 @@ function nightRoomCanvas(d,set){
   }
   gg.restore();
  }
- cached={canvas,x,y,w,h,refined,bayArt,density,depthArt:!!dxAtlas.naturalWidth,distantArt:distantArchitecture833.naturalWidth||distantArchitecture833Idle.naturalWidth,rimArt:!!portalRimAtlas.naturalWidth};nightChamberCache.set(d,cached);return cached;
+ }
+ cached={kit,canvas,x,y,w,h,refined,bayArt,density,depthArt:!!dxAtlas.naturalWidth,distantArt:distantArchitecture833.naturalWidth||distantArchitecture833Idle.naturalWidth,rimArt:!!portalRimAtlas.naturalWidth};nightChamberCache.set(d,cached);return cached;
 }
 /* Living chambers: render-only fixtures on the existing Cold Room architecture.
    References: hooks, cauldron, generator, neon, robot arms, candles, roots/eye,
@@ -14056,7 +14333,12 @@ function livingRoomFixtures(g,d,view,set){
   if(near>.15&&!d.done)livingRoomSound(d,set,x,y,false);
   g.save();g.translate(x,y);
   const showOriginal=(set.id!==5||i===2)&&(set.id!==1||i%2===0);
-  if(drSecretSideFixture(g,set.id,i,t?t*(.82+i*.11)+i*2.35:0)){}
+  if(i===2&&set.id===3&&worksMachine(g,'press',0,1,118,88,t)){
+   // Skip the old short-stroke sparks, which run on a different cycle.
+   g.restore();continue;
+  }
+  else if(i===2&&set.id===1&&worksMachine(g,'fan',0,1,104,75,t)){}
+  else if(drSecretSideFixture(g,set.id,i,t?t*(.82+i*.11)+i*2.35:0)){}
   else if(set.id===2&&i!==2)serviceSideFixture(g,set,i);
   else if(showOriginal||!setChamberMount(g,set,i))livingRoomProp(g,set,i,t?t*(.82+i*.11)+i*2.35:0,t?near:0);
   drSideRoomMotion(g,set,i,t?t*(.82+i*.11)+i*2.35:0);
@@ -14653,6 +14935,7 @@ function portalPaintingReady(i){return i?.complete&&i.naturalWidth>0}
 function portalPaintingWarm(spec){
  const tag=spec?.kind==='portal'?[25,50,75,100][spec.mark]:spec?.kind==='memory'?'memory':spec?.kind==='chamber'?'chamber':null;
  if(!tag)return;
+ if(spec.kind==='portal')worksKit(livingWorldSpecs[spec.mark].key,'side');
  if(tag==='chamber'||tag==='memory')portalPaintingLoad(sidePortraitURL);
  for(const [key,f] of Object.entries(portalPortraits))if(key.startsWith(tag+'-')){portalPaintingLoad(f.atlas);portalPaintingLoad(f.still);}
 }
@@ -24898,8 +25181,8 @@ function portalRimImage(g,key,x,y,w,h,alpha,flip){
  g.drawImage(portalRimAtlas,...portalRimRects[key],x,y,w,h);g.restore();
 }
 function paintPortalRim(g,id,l,t,w,h,cells){
- const s=portalRimMode(id),ash=id==='ash',tile=refinedWorldAssets[id],prop=refinedWorldAssets[s.form];
- const rnd=(x,y,n)=>terrainHash(x,y,n),slice=(x,y,k)=>rnd(Math.floor(x/32),Math.floor(y/32),k);
+ const s=portalRimMode(id),rnd=(x,y,n)=>terrainHash(x,y,n);
+ // Only the fallback needs the old cavern backing.
  dxRect(g,s.ink,l,t,w,h);
  // Soft, irregular cavern masses across two depths. No icon grid or repeated line art.
  for(let j=Math.floor(t/121)-1;j<=Math.ceil((t+h)/121);j++){
@@ -24910,6 +25193,11 @@ function paintPortalRim(g,id,l,t,w,h,cells){
    if(a>.33)portalRimImage(g,id+'-gate',x+80,y+27,234,100,.32+a*.15,b>.53);
   }
  }
+ portalRockLip(g,id,cells);
+}
+function portalRockLip(g,id,cells){
+ const s=portalRimMode(id),ash=id==='ash',tile=refinedWorldAssets[id],prop=refinedWorldAssets[s.form];
+ const slice=(x,y,k)=>terrainHash(Math.floor(x/32),Math.floor(y/32),k);
  for(const [x,y,a,b,c,d,ww,hh] of cells){
   if(!(a||b||c||d))continue;
   const z=slice(x,y,198),u=slice(x,y,199);
@@ -24975,6 +25263,9 @@ function heartCavern(g,l,t,w,h,cells){
    heartDecal(g,a<.49?1:0,x+97,y+37,186,100,.42+a*.14,b<.5);
   }
  }
+ heartLip(g,cells);
+}
+function heartLip(g,cells){
  for(const [x,y,a,b,c,d,ww,hh] of cells){
   if(!(a||b||c||d))continue;
   const u=terrainHash(x/32,y/32,601),v=terrainHash(x/32,y/32,641);
@@ -25147,7 +25438,7 @@ function forestSoilJoin(g,l=0,t=0,w0=world.w,h0=world.h){
  }
 }
 
-function refinedWorldBuild(d,id,bounds,campaign){
+function refinedWorldBuild(d,id,bounds,campaign,kit){
  const [ink,shade]=refinedWorldArtSets[id],atlas=refinedWorldAssets[id];
  const {l,t,r,b}=bounds,ext=campaign?112:96,w=r-l+ext*2,h=b-t+ext*2,density=sceneryDensity(campaign);
  const canvas=document.createElement('canvas');canvas.width=Math.ceil(w*density);canvas.height=Math.ceil(h*density);
@@ -25169,6 +25460,10 @@ function refinedWorldBuild(d,id,bounds,campaign){
   }
   if(run!==null){floor.rect(run,y,r-run,Math.min(32,b-y));solid.rect(run,y,r-run,Math.min(32,b-y));}
  }
+ if(kit){
+  worksSet(g,id,kit,bounds,[x0,y0,w,h],floor,cells);
+  g.save();g.clip(floor);refinedWorldFloorDetails(g,id,refinedWorldArtSets[id],bounds,mask,false);g.restore();
+ }else{
  refinedWorldBox(g,ink,x0,y0,w,h);
  g.save();g.clip(solid,'evenodd');
  if(!campaign&&id==='heart'){heartCavern(g,x0,y0,w,h,cells);refinedWorldSolidArt(g,id,campaign,refinedWorldArtSets[id],cells);}
@@ -25196,18 +25491,18 @@ function refinedWorldBuild(d,id,bounds,campaign){
   if(d0)refinedWorldShade(g,x+ww-11,y,11,hh,3,ink,'a8');
  }
  g.restore();
- const result={canvas,x:x0,y:y0,w,h,density,footingArt:sideArchitectureReady(),polishDecals:peReady(),depthArt:!!dxAtlas.naturalWidth,distantArt:distantArchitecture833.naturalWidth||distantArchitecture833Idle.naturalWidth,rimArt:!!portalRimAtlas.naturalWidth,heartArt:!!heartChasmAtlas.naturalWidth};
+ }
+ const result={kit,canvas,x:x0,y:y0,w,h,density,footingArt:sideArchitectureReady(),polishDecals:peReady(),depthArt:!!dxAtlas.naturalWidth,distantArt:distantArchitecture833.naturalWidth||distantArchitecture833Idle.naturalWidth,rimArt:!!portalRimAtlas.naturalWidth,heartArt:!!heartChasmAtlas.naturalWidth};
  refinedWorldCache.set(d,result);return result;
 }
 function refinedWorldDraw(g,d,view,id,bounds,campaign=false){
- const art=refinedWorldAssets[id];
- if(!art?.complete||!art.naturalWidth)return false;
- const s=refinedWorldArtSets[id],module=s?.[6]&&refinedWorldAssets[s[6]];
- if(module&&!module.complete)return false;
+ const kit=campaign?null:worksKit(id,'side');
+ const art=refinedWorldAssets[id],s=refinedWorldArtSets[id],module=s?.[6]&&refinedWorldAssets[s[6]];
+ if(!kit&&(!art?.complete||!art.naturalWidth||(module&&!module.complete)))return false;
  let v=refinedWorldCache.get(d);
- if(!v||(!campaign&&v.footingArt!==sideArchitectureReady())||v.density!==sceneryDensity(campaign)||v.depthArt!==!!dxAtlas.naturalWidth||v.distantArt!==(distantArchitecture833.naturalWidth||distantArchitecture833Idle.naturalWidth)||(portalRimMode(id)&&v.rimArt!==!!portalRimAtlas.naturalWidth)||(id==='heart'&&v.heartArt!==!!heartChasmAtlas.naturalWidth)||(id==='revenant'&&v.polishDecals!==peReady())){
+ if(!v||v.kit!==kit||(!campaign&&v.footingArt!==sideArchitectureReady())||v.density!==sceneryDensity(campaign)||(!kit&&(v.depthArt!==!!dxAtlas.naturalWidth||v.distantArt!==(distantArchitecture833.naturalWidth||distantArchitecture833Idle.naturalWidth)))||(portalRimMode(id)&&v.rimArt!==!!portalRimAtlas.naturalWidth)||(id==='heart'&&v.heartArt!==!!heartChasmAtlas.naturalWidth)||(id==='revenant'&&v.polishDecals!==peReady())){
   if(!campaign)useMaze(id);
-  v=refinedWorldBuild(d,id,bounds,campaign);
+  v=refinedWorldBuild(d,id,bounds,campaign,kit);
  }
  g.fillStyle=!campaign&&id==='heart'?'#1c101b':(!campaign&&portalRimMode(id))?portalRimMode(id).ink:s[0];g.fillRect(view.x-3,view.y-3,view.w+6,view.h+6);
  if(livingQuality==='low'&&v.canvas.width===v.w&&v.canvas.height===v.h){
