@@ -2649,6 +2649,30 @@ html.inGame body:has(#merchantOverlay:not([hidden])){touch-action:pan-y}
   max-height:calc(100% - 77px);margin-top:62px;
  }
 }
+
+/* Narrow touch landscape: keep the running-rift scoreboard outside the battle canvas.
+   The normal arena, portrait deck, invitation, exit and co-op retain their existing layouts. */
+@media(max-width:640px) and (orientation:landscape) and (pointer:coarse){
+ body:has(>#mobileControls.game-active:not(.coop-active)) #wrap:has(#dimensionSide:not([hidden])){
+  --dr-rift-side:calc(clamp(118px,24vw,148px) + max(8px,env(safe-area-inset-right)));
+ }
+ body:has(>#mobileControls.game-active:not(.coop-active)) #wrap:has(#dimensionSide:not([hidden])) #game{
+  left:max(0px,env(safe-area-inset-left));top:50%;
+  width:min(calc(100% - var(--dr-rift-side) - max(0px,env(safe-area-inset-left))),calc(100dvh * 1.777778));
+  height:auto;aspect-ratio:16/9;max-height:100%;
+  transform:translateY(-50%);
+ }
+ body:has(>#mobileControls.game-active:not(.coop-active)) #wrap #hud #rightHud:has(#dimensionSide:not([hidden])){
+  box-sizing:border-box;left:auto;right:max(8px,env(safe-area-inset-right));
+  top:calc(max(8px,env(safe-area-inset-top)) + 46px);
+  width:calc(var(--dr-rift-side) - max(8px,env(safe-area-inset-right)) - 6px);
+  max-width:none;padding:4px 5px;text-align:left;overflow-wrap:anywhere;
+ }
+ body:has(>#mobileControls.game-active:not(.coop-active)) #wrap #hud #rightHud:has(#dimensionSide:not([hidden])) #dimensionSide{
+  margin:2px 0;padding:2px 0;line-height:1.15;
+ }
+}
+
 /* Scale only the composed battle canvas without hard nearest-neighbour stair steps. */
 #game{image-rendering:auto}
 </style>
