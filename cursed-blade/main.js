@@ -6,7 +6,8 @@ const status=document.getElementById('status'),progress=document.getElementById(
 const runKey='cursed-blade.v1.run',bookKey='cursed-blade.v1.endings',audioKey='cursed-blade.v1.audio';
 const held=new Set(),attacks=new Set();
 let awaiting=false,dirty='',acc=0,last=0,uiScale=1,ctx,bus,fade,period=0,stamp=0;
-g=canvas.getContext('2d',{alpha:false});
+// Hint to browsers that support a low-latency canvas. The simulation still runs at 60 Hz.
+g=canvas.getContext('2d',{alpha:false,desynchronized:true})||canvas.getContext('2d',{alpha:false});
 let lastTouch=0;
 A.selected=0;
 A.touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
