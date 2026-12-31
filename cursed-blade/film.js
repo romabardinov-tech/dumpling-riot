@@ -167,7 +167,34 @@ const Film=(()=>{
         }
       });
     }
+    // Each scarf tail has a separate drag curve. Draw its two folds between
+    // articulated points rather than duplicating the whole cape.
+    function scarf(){
+      const pin=rel(-4,-26),run=name==='run',dash=name==='dash';
+      const pull=min(1.35,p.stream),fall=name==='fall'?tau:0;
+      for(let j=1;j>=0;j--){
+        const top=[],bottom=[],crease=[],length=(j?44:54)+(run?8:dash?12:0);
+        let x=pin[0],y=pin[1]+j*4;
+        const phase=t-.9*j,base=.71+.24*j-pull*.72+p.tilt*.18-(dash?.21:0);
+        for(let l=0;l<=10;l++){
+          const u=l/10;
+          const ang=base+.27*sin((run?2:1)*phase-5*u)+.25*sin(8*u-1.6*phase)*u-.24*u
+            +(dash?.11*cos(phase-3*u):0)+fall*.24;
+          const r=(j?3.5:5.4)*(1-u*.58)*(l===10?.06:1)+.26;
+          const yy=min(y,-4-r),dy=cos(ang)*r,dx=sin(ang)*r;
+          top.push([x-dx,yy-dy]);bottom.push([x+dx,yy+dy]);crease.push([x,yy+.56*sin(u*7-t)]);
+          x-=cos(ang)*length*.1;y+=sin(ang)*length*.1
+        }
+        poly([...top,...bottom.slice().reverse()],j?'#81162d':'#c92d2e',ink,1.2);
+        poly([...crease,...bottom.slice().reverse()],j?'#541628':'#81182a',null);
+        for(let m=1;m<9;m++){
+          if(m===5)continue;
+          line(...top[m],...top[m+1],j?'#b93232':'#ff7651',.84)
+        }
+      }
+    }
     function cape(){
+      if(k===0){scarf();return}
       // Each cloth or wing turns from its own shoulder pin. Drag peaks after the strike.
       const cloth=[
         [7,15,388,390,348,64,.130],[397,14,424,390,754,58,.156],
@@ -180,11 +207,11 @@ const Film=(()=>{
       const wing=k===6;
       const a=rel(wing?-11:-6,-22);
       const drag=name==='fall'?tau*.85:p.stream*(wing?.43:.56);
-      const resting=k===0?.12:k===1?-.22:wing?-.05:k===8?-.2:-.12;
+      const resting=k===1?-.22:wing?-.05:k===8?-.2:-.12;
       const pitch=resting+drag+sin(t-.67)*.098-p.tilt*.22;
       const flap=(r,q=1)=>spot(a,r,()=>g.drawImage(art.capes,x,y,w,h,(x-px)*sz,(y-py)*sz,w*sz,h*sz),q);
       if(wing)flap(pitch+.31+cos(t)*.12,.89);
-      if(k===0||k===5||k===7||k===8)flap(pitch-.24+.08*sin(t+1.6),.83);
+      if(k===5||k===7||k===8)flap(pitch-.24+.08*sin(t+1.6),.83);
       flap(pitch)
     }
     function torso(){

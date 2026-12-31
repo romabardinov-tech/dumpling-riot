@@ -16,10 +16,11 @@ function read(key){try{return localStorage.getItem(key)}catch{return null}}
 function write(key,value){
   try{if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value);return true}catch{return false}
 }
+A.pixel=read('cursed-blade.v1.pixel')!=='off';
 A.slot=Blade.restore(read(runKey));A.sound=read(audioKey)!=='off';
 try{const book=JSON.parse(read(bookKey));if(Array.isArray(book))A.records=[...new Set(book.filter(i=>[0,1,2].includes(i)))]}catch{}
 function save(){
-  if(!A.s)return;
+  if(!A.s||A.s.visit)return;
   const data=Blade.save(A.s);
   if(data){A.slot=Blade.restore(data);A.saved=write(runKey,data)}
 }
@@ -86,18 +87,24 @@ function clear(){
 }
 function page(next){
   clear();A.page=next;dirty='';acc=0;last=0;volume();
-  status.textContent=({home:'Главное меню',reel:'Флипбуки',run:A.s?Blade.objective(A.s):'',pause:'Пауза',cast:'Носители',help:'Правила',map:'Карта',result:'Итог',confirm:'Новый забег'})[next]||''
+  status.textContent=({home:'Главное меню',reel:'Флипбуки',atlas:'Вся карта',local:'Текущая локация',run:A.s?.visit?'Прогулка. '+Blade.zones[A.s.zone].name:A.s?Blade.objective(A.s):'',pause:'Пауза',cast:'Носители',help:'Правила',map:'Карта',result:'Итог',confirm:'Новый забег'})[next]||''
 }
 function launch(fresh){
   A.s=!fresh&&A.slot?Blade.restore(Blade.save(A.slot)):Blade.create((Date.now()^Math.floor(Math.random()*2147483647))>>>0);
   A.effects=[];period=0;page('run');save()
 }
+function tour(zone=0){
+  A.s=Blade.walkabout(zone);A.effects=[];page(A.page==='atlas'?'atlas':'run')
+}
 function pause(){
-  if(A.page==='run'){save();page('pause')}
+  if(A.page==='run'&&!A.s.visit){save();page('pause')}
 }
 function back(){
-  if(A.page==='run')pause();
+  if(A.page==='atlas')page('run');
+  else if(A.page==='run'&&A.s.visit){A.s=null;A.effects=[];page('home')}
+  else if(A.page==='run')pause();
   else if(A.page==='pause')page('run');
+  else if(A.page==='local')page('map');
   else if(A.page==='map')page('run');
   else if(A.page==='help')page(A.back);
   else if(A.page==='reel')page(Reel.v.origin);
@@ -115,10 +122,20 @@ function actionInput(id){
     A.sound=!A.sound;write(audioKey,A.sound?'on':'off');if(A.sound)unlock();else volume();return
   }
   if(id==='back'||id==='backBottom'){back();return}
+  if(id==='pixel'){
+    A.pixel=!A.pixel;write('cursed-blade.v1.pixel',A.pixel?'on':'off');dirty='';return
+  }
+  if(id==='tour'){tour();return}
+  if(s?.visit&&(A.page==='run'||A.page==='atlas')){
+    if(id==='nextMap'||id==='prevMap'){tour((s.zone+(id==='nextMap'?1:3))%4);return}
+    if(id==='map'||id==='view'||id==='walk'){page(A.page==='run'?'atlas':'run');return}
+    if(id!=='dash'&&id!=='attack')return
+  }
   if(id==='reel'){Reel.open(A.page);page('reel');return}
   if(A.page==='reel'){Reel.handle(id);return}
   if(id==='help'){A.back=A.page;page('help');return}
-  if(id==='resume'){page('run');return}
+  if(id==='local'||id==='inspect'){page('local');return}
+  if(id==='resume'||id==='resumeBottom'){page('run');return}
   if(id==='home'){if(A.page==='pause')save();page('home');return}
   if(id==='start'||id==='reset'){launch(id==='reset');return}
   if(id==='fresh'){page('confirm');return}
@@ -196,7 +213,12 @@ window.addEventListener('keydown',e=>{
   unlock();
   if(k==='Escape'||k==='KeyP'){back();return}
   if(A.page==='reel'){Reel.key(k);return}
-  if(k==='KeyM'&&A.page==='map'){back();return}
+  if(A.s?.visit&&(A.page==='run'||A.page==='atlas')){
+    if(/^Digit[1-4]$/.test(k)){tour(Number(k.slice(-1))-1);return}
+    if(k==='KeyM'){actionInput('view');return}
+    if(k==='BracketLeft'||k==='BracketRight'){actionInput(k==='BracketLeft'?'prevMap':'nextMap');return}
+  }
+  if(k==='KeyM'&&['map','local'].includes(A.page)){page('run');return}
   if(k==='Enter'&&A.page==='home'){launch(false);return}
   if(k==='Enter'&&A.page==='pause'){back();return}
   if(k==='Enter'&&A.page==='result'){launch(true);return}
@@ -225,6 +247,7 @@ function simulate(){
   const v=axis();
   Blade.tick(s,{...v,attack:awaiting||attacks.size>0||held.has('Space')||held.has('KeyJ')});
   awaiting=false;
+  Lands.track(s,A.effects);
   for(const e of s.events){
     fxEvents(A.effects,e);sound(e.id);
     if(e.id==='save')save();
@@ -239,7 +262,7 @@ function simulate(){
     }
     write(runKey,null);A.slot=null;page('result');return
   }
-  if(s.state==='play'&&(period+=Blade.STEP)>6){period=0;save()}
+  if(!s.visit&&s.state==='play'&&(period+=Blade.STEP)>6){period=0;save()}
 }
 function frame(now){
   const dt=last?Math.min(.10,(now-last)/1000):0;last=now;
@@ -268,7 +291,9 @@ async function boot(){
     load('media/backs.webp'),load('media/capes.webp'),
     document.fonts?.load('700 36px BladeTitle').catch(()=>{}),document.fonts?.load('16px Cabin').catch(()=>{})]);
   Object.assign(art,{cover,lands,cast,backs,capes});resize();progress.hidden=true;
-  if(new URLSearchParams(location.search).has('flipbook')){Reel.open('home');page('reel')}
+  const search=new URLSearchParams(location.search);
+  if(search.has('maps'))tour(clamp((Number(search.get('maps'))|0)-1,0,3));
+  else if(search.has('flipbook')){Reel.open('home');page('reel')}
   requestAnimationFrame(frame)
 }
 boot().catch(()=>{progress.textContent='Не удалось открыть иллюстрации. Перезагрузи игру.'})

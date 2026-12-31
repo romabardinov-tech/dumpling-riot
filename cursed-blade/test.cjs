@@ -57,6 +57,43 @@ test('Dodging out of a wind-up cancels the queued hit',()=>{
   B.tick(s,{attack:true});assert.ok(s.hero.blow);assert.ok(B.evade(s,-1,0));
   assert.equal(s.hero.blow,null);run(s,15);assert.equal(B.enemies(s)[0].hp,initial)
 });
+test('All entrances, opponents and the throne remain on the painted floor',()=>{
+  B.zones.forEach((zone,id)=>{
+    const spots=[zone.spawn,...zone.gates.map(g=>g.slice(1)),...zone.enemies.map(a=>a.slice(1))];
+    if(id===3)spots.push([603,239],[277,360],[925,363],[816,420],[338,487]);
+    for(const [x,y] of spots){
+      const [top,bottom]=B.limits(x,id);
+      assert.ok(x>=94&&x<=1106&&top<=y&&y<=bottom,zone.name+' '+x+','+y)
+    }
+    for(let x=94;x<=1106;x++){
+      const [top,bottom]=B.limits(x,id);
+      assert.ok(top>0&&top<=582&&bottom>=605&&bottom<=1200)
+    }
+  })
+});
+test('Free walking, attacking and dashing cannot commit campaign progress',()=>{
+  const existing=B.create(77);run(existing,27,()=>({x:1}));const keep=B.save(existing);
+  for(const [id,z] of B.zones.entries()){
+    const s=B.walkabout(id);assert.equal(s.zone,id);assert.equal(s.hero.k,0);
+    assert.deepEqual(B.gates(s),[]);assert.deepEqual(B.enemies(s),[]);
+    for(const [x,y] of [[1,-1],[0,1],[-1,1],[0,-1],[1,-1]]){
+      assert.ok(B.evade(s,x,y));
+      run(s,185,()=>({x,y,attack:true}));
+      const [top,bottom]=B.limits(s.hero.x,id);
+      assert.ok(s.hero.y>=top&&s.hero.y<=bottom);
+      assert.equal(s.zone,id);assert.equal(s.state,'play');
+      assert.equal(B.save(s),null);assert.equal(B.restore(JSON.stringify(s)),null)
+    }
+    assert.equal(B.save(existing),keep)
+  }
+});
+test('Every exit can be reached in walk mode without changing the map',()=>{
+  for(let id=0;id<4;id++)for(const [,x,y] of B.zones[id].gates){
+    const s=B.walkabout(id);
+    run(s,310,()=>move(s,{x,y}));
+    assert.ok(B.dist(s.hero,{x,y})<4);assert.equal(s.zone,id)
+  }
+});
 test('An offered sword goes to its chosen carrier, once',()=>{
   const s=B.create(77);assert.equal(B.take(s),false);assert.equal(s.spirits,3);
   run(s,28,()=>({x:1}));assert.equal(B.take(s),true);assert.equal(B.take(s),false);

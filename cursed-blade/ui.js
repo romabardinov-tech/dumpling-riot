@@ -1,5 +1,5 @@
 /* HUD and controls share the same logical coordinates as the canvas. */
-const A={page:'home',s:null,back:'home',buttons:[],hot:'',press:'',slot:null,sound:true,
+const A={pixel:true,page:'home',s:null,back:'home',buttons:[],hot:'',press:'',slot:null,sound:true,
   effects:[],touch:false,stick:null,records:[],saved:false,safe:{t:0,b:0,l:0,r:0}};
 const icons={
   audio:'M-12 -4 L-7 -4 L0 -10 L0 10 L-7 4 L-12 4Z M5 -6 Q12 0 5 6 M8 -10 Q19 0 8 10',
@@ -97,6 +97,7 @@ function home(){
     const hover=button('fresh','Начать заново',x-92,yy-18,184,36);
     label('Начать заново',x,yy,14,hover?bone:muted,'center')
   }
+  mapChip('tour','Прогулка',pad+61,A.safe.t+34,122,'map');
   Reel.link(W-pad-117,A.safe.t+34);
   roundBtn('sound','Звук',W-pad-20,A.safe.t+34,A.sound?'audio':'quiet');
   if(!portrait&&!(short&&A.slot)){
@@ -187,7 +188,7 @@ function controls(s){
       label(t,px+13,py,13,bone,'center','mono')
     }
     label('Движение',x+103,bot-14,15,muted);
-    label('M  ·  Карта',x+103,bot+8,12,gold)
+    label(s.visit?'1–4  ·  Локации':'M  ·  Карта',x+103,bot+8,12,gold)
   }
   function orb(id,x,y,rad,ic,text,key,t,cd,c=gold,enabled=true){
     const title=[text,key].join(' ');
@@ -207,6 +208,12 @@ function controls(s){
     g.shadowColor='#030307';g.shadowBlur=5;
     label(text,x,y+rad+(A.touch?14:22),id==='attack'&&!A.touch?13:12.5,bone,'center','text',portrait?62:93);
     g.restore()
+  }
+  if(s.visit){
+    const y=by-(short?68:77);
+    orb('dash',bx-139,y+4,30,'dodge','Рывок','Shift',s.dashCD,1.45*Blade.energy(s));
+    orb('attack',bx-44,y,39,'blade','Удар','Пробел',0,1,'#ffcb94');
+    return
   }
   if(A.touch){
     const x=bx-46,y=by-(short?68:77);
@@ -273,10 +280,120 @@ function pausePage(s){
   action('help','Правила',cx,y+(short?38:121),278,short?43:50);
   action('home','В меню',cx,y+(short?92:183),278,short?43:50);
   label(A.saved?'Забег сохранён':'Сохранение доступно в этой вкладке',cx,y+(short?142:241),13,muted,'center');
-  roundBtn('sound','Звук',W-pad-20,A.safe.t+34,A.sound?'audio':'quiet')
+  roundBtn('sound','Звук',W-pad-20,A.safe.t+34,A.sound?'audio':'quiet');
+  displayChip(pad+66,A.safe.t+34)
+}
+function mapChip(id,title,x,y,w,ic,hot=false){
+  const light=button(id,title,x-w/2,y-21,w,42);
+  path(bevel(x-w/2,y-19,w,38,5),hot?'#742329e6':light?'#463830':'#0e0a16e6',light?bone:'#b89463',1);
+  if(ic)icon(ic,x-w/2+21,y,.72,gold);
+  label(title,x+(ic?13:0),y,14,bone,'center','text',w-(ic?42:12))
+}
+function displayChip(x,y){
+  mapChip('pixel',A.pixel?'Пиксели вкл.':'Пиксели выкл.',x,y,132,null,A.pixel)
+}
+function strollHud(s,full){
+  const cx=W*.5,bot=H-A.safe.b,top=A.safe.t;
+  const nameY=top+(portrait?93:short?34:42),gap=portrait?138:short?154:180;
+  const span=portrait?102:60;
+  box(0,0,W,top+span+54,gradient(0,0,0,top+span+54,'#050611fc','#07071bb3','#06061100'));
+  box(0,bot-172,W,172+A.safe.b,gradient(0,bot-172,0,H,'#0a091400','#080812c4'));
+  backBtn();
+  const barY=top+33;
+  displayChip(W-pad-66,barY);
+  if(portrait)mapChip('view',full?'К герою':'Вся карта',pad+113,barY,115,'map');
+  else mapChip('view',full?'К герою':'Вся карта',pad+133,barY,135,'map');
+  const title=zones[s.zone].name;
+  g.save();g.shadowColor='#080812';g.shadowBlur=6;
+  label(title,cx,nameY,portrait||short?26:34,bone,'center','head',gap*2-61);
+  g.restore();
+  for(let i=0;i<4;i++)diamond(cx+(i-1.5)*15,nameY+(short?23:27),i===s.zone?4:2.7,i===s.zone?gold:'#846959','#eac98e',.7);
+  for(const dir of [-1,1]){
+    const x=cx+gap*dir;
+    const hot=button(dir===-1?'prevMap':'nextMap',dir===-1?'Предыдущая локация':'Следующая локация',x-24,nameY-24,48,48);
+    dot(x,nameY,19,hot?'#633020':'#0b0b16d9',gold+'ab');
+    g.save();g.translate(x,nameY);g.scale(dir,1);
+    path('M-3 -7 L4 0 L-3 7',null,gold,2);g.restore()
+  }
+  if(full){
+    const start=top+(portrait?141:short?68:91);
+    const d=Math.min(W-pad*2,bot-start-(short?60:portrait?124:111),861);
+    const x=cx-d*.5,y=start+(bot-start-d-(short?60:portrait?124:111))*.5;
+    path(bevel(x-6,y-6,d+12,d+12,9),'#120e17','#b39260',1);
+    g.save();g.imageSmoothingEnabled=!A.pixel;
+    g.drawImage(Lands.paint(s,A.effects,clock),x,y,d,d);g.restore();
+    const px=x+d*s.hero.x/1200,py=y+d*s.hero.y/1200;
+    dot(px,py,9+sin(clock*3)*1.5,'#050510bc',gold,1.5);diamond(px,py,4,'#ffffc8');
+    diamond(cx-71,y+d+25,4,gold);label('Твоё положение',cx+9,y+d+26,15,bone,'center');
+    if(!short)mapChip('walk','Продолжить прогулку',cx,bot-36,202,null,true)
+  }else{
+    controls(s);
+    if(!portrait){
+      const x=cx,y=bot-38;
+      spaced('ПРОГУЛКА',x,y-16,13,gold,2,'center');
+      label('Без врагов и сохранений',x,y+8,14,bone,'center')
+    }else if(!s.started){
+      const y=bot-176;
+      path(bevel(cx-123,y-20,246,40,7),'#0c0a18d6','#b79356a8');
+      label('Прогулка без врагов',cx,y,15,bone,'center')
+    }
+  }
+}
+function tourMap(s){
+  const l=Lands.paint(s,A.effects,clock);
+  const w=Math.max(W,H)*1.12;
+  box(0,0,W,H,'#090810');g.save();g.globalAlpha=.33;
+  g.drawImage(l,(W-w)*.5,(H-w)*.5,w,w);g.restore();
+  box(0,0,W,H,'#0a061466');strollHud(s,true)
+}
+function fieldMap(s){
+  const layer=Lands.paint(s,A.effects,clock);
+  const c=W*.5,bot=H-A.safe.b,top=A.safe.t;
+  box(0,0,W,H,'#0d0a15');
+  const w=Math.max(W,H)*1.13;
+  g.save();g.globalAlpha=.16;g.drawImage(layer,c-w*.5,(H-w)*.5,w,w);g.restore();
+  box(0,0,W,H,gradient(0,0,0,H,'#090815b0','#09081033','#080711dd'));
+  backBtn();roundBtn('resume','Вернуться в бой',W-pad-20,top+32,'blade');
+  const start=top+(short?61:portrait?93:84),space=bot-start-(short?49:portrait?139:114);
+  const d=Math.min(W-pad*2,space,879),x=c-d/2,y=start+(space-d)*.5;
+  label(zones[s.zone].name,c,top+(short?28:40),short?26:portrait?28:36,bone,'center','head',W-pad*2-104);
+  path(bevel(x-6,y-6,d+12,d+12,9),'#120e17','#b39260',1);
+  g.save();g.imageSmoothingEnabled=!A.pixel;
+  g.drawImage(layer,x,y,d,d);g.restore();
+  const here='#ffe49c',gate='#8affeb',locked='#bebac7',foe='#ff5356';
+  const ax=a=>x+d*a.x/1200,ay=a=>y+d*a.y/1200;
+  for(const door of Blade.gates(s)){
+    const px=ax(door),py=ay(door),tint=door.locked?locked:gate;
+    const k=door.id,name=['Развилка','Роща','Склеп','Трон'][k];
+    const side=abs(door.x-600)>abs(door.y-600);
+    const tx=px+(side?(door.x>600?-50:50):0),ty=py+(side?0:door.y>600?-23:23);
+    path(bevel(tx-35,ty-10,70,21,4),'#090818eb',tint+'a3');
+    label(name,tx,ty,13,tint,'center','text',65);
+    diamond(px,py,12,'#100d1c',tint,1.7);
+    if(door.locked){box(px-4,py-1,8,6,locked);arc(px,py-1,3,.5,locked,1.5,PI)}
+    else diamond(px,py,5,gate)
+  }
+  for(const e of Blade.enemies(s)){
+    if(!e.awake&&!e.rank)continue;
+    const px=ax(e),py=ay(e);
+    dot(px,py,e.rank?10:4,'#200c19',foe,1.7);
+    if(e.rank)icon('crown',px,py,.49,foe)
+  }
+  if(s.kingTaken&&!Blade.enemies(s).length&&s.zone===3)icon('crown',c,y+d*.2,.78,here);
+  const a=ax(s.hero),b=ay(s.hero);
+  dot(a,b,10+1.6*sin(clock*4),'#100d1cea',here,1.5);diamond(a,b,5.6,here);
+  const gy=y+d+(short?25:32),pitch=Math.min((W-2*pad)/4,117);
+  for(const [j,[txt,col]] of [['Ты',here],['Враг',foe],['Проход',gate],['Закрыто',locked]].entries()){
+    const px=c+(j-1.5)*pitch;
+    if(j===1)dot(px-31,gy,4,'#200c19',col,1.5);
+    else diamond(px-31,gy,5,col);
+    label(txt,px+9,gy,14,col,'center','text',pitch-26)
+  }
+  if(!short)mapChip('resumeBottom','Вернуться в бой',c,bot-34,206,'blade',true)
 }
 function mapPage(s){
   pageBg(true);backBtn();
+  mapChip('local','Где я?',W-pad-52,A.safe.t+32,104,'map');
   const cy=H*.5+(A.safe.t-A.safe.b)*.5,hh=short?87:portrait?115:144;
   const dx=portrait?W*.224:142,dy=hh*.65,w=dx*1.72;
   heading('Земли венца',cy-hh*1.31-(short?53:77),short?34:42);
@@ -286,17 +403,24 @@ function mapPage(s){
     const to={x:W/2+(b%2?dx:-dx),y:c+(b<2?-dy:dy)};
     const color=b===3&&s.seals.length<2?'#7b4f4e':gold;
     line(from.x,from.y,to.x,to.y,color,1.3);
-    diamond((from.x+to.x)/2,(from.y+to.y)/2,4,color)
+    const live=color===gold&&(a===s.zone||b===s.zone);
+    const u=.5+(live?.06*sin(2.6*clock):0);
+    diamond(from.x+(to.x-from.x)*u,from.y+(to.y-from.y)*u,live?5:3.5,live?bone:color)
   }
   zones.forEach((z,i)=>{
     const x=W/2+(i%2?dx:-dx)-w*.5,y=c+(i<2?-dy:dy)-hh/2;
     const active=s.zone===i,locked=i===3&&s.seals.length<2;
     g.save();const frame=bevel(x,y,w,hh,9);g.clip(frame);
-    g.drawImage(art.lands,(i%2)*627+2,floor(i/2)*627+100,623,420,x,y,w,hh);
-    box(x,y,w,hh,gradient(x,y,x,y+hh,locked?'#0c0b10dc':'#1512114f','#0a0910cc','#07060af2'));
+    if(active){
+      const live=Lands.paint(s,A.effects,clock);
+      g.drawImage(live,0,live.height*.048,live.width,live.height*.7,x,y,w,hh);
+      button('inspect','Рассмотреть локацию',x,y,w,hh)
+    }else g.drawImage(art.lands,(i%2)*627+2,floor(i/2)*627+31,623,435,x,y,w,hh);
+    box(x,y,w,hh,gradient(x,y,x,y+hh,locked?'#0c0b1099':'#15121108','#0a091068','#07060af9'));
     g.restore();path(frame,null,active?gold:'#756457',active?2:1);
-    label(z.name,x+w/2,y+hh*.50,portrait?17:23,bone,'center','head',w-10);
-    label(active?'Ты здесь':locked?'Печати  '+s.seals.length+'/2':s.seals.includes(i)?'Печать снята':i===0?'Развилка':i===3?'Открыто':'Страж жив',x+w/2,y+hh*.78,13,active?gold:muted,'center','text',w-8);
+    g.save();g.shadowColor='#080819';g.shadowBlur=6;
+    label(z.name,x+w/2,y+hh*.56,portrait?17:23,bone,'center','head',w-10);g.restore();
+    label(active?'Ты здесь':locked?'Печати  '+s.seals.length+'/2':s.seals.includes(i)?'Печать снята':i===0?'Развилка':i===3?'Открыто':'Страж жив',x+w/2,y+hh*.82,13,active?gold:muted,'center','text',w-8);
   });
   const y=c+hh*1.3+13;
   label(Blade.objective(s),W/2,y,short?20:25,gold,'center','head',W-38);
@@ -351,9 +475,11 @@ function render(){
     case 'reel':Reel.show();break;
     case 'help':manual();break;
     case 'map':mapPage(A.s);break;
+    case 'local':fieldMap(A.s);break;
+    case 'atlas':tourMap(A.s);break;
     case 'confirm':confirmPage();break;
     case 'result':results(A.s);break;
     case 'pause':battlefield(A.s,A.effects);pausePage(A.s);break;
-    case 'run':battlefield(A.s,A.effects);if(A.s.state==='gift')giftPage(A.s);else hud(A.s);break
+    case 'run':battlefield(A.s,A.effects);if(A.s.visit)strollHud(A.s,false);else if(A.s.state==='gift')giftPage(A.s);else hud(A.s);break
   }
 }

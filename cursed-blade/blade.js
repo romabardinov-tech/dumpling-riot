@@ -55,6 +55,13 @@ const Blade=(()=>{
     h.blow=null;h.cast=0;h.dir=1;h.aim=0;h.spell='';h.rank=0;h.alive=true;h.walk=0;
     return h
   }
+  function walkabout(zone){
+    const s=create(102);
+    s.visit=true;s.zone=zone;s.rooms.forEach(r=>r.mobs=[]);
+    const [x,y]=[[427,492],[432,493],[528,518],[606,466]][zone];
+    Object.assign(s.hero,{x,y,shield:0});
+    return s
+  }
   function create(seed=1){
     const rand=rng(seed);
     const rooms=zones.map((z,i)=>({
@@ -80,13 +87,23 @@ const Blade=(()=>{
   function emit(s,id,at=s.hero,props={}){s.events.push({id,x:at.x,y:at.y,...props})}
   function say(s,msg,t=2.7){s.notice=msg;s.noticeT=t}
   function heal(s,hp){const h=s.hero,n=min(hp,h.maxHp-h.hp);if(n>0){h.hp+=n;emit(s,'heal',h,{n})}}
+  // Walkable strips in illustration coordinates. Both edges vary with x,
+  // so the streets reach each door without walking through the stalls or tombs.
+  const floorPlan=[
+    [[0,230,371],[68,210,397],[115,192,438],[179,169,457],[263,66,566],[366,66,566],[449,164,437],[527,205,427],[627,249,375]],
+    [[0,263,338],[98,249,367],[165,185,412],[250,89,524],[342,63,566],[410,119,521],[494,193,403],[574,245,352],[627,260,334]],
+    [[0,256,368],[64,213,416],[139,144,465],[218,102,520],[275,63,561],[354,63,561],[412,105,520],[489,148,459],[563,221,395],[627,252,366]],
+    [[0,236,362],[92,196,426],[202,163,524],[307,110,577],[353,129,563],[444,165,483],[544,209,409],[627,252,363]]
+  ];
+  function limits(x,z){
+    const row=floorPlan[z],v=x*627/SIZE;
+    let i=1;while(i<row.length-1&&v>row[i][0])i++;
+    const [xa,ta,ba]=row[i-1],[xb,tb,bb]=row[i],u=(v-xa)/(xb-xa);
+    return [(ta+u*(tb-ta))*SIZE/627,(ba+u*(bb-ba))*SIZE/627]
+  }
   function move(a,dx,dy,z){
-    let x=clamp(a.x+dx,94,SIZE-94),y=clamp(a.y+dy,z===3?205:118,SIZE-93);
-    // Keep feet on the floor, leave the central paths free.
-    const tip=z===1?422:z===2?380:z===3?350:414;
-    const inset=max(0,tip-min(x,SIZE-x));
-    y=clamp(y,Math.max(z===3?205:118,inset),min(SIZE-93,SIZE-inset));
-    a.x=x;a.y=y
+    const x=clamp(a.x+dx,94,SIZE-94),[top,bottom]=limits(x,z);
+    a.x=x;a.y=clamp(a.y+dy,top,bottom)
   }
   function advance(a,dx,dy,z,run){
     const x=a.x,y=a.y;
@@ -311,6 +328,7 @@ const Blade=(()=>{
     }
   }
   function gates(s){
+    if(s.visit)return [];
     return zones[s.zone].gates.map(([id,x,y])=>({id,x,y,locked:id===3&&s.seals.length<2||s.zone===3&&s.kingTaken}))
   }
   function enter(s,id){
@@ -379,6 +397,7 @@ const Blade=(()=>{
     separate(s);travel(s,dt)
   }
   function save(s){
+    if(s.visit)return null;
     // A transfer cannot be cancelled. Save the outcome even if the tab closes during its animation.
     if(s.state==='taking'){
       const after=JSON.parse(JSON.stringify(s));
@@ -391,14 +410,14 @@ const Blade=(()=>{
   function restore(value){
     try{
       const s=JSON.parse(value);
-      if(s?.v!==1||!['play','gift'].includes(s.state)||!Number.isInteger(s.zone)||!zones[s.zone]||
+      if(s?.v!==1||s.visit||!['play','gift'].includes(s.state)||!Number.isInteger(s.zone)||!zones[s.zone]||
         !Array.isArray(s.rooms)||s.rooms.length!==4||!Array.isArray(s.seals)||!Array.isArray(s.owners)||
         !Array.isArray(s.gifts)||!s.rooms.every(r=>Array.isArray(r.mobs)&&r.mobs.every(m=>roles[m.k]&&Number.isFinite(m.hp)))||
         !roles[s.hero.k]||!Number.isFinite(s.hero.hp)||s.hero.hp<=0||!Number.isFinite(s.hero.x)||!Number.isFinite(s.hero.y))return null;
       s.hero.shield=max(s.hero.shield,1);s.events=[];s.arrows=[];return s
     }catch{return null}
   }
-  return {energy,SIZE,STEP,TAU,roles,zones,gifts,endings,runes,create,room,enemies,nearest,gates,limit,eligible,target,
+  return {walkabout,limits,energy,SIZE,STEP,TAU,roles,zones,gifts,endings,runes,create,room,enemies,nearest,gates,limit,eligible,target,
     objective,dist,angle,turn,clamp,point,rng,tick,special,evade,take,choose,save,restore};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=Blade;

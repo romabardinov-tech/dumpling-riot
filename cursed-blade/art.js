@@ -133,8 +133,9 @@ function frameSprite(k,name,i,scale,dir,opt={},large=false){
   i=clamp(Math.floor(i),0,n-1);
   const a=opt.aim??0,aim=Poses.hits.includes(name)||name==='skill'&&k===2?
     Math.round(a/(PI/8))*PI/8:0;
-  const key=[k,name,!!opt.back,!!opt.vertical,!!opt.enemy,aim,large].join('|');
-  const z=large?2.5:1.25,cw=256*z,ch=224*z;
+  const pixel=A.pixel&&!large;
+  const key=[k,name,!!opt.back,!!opt.vertical,!!opt.enemy,aim,large,pixel].join('|');
+  const z=large?2.5:pixel?.625:1.25,cw=256*z,ch=224*z;
   const x=i%4*cw,y=floor(i/4)*ch;
   let cache=frames.get(key);
   if(!cache){
@@ -153,7 +154,7 @@ function frameSprite(k,name,i,scale,dir,opt={},large=false){
     q.translate(x+128*z,y+176*z);q.scale(z,z);q.imageSmoothingQuality='high';
     Film.draw(q,art,k,name,i,{...opt,aim});q.restore();cache.cells.add(i)
   }
-  g.save();g.scale(dir*scale,scale);
+  g.save();g.scale(dir*scale,scale);if(pixel)g.imageSmoothingEnabled=false;
   g.drawImage(cache.sheet,x,y,cw,ch,-128,-176,256,224);g.restore()
 }
 function liveClip(a,s,player){
@@ -188,8 +189,14 @@ function soldier(a,s,isPlayer,linked){
   const high=heightOf(a),t=reduced?0:clock,fall=isPlayer&&s.fall?s.fall.t:0;
   const hue=isPlayer?gold:linked?'#aaf4fb':a.rank?gold:roles[a.k].color;
   g.save();g.translate(a.x,a.y);
+  if(s.zone===0&&!reduced&&!fall){
+    const f=liveClip(a,s,isPlayer);
+    g.save();g.globalAlpha=.16;g.scale(1,-.38);
+    frameSprite(a.k,f.name,f.i,high/100,f.dir,f.opt);g.restore()
+  }
   oval(0,2,high*.38,high*.115,'#0303078a');
   if(isPlayer&&!fall){
+    glow(0,-high*.53,high*.83,'#ffb65f',.10);
     oval(0,0,39,14,'#dc262936','#ffd98c',1.7);
     if(s.rage)glow(0,-37,87,'#ed240d',.54)
   }
@@ -207,7 +214,13 @@ function soldier(a,s,isPlayer,linked){
       frameSprite(a.k,name,i-j,high/100,dir,opt);g.restore()
     }
   }
-  if(g.globalAlpha>0)frameSprite(a.k,name,i,high/100,dir,opt);
+  if(g.globalAlpha>0){
+    // Separate the active carrier from similarly coloured stone and fabrics.
+    if(isPlayer&&A.pixel){
+      g.save();g.shadowColor='#080514ee';g.shadowBlur=3.3;g.shadowOffsetY=1.5;
+      frameSprite(a.k,name,i,high/100,dir,opt);g.restore()
+    }else frameSprite(a.k,name,i,high/100,dir,opt)
+  }
   if(a.stun>.35)glow(0,-high*.51,76,'#98eaff',.51);
   if(a.hit>.02)glow(0,-high*.58,58,'#ff6557',.56);
   g.restore()
@@ -267,7 +280,7 @@ function fxEvents(effects,e){
 }
 function effectsPaint(list){
   for(const e of list){
-    if(e.id==='corpse')continue;
+    if(e.id==='corpse'||e.id==='step')continue;
     const u=e.age/e.life;
     g.save();g.globalAlpha=clamp(1-u*u,0,1);g.translate(e.x,e.y-35);
     if(e.id==='spark'){
@@ -292,31 +305,23 @@ function effectsPaint(list){
 }
 function battlefield(s,effects){
   const h=s.hero,fall=s.fall;
-  zoom=Math.max(W/1196,H/1150,portrait?.815:short?.82:1.11);
+  zoom=Math.max(W/1196,H/1150,s.visit?(portrait?.88:short?.85:1.035):portrait?.815:short?.82:1.11);
   const w=W/zoom,l=H/zoom;
   const frame=(v,d)=>d>1200?(1200-d)/2:clamp(v-d/2,-5,1205-d);
   // Give the knight some breathing room on the first narrow screen.
-  const lead=portrait&&s.zone===0?clamp((590-h.x)*.18,0,34):0;
+  const lead=portrait&&!s.visit&&s.zone===0?clamp((590-h.x)*.18,0,34):0;
   cam.x=frame(h.x+lead,w);
   const ceiling=Math.min(0,118-((portrait?208:short?141:178)+A.safe.t)/zoom);
   const floorPad=A.touch?(portrait?198:148):95;
   cam.y=clamp(h.y-l*(portrait?.465:.53),ceiling,Math.max(1200-l,1107-(H-floorPad-A.safe.b)/zoom));
+  if(A.pixel){
+    cam.x=roundCamera(cam.x);cam.y=roundCamera(cam.y)
+  }
+  function roundCamera(v){return Math.round(v*zoom)/zoom}
   g.save();g.scale(zoom,zoom);g.translate(-cam.x,-cam.y);
   if(!reduced&&s.shake)g.translate(cos(clock*149)*s.shake*22,sin(clock*183)*s.shake*20);
   box(-400,-400,2000,2000,'#0c0b10');
-  const sx=(s.zone%2)*627+1,sy=floor(s.zone/2)*627+1;
-  if(cam.y<0||cam.y+l>1200){
-    g.save();g.globalAlpha=.27;
-    if(cam.y<0)g.drawImage(art.lands,sx,sy,625,31,0,-252,1200,252);
-    if(cam.y+l>1200)g.drawImage(art.lands,sx,sy+594,625,31,0,1200,1200,260);
-    g.restore()
-  }
-  g.drawImage(art.lands,(s.zone%2)*627+1,floor(s.zone/2)*627+1,625,625,0,0,1200,1200);
-  box(0,0,1200,1200,'#0f0b1336');
-  if(cam.y<0)box(0,-7,1200,90,gradient(0,-7,0,83,'#0c0b10ed','#0c0b1000'));
-  if(cam.y+l>1200)box(0,1118,1200,90,gradient(0,1118,0,1208,'#0c0b1000','#0c0b10ed'));
-  const lamps=[[[106,350],[917,740]],[[342,185],[842,765],[145,795]],[[347,140],[840,122],[1002,974]],[[384,120],[790,120],[1074,754],[89,752]]][s.zone];
-  for(const [x,y] of lamps)glow(x,y,113+cos(clock*4.6+x)*12,zones[s.zone].tint,.21);
+  Lands.ground(s,effects,clock);
   const mobs=Blade.enemies(s),link=s.spirits&&s.state==='play'?Blade.target(s):null;
   for(const door of Blade.gates(s))gatePaint(door,s);
   if(s.kingTaken&&s.zone===3&&!mobs.length){sigil(603,239,54,gold,clock*.4);glow(603,238,93,gold)}
@@ -343,7 +348,7 @@ function battlefield(s,effects){
     glow(0,0,17,a.color,.7);diamond(1,0,5,a.friendly?'#fff8cd':'#ff7259');g.restore()
   }
   effectsPaint(effects);g.restore();
-  dust(clock,false,s.zone);
+
   const vignette=g.createRadialGradient(W/2,H/2,Math.min(W,H)*.24,W/2,H/2,Math.hypot(W,H)*.54);
   vignette.addColorStop(0,'#08080f00');vignette.addColorStop(1,'#06040ab5');
   box(0,0,W,H,vignette);

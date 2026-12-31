@@ -102,6 +102,18 @@ const Poses=(()=>{
     [8,3,15,41,-60,-12,6,-69],
     [11,9,34,40,-43,1,-6,-54]
   ];
+  // The rogue carries his sword behind his shoulder through the slide.
+  // Continuous rotation avoids flipping the point on entry and recovery.
+  const rogueDash=[
+    [0,-5,9,24,-6,-37,-59,18,-57,-1,0],
+    [1,-2,12,35,-14,-44,-118,29,-56,2,2],
+    [2,2,9,47,-21,-48,-161,38,-60,5,4],
+    [3,5,6,51,-19,-48,-174,47,-64,8,7],
+    [4,7,8,49,-18,-49,-181,44,-59,11,7],
+    [5,7,13,38,-21,-41,-154,35,-47,14,4],
+    [6,4,9,23,-12,-43,-98,26,-42,10,1],
+    [7,0,3,7,1,-45,-52,21,-48,3,0]
+  ];
   function skillKeys(k){
     const x=skillHands[k];
     return [key.slash[0],[1,-3,4,6,7,-42,-23,10,-49,-1,1],
@@ -151,7 +163,7 @@ const Poses=(()=>{
         return [dx*(vertical?.32:1)+(j?1:-1)*(vertical?9:4),dy+lift-(j?9:6),a]
       })
     }else{
-      const data=name==='skill'?skillKeys(k):key[name];
+      const data=name==='skill'?skillKeys(k):k===0&&name==='dash'?rogueDash:key[name];
       let ax,ay,bx,by;
       [hip,drop,tilt,ax,ay,blade,bx,by,lunge,turn]=sample(data,i);
       arm=[ax,ay];off=[bx,by];
@@ -166,6 +178,33 @@ const Poses=(()=>{
         near=[-14+24*f,-6-4*sin(f*PI),-26*f];far=[13+lunge,-9-8*sin(f*PI),-25*f]
       }else if(name==='claim'){near[0]-=10*(1-u);near[2]=43*(1-u);stream=.5*(1-u)}
       else if(name!=='hurt'){far[1]-=clamp(-lunge*.92);near[2]=lunge*.9}
+    }
+    if(k===0){
+      if(name==='idle'){
+        // Relax the wrist after each breath. Keep the weight on the back foot.
+        hip-=2;drop+=2;tilt+=4;head-=4;
+        arm[1]+=2.3*cos(t-.65);off[0]+=2*sin(t-.7);blade+=7*cos(t-.35)
+      }else if(name==='run'||name==='walk'){
+        const v=name==='run'?1:.45;
+        hip+=sin(2*t-.7)*v;drop+=v*1.6;
+        tilt+=v*(3+cos(t-.75)*3);head-=v*(8+3*cos(t-.6));
+        arm[0]-=v*6;arm[1]-=v*3*sin(t-.3);
+        off[0]+=v*7*cos(t-.22);off[1]-=v*6*cos(t-.6);
+        blade+=v*(3+7*sin(t-.48));turn+=2.8*sin(t-.2)*v;
+        stream+=.18*v*cos(2*t-.94)
+      }else if(name==='dash'){
+        const glide=sin(i/(n-1)*PI);
+        near=[-14-19*glide,-6-12*glide,48*glide];
+        far=[[16,-9,0],[18,-9,-9],[21,-16,-15],[29,-19,-20],[32,-14,-17],
+          [28,-9,-4],[23,-9,0],[16,-9,0]][i];
+        head=-tilt*.46;stream=[.24,.61,1.14,1.3,1.33,1.12,.84,.42][i]
+      }else if(hits.includes(name)){
+        const hit=clips[name][3],weight=Math.max(0,1-Math.abs(i-hit-1)/3);
+        // Heel lifts behind the forward step. The head leads the blade.
+        near[1]-=3.4*weight;near[2]+=22*weight;
+        head-=weight*6;turn+=2*weight;
+        stream+=.38*weight
+      }
     }
     if(ghost&&name!=='fall'&&name!=='claim'){
       const float=6+sin(t-.3)*2.8;
