@@ -149,3 +149,140 @@ test('A single wide cut hitting two enemies plays just one contact sound',()=>{
   assert.equal(s.events.filter(e=>e==='steel').length,1);
   assert.equal(s.fx.filter(e=>e.id==='clash').length,2)
 });
+
+function verdict(v,level=0,book){
+  const s=C.create(level,book);
+  assert.ok(C.hear(s));assert.ok(C.choose(s,v));
+  return s
+}
+test('Testimony suspends combat. Leaving is reversible, a verdict lasts for the run',()=>{
+  const s=C.create();
+  assert.ok(!C.choose(s,'free'));
+  assert.ok(C.hear(s));assert.equal(s.mode,'hearing');
+  const frozen=JSON.stringify(s);
+  advance(s,100,{attack:true,x:1,swap:true});
+  assert.equal(JSON.stringify(s),frozen);
+  assert.equal(C.choose(s,'bad'),false);
+  assert.ok(C.choose(s,'leave'));assert.equal(s.hp,5);
+  s.hp=1;C.hear(s);assert.ok(!C.choose(s,'free'));assert.equal(s.hp,1);
+  assert.ok(C.choose(s,'blood'));assert.ok(!C.hear(s));assert.ok(!C.choose(s,'free'));
+  assert.ok(s.events.includes('save'));
+  const r=C.create(0,C.read(C.save(s)));
+  assert.equal(r.verdict,'blood');assert.equal(r.hp,1);assert.ok(!C.nearWitness(r));
+  const other=C.create(1,r.book);
+  assert.ok(C.nearWitness(other));other.hero.x=500;assert.ok(!C.hear(other))
+});
+test('Saves before the fire have neutral choices and keep the lantern and bearer',()=>{
+  const s=C.create();s.mark=1;s.k=3;s.map.foes[0].life=0;
+  const data=JSON.parse(C.save(s)),m=data.maps[0];
+  delete m.ward;delete m.verdict;
+  const r=C.create(0,C.read(JSON.stringify(data)));
+  assert.deepEqual([r.ward,r.verdict,r.mark,r.k,r.map.foes[0].life],[0,'',1,3,0]);
+  m.verdict='blood';m.ward=900;
+  const t=C.create(0,C.read(JSON.stringify(data)));
+  assert.equal(t.hp,4);assert.equal(t.ward,0)
+});
+test('Protection survives a save and is consumed only by distinct hits',()=>{
+  let s=verdict('free');
+  const incoming=()=>{
+    s.hero.shield=0;
+    for(let i=0;i<2;i++)s.map.pulses.push({x:s.hero.x,y:0,dir:1,life:.01});
+    C.tick(s)
+  };
+  assert.deepEqual([s.hp,s.ward],[4,2]);
+  incoming();assert.deepEqual([s.hp,s.ward],[4,1]);
+  s=C.create(0,C.read(C.save(s)));s.started=true;
+  incoming();assert.deepEqual([s.hp,s.ward],[4,0]);
+  incoming();assert.equal(s.hp,3)
+});
+test('The third attack projects a piercing wave, only once per enemy and never twice on contact',()=>{
+  const s=verdict('blood');
+  const [a,b]=s.map.foes;
+  for(const [m,d] of [[a,37],[b,118]]){
+    m.x=m.left=m.right=s.hero.x+d;m.y=0;m.life=m.max=9;m.cool=10
+  }
+  advance(s,60,{attack:true});advance(s,32);
+  assert.equal(s.events.filter(v=>v==='swing').length,3);
+  assert.equal(s.events.filter(v=>v==='wave').length,1);
+  assert.equal(a.life,6);assert.equal(b.life,7);
+  const r=verdict('free');advance(r,87,{attack:true});assert.equal(r.map.waves.length,0);
+  assert.ok(!r.events.includes('wave'))
+});
+test('Blood costs one max heart even on a transfer, a beacon and a respawn',()=>{
+  const s=verdict('blood'),h=s.hero,m=s.map.foes[0];
+  h.x=m.x-25;h.stand=m.i;
+  assert.ok(!C.target(s));C.tick(s,{swap:true});assert.equal(s.k,0);
+  m.life--;C.tick(s,{swap:true});assert.equal(s.k,1);assert.equal(s.hp,4);
+  const p=s.map.markers[0];h.x=p.x;h.y=p.y;h.stand=p.i;
+  s.hp=2;C.tick(s);assert.equal(s.hp,4);
+  h.y=80;C.tick(s);advance(s,34);
+  assert.equal(s.mode,'play');assert.equal(s.hp,4);assert.equal(s.verdict,'blood')
+});
+test('Warden tell stays actionable while running. A late counter kills and crosses to solid ground',()=>{
+  function approach(delay){
+    const s=C.create(),m=s.map.foes[0];let seen=0;
+    for(let j=0;j<175;j++){
+      const input=pad(s);input.attack=false;
+      if(C.exposed(s,m)){if(seen===delay)input.dash=true;seen++}
+      C.tick(s,input)
+    }
+    return {s,m,seen}
+  }
+  assert.ok(approach(999).seen>=18);
+  const {s,m}=approach(16);
+  assert.equal(m.life,0);assert.equal(s.hp,5);assert.equal(s.mode,'play');
+  assert.equal(s.events.filter(e=>e==='counter').length,1);
+  assert.ok(s.hero.x>m.x&&s.hero.stand===m.i);
+  const r=C.create();C.tick(r,{dash:true});assert.ok(!r.events.includes('counter'))
+});
+test('A hungry shade can be lost, hit, or dodged. A direct hit returns one heart',()=>{
+  const a=verdict('blood');a.hp=2;
+  for(let n=0;n<280&&!a.shade?.wind;n++)C.tick(a);
+  assert.ok(a.shade.wind);C.tick(a,{hit:true});advance(a,10);
+  assert.equal(a.shade,null);assert.equal(a.hp,3);assert.ok(a.events.includes('unchain'));
+  const b=verdict('blood');advance(b,270);
+  assert.equal(b.hp,3);assert.ok(b.events.includes('damage'));
+  const c=verdict('blood');
+  for(let n=0;n<280&&!c.shade?.wind;n++)C.tick(c);
+  advance(c,24);C.tick(c,{dash:true});advance(c,12);assert.equal(c.hp,4);assert.ok(!c.shade);
+  const d=verdict('free');advance(d,320);assert.ok(!d.shade)
+});
+test('Half health marks three delayed thorns. Taking the crown clears all hazards',()=>{
+  const s=C.create(3),m=s.map.foes.at(-1),h=s.hero;
+  h.x=m.x-33;h.stand=m.i;m.cool=10;m.life=5;
+  advance(s,9,{attack:true});assert.equal(s.map.thorns.length,3);assert.equal(m.life,4);
+  advance(s,34);assert.equal(s.hp,5);
+  advance(s,18);assert.equal(s.hp,4);
+  h.hit=0;h.y=0;h.x=m.x-33;h.stand=m.i;h.vy=h.vx=0;m.life=1;m.cool=10;
+  advance(s,12,{attack:true});
+  assert.equal(s.map.thorns.length,0);assert.equal(s.map.pulses.length,0);
+  assert.ok(C.gatesOpen(s))
+});
+test('All 81 combinations across four districts resolve to five distinct endings',()=>{
+  const ends=new Set();
+  for(let n=0;n<81;n++){
+    let book=C.fresh(),s;
+    for(let i=0;i<4;i++){
+      s=verdict(['leave','free','blood'][Math.floor(n/3**i)%3],i,book);
+      s.mode='won';book=C.read(C.save(s))
+    }
+    const e=C.ending(s);ends.add(e[0]);
+    if(n===40)assert.equal(e[0],'Суд на рассвете');
+    if(n===80)assert.equal(e[0],'Новый король');
+    if(n===0)assert.equal(e[0],'Тихий город')
+  }
+  assert.equal(ends.size,5)
+});
+test('All four districts remain traversable on either verdict, including possession',()=>{
+  for(const v of ['blood','free'])for(let i=0;i<4;i++)for(const take of [false,true])for(const margin of [13,20,24,30,35]){
+    const s=verdict(v,i);
+    for(let n=0;n<2150&&s.mode!=='won';n++){
+      C.tick(s,pad(s,margin,take));
+      assert.ok(s.hp<=C.limit(s)&&s.hp>=1);
+      assert.notEqual(s.mode,'fall',[v,i,take,margin,s.hero.x].join('/'));
+      s.events.length=0
+    }
+    assert.equal(s.mode,'won');assert.equal(s.verdict,v);
+    C.save(s);assert.equal(C.create(i,s.book).verdict,'')
+  }
+});

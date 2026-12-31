@@ -22,6 +22,7 @@ function write(key,value){
   try{if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value);return true}catch{return false}
 }
 A.book=Crossing.read(read(crossKey));
+A.blood=read('cursed-blade.v1.blood')!=='off';
 A.pixel=read('cursed-blade.v1.pixel')!=='off';
 A.slot=Blade.restore(read(runKey));A.sound=read(audioKey)!=='off';
 try{const book=JSON.parse(read(bookKey));if(Array.isArray(book))A.records=[...new Set(book.filter(i=>[0,1,2].includes(i)))]}catch{}
@@ -36,10 +37,12 @@ const music=new Audio('media/curse.mp3');music.loop=true;music.preload='none';
 let ambience=null,loadingBed=false,playing=null;
 // Short swish and armor contact share a small audio sprite. If decoding is
 // unavailable the synthesized effects below continue working on their own.
-let steel=null,loadingSteel=false;
+let steel=null,loadingSteel=false,links=null;
 function prepareSteel(){
   if(!ctx||loadingSteel||steel||A.page!=='cross'||!A.sound)return;
   loadingSteel=true;
+  fetch('media/shackle.mp3').then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
+    .then(b=>links=b).catch(()=>{});
   fetch('media/steel.mp3').then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
     .then(b=>steel=b).catch(()=>{})
 }
@@ -77,7 +80,7 @@ function bed(){
 }
 function volume(){
   prepareSteel();bed();
-  music.volume=A.page==='run'?(A.s?.side ? .14 : .29):.29;
+  music.volume=A.page==='cross'&&A.cross?.mode==='hearing'?.12:A.page==='run'?(A.s?.side ? .14 : .29):.29;
   if(!A.sound||document.hidden){music.pause();return}
   if(music.paused){try{const v=music.play();v?.catch(()=>{})}catch{}}
 }
@@ -107,6 +110,20 @@ function sound(id){
     node.connect(filter);filter.connect(v);v.connect(bus);node.start()
   }
   switch(id){
+    case 'unchain':case 'hear':case 'counter':case 'ward':{
+      if(links){
+        const src=ctx.createBufferSource(),gain=ctx.createGain();
+        src.buffer=links;src.connect(gain);gain.connect(bus);
+        src.playbackRate.value={unchain:.81,hear:.67,counter:1.04,ward:1.35}[id];
+        gain.gain.value=id==='hear'?.63:id==='ward'?.76:1.27;
+        src.start(ctx.currentTime,id==='hear'?.19:0)
+      }else tone(1780,622,.61,.23,'triangle');
+      if(id==='counter')tone(155,35,.58,.77,'triangle');
+      break
+    }
+    case 'omen':tone(105,43,.66,.42,'triangle');noise(.57,710,.31);break;
+    case 'consume':tone(212,36,1.33,.79,'triangle');tone(87,44,1.28,.6);noise(.81,550,.5);break;
+    case 'wave':tone(330,50,.44,.47,'triangle');noise(.4,1800,.41);break;
     case 'step':{
       const side=A.page==='cross';
       const k=side?A.cross.level:A.s.zone,loud=(side?A.cross.hero.dash:A.s.dash) ? .19 : .088;
@@ -194,15 +211,19 @@ function crossTick(){
     dash:taps.has('rush'),swap:taps.has('bind')
   });
   taps.clear();
+  crossEvents(s)
+}
+function crossEvents(s){
   if(s.events.includes('save'))crossSave();
   for(const id of s.events){
     if(id==='save'||id==='swing')continue;
     sound(id==='treasure'?'gem':id);
-    if(id==='win'){status.textContent=Crossing.names[s.level]+'. Путь пройден';clear();dirty=''}
+    if(id==='win'){status.textContent=s.level===3?Crossing.ending(s).join('. '):Crossing.names[s.level]+'. Путь пройден';clear();dirty=''}
   }
   s.events.length=0
 }
 function back(){
+  if(A.page==='cross'&&A.cross.mode==='hearing'){actionInput('leave');return}
   if(A.page==='cross'){if(A.cross.mode==='won')page('home');else crossPause();return}
   if(A.page==='crossPause'){page('cross');return}
   if(A.page==='atlas')page('run');
@@ -225,6 +246,24 @@ function actionInput(id){
   const s=A.s;
   if(id==='sound'){
     A.sound=!A.sound;write(audioKey,A.sound?'on':'off');if(A.sound)unlock();else volume();return
+  }
+  if(id==='gore'){
+    A.blood=!A.blood;write('cursed-blade.v1.blood',A.blood?'on':'off');return
+  }
+  if(A.page==='cross'&&id==='hear'){
+    if(Crossing.hear(A.cross)){
+      clear();volume();sound('hear');
+      const w=Crossing.witnesses[A.cross.level];
+      status.textContent=w.name+'. '+w.words+' 1. Освободить. 2. Отдать мечу. Escape. Уйти.'
+    }
+    return
+  }
+  if(A.page==='cross'&&A.cross.mode==='hearing'){
+    if(Crossing.choose(A.cross,id)){
+      clear();volume();crossEvents(A.cross);
+      status.textContent=id==='leave'?Crossing.names[A.cross.level]:A.cross.notes
+    }
+    return
   }
   if(id==='crossGo'){crossStart(A.cross?.level);return}
   if(id==='crossPause'){crossPause();return}
@@ -340,7 +379,10 @@ window.addEventListener('keydown',e=>{
     if(A.page==='crossPause'||A.cross.mode==='won'){
       if(k==='Enter')actionInput(A.cross.mode==='won'?'crossNext':'crossResume');
       if(/^Digit[1-4]$/.test(k))actionInput('route'+(Number(k.slice(-1))-1))
-    }else if(crossKeys[k]){held.add(k);taps.add(crossKeys[k])}
+    }else if(A.cross.mode==='hearing'){
+      if(k==='Digit1'||k==='Digit2')actionInput(k==='Digit1'?'free':'blood')
+    }else if(k==='KeyF')actionInput('hear');
+    else if(crossKeys[k]){held.add(k);taps.add(crossKeys[k])}
     return
   }
   if(A.page==='reel'){Reel.key(k);return}
@@ -427,10 +469,10 @@ function load(src){
   return new Promise((ok,fail)=>{const img=new Image();img.onload=()=>ok(img);img.onerror=fail;img.src=src})
 }
 async function boot(){
-  const [cover,lands,cast,backs,capes,paths,distance]=await Promise.all([load('media/cover.webp'),load('media/lands.webp'),load('media/cast.webp'),
-    load('media/backs.webp'),load('media/capes.webp'),load('media/paths.webp'),load('media/distance.webp'),
+  const [cover,lands,cast,backs,capes,paths,distance,witnesses]=await Promise.all([load('media/cover.webp'),load('media/lands.webp'),load('media/cast.webp'),
+    load('media/backs.webp'),load('media/capes.webp'),load('media/paths.webp'),load('media/distance.webp'),load('media/witnesses.webp'),
     document.fonts?.load('700 36px BladeTitle').catch(()=>{}),document.fonts?.load('16px Cabin').catch(()=>{})]);
-  Object.assign(art,{cover,lands,cast,backs,capes,paths,distance});resize();progress.hidden=true;
+  Object.assign(art,{cover,lands,cast,backs,capes,paths,distance,witnesses});resize();progress.hidden=true;
   const search=new URLSearchParams(location.search);
   if(search.has('maps'))tour(clamp((Number(search.get('maps'))|0)-1,0,3));
   else if(search.has('flipbook')){Reel.open('home');page('reel')}
