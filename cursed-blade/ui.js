@@ -98,6 +98,7 @@ function home(){
     label('Начать заново',x,yy,14,hover?bone:muted,'center')
   }
   mapChip('tour','Прогулка',pad+61,A.safe.t+34,122,'map');
+  mapChip('crossGo','Вид сбоку',pad+(portrait?61:192),A.safe.t+(portrait?83:34),122,'dodge');
   Reel.link(W-pad-117,A.safe.t+34);
   roundBtn('sound','Звук',W-pad-20,A.safe.t+34,A.sound?'audio':'quiet');
   if(!portrait&&!(short&&A.slot)){
@@ -499,6 +500,7 @@ function results(s){
 function render(){
   A.buttons=[];g.lineJoin='round';g.lineCap='round';
   switch(A.page){
+    case 'cross':case 'crossPause':SideUI.render(A.cross);break;
     case 'home':home();break;
     case 'cast':castPage();break;
     case 'reel':Reel.show();break;

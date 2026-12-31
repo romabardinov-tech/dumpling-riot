@@ -5,6 +5,11 @@ const canvas=document.getElementById('battle'),layer=document.getElementById('ke
 const status=document.getElementById('status'),progress=document.getElementById('progress');
 const runKey='cursed-blade.v1.run',bookKey='cursed-blade.v1.endings',audioKey='cursed-blade.v1.audio';
 const held=new Set(),attacks=new Set();
+const crossKey='cursed-blade.v1.cross',taps=new Set(),fingers=new Map();
+const crossKeys={ArrowLeft:'goL',KeyA:'goL',ArrowRight:'goR',KeyD:'goR',
+  ArrowUp:'leap',KeyW:'leap',Space:'leap',KeyJ:'chop',KeyX:'chop',
+  ShiftLeft:'rush',ShiftRight:'rush',KeyE:'bind'};
+const crossPads=new Set(Object.values(crossKeys));
 let awaiting=false,dirty='',acc=0,last=0,uiScale=1,ctx,bus,fade,period=0,stamp=0;
 // Hint to browsers that support a low-latency canvas. The simulation still runs at 60 Hz.
 g=canvas.getContext('2d',{alpha:false,desynchronized:true})||canvas.getContext('2d',{alpha:false});
@@ -16,6 +21,7 @@ function read(key){try{return localStorage.getItem(key)}catch{return null}}
 function write(key,value){
   try{if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value);return true}catch{return false}
 }
+A.book=Crossing.read(read(crossKey));
 A.pixel=read('cursed-blade.v1.pixel')!=='off';
 A.slot=Blade.restore(read(runKey));A.sound=read(audioKey)!=='off';
 try{const book=JSON.parse(read(bookKey));if(Array.isArray(book))A.records=[...new Set(book.filter(i=>[0,1,2].includes(i)))]}catch{}
@@ -30,8 +36,8 @@ const music=new Audio('media/curse.mp3');music.loop=true;music.preload='none';
 let ambience=null,loadingBed=false,playing=null;
 function bed(){
   if(!ctx)return;
-  const live=A.sound&&!document.hidden&&A.page==='run'&&A.s;
-  const z=live?A.s.zone:-1,now=ctx.currentTime;
+  const live=A.sound&&!document.hidden&&(A.page==='run'&&A.s||A.page==='cross'&&A.cross);
+  const z=live?(A.page==='cross'?A.cross.level:A.s.zone):-1,now=ctx.currentTime;
   if(playing&&playing.z!==z){
     playing.gain.gain.setTargetAtTime(.0001,now,.095);
     playing.source.stop(now+.55);playing=null
@@ -83,10 +89,17 @@ function sound(id){
   }
   switch(id){
     case 'step':{
-      const k=A.s.zone,loud=A.s.dash ? .19 : .088;
+      const side=A.page==='cross';
+      const k=side?A.cross.level:A.s.zone,loud=(side?A.cross.hero.dash:A.s.dash) ? .19 : .088;
       noise(k===0?.12:.082,[1950,3600,1240,1680][k],loud);
       tone(141,k===2?95:72,.083,.045,'triangle');break
     }
+    case 'jump':noise(.12,2100,.17);tone(110,265,.17,.13,'triangle');break;
+    case 'land':noise(.14,860,.29);tone(93,52,.104,.18);break;
+    case 'cut':noise(.25,1830,.4);break;
+    case 'down':noise(.31,720,.44);tone(218,67,.23,.22);break;
+    case 'heal':tone(717,910,.54,.11);break;
+    case 'gem':tone(1120,1370,.19,.15,'sine');break;
     case 'smash':noise(.31,1705,.88);tone(215,60,.205,.44,'triangle');noise(.13,4470,.39);break;
     case 'stairs':noise(.53,530,.41);tone(156,63,.57,.23,'triangle');break;
     case 'ignite':tone(800,774,.53,.18);tone(1332,1332,.4,.05,'sine',.04);break;
@@ -119,11 +132,11 @@ function resize(){
   dirty='';A.stick=null
 }
 function clear(){
-  held.clear();A.stick=null;attacks.clear();A.hot='';A.press='';awaiting=false
+  taps.clear();fingers.clear();held.clear();A.stick=null;attacks.clear();A.hot='';A.press='';awaiting=false
 }
 function page(next){
   clear();A.page=next;dirty='';acc=0;last=0;volume();
-  status.textContent=({home:'Главное меню',reel:'Флипбуки',atlas:'Вся карта',local:'Текущая локация',run:A.s?.visit?'Прогулка. '+Blade.zones[A.s.zone].name:A.s?Blade.objective(A.s):'',pause:'Пауза',cast:'Носители',help:'Правила',map:'Карта',result:'Итог',confirm:'Новый забег'})[next]||''
+  status.textContent=({cross:Crossing.names[A.cross?.level],crossPause:'Пауза. Выбор уровня',home:'Главное меню',reel:'Флипбуки',atlas:'Вся карта',local:'Текущая локация',run:A.s?.visit?'Прогулка. '+Blade.zones[A.s.zone].name:A.s?Blade.objective(A.s):'',pause:'Пауза',cast:'Носители',help:'Правила',map:'Карта',result:'Итог',confirm:'Новый забег'})[next]||''
 }
 function launch(fresh){
   A.s=!fresh&&A.slot?Blade.restore(Blade.save(A.slot)):Blade.create((Date.now()^Math.floor(Math.random()*2147483647))>>>0);
@@ -135,7 +148,37 @@ function tour(zone=0){
 function pause(){
   if(A.page==='run'&&!A.s.visit){save();page('pause')}
 }
+function crossSave(){
+  if(A.cross?.started)A.crossSaved=write(crossKey,Crossing.save(A.cross))
+}
+function crossStart(i=A.book.level){
+  if(A.cross?.level!==i||A.cross.mode==='won')A.cross=Crossing.create(i,A.book);
+  page('cross')
+}
+function crossPause(){
+  if(A.cross.mode!=='won'){crossSave();page('crossPause')}
+}
+function crossTick(){
+  const s=A.cross,active=new Set(fingers.values());
+  for(const key of held)active.add(crossKeys[key]);
+  A.crossHeld=active;
+  Crossing.tick(s,{
+    x:Number(active.has('goR')||taps.has('goR'))-Number(active.has('goL')||taps.has('goL')),
+    jump:taps.has('leap'),hold:active.has('leap'),attack:active.has('chop'),hit:taps.has('chop'),
+    dash:taps.has('rush'),swap:taps.has('bind')
+  });
+  taps.clear();
+  if(s.events.includes('save'))crossSave();
+  for(const id of s.events){
+    if(id==='save')continue;
+    sound(id==='treasure'?'gem':id);
+    if(id==='win'){status.textContent=Crossing.names[s.level]+'. Путь пройден';clear();dirty=''}
+  }
+  s.events.length=0
+}
 function back(){
+  if(A.page==='cross'){if(A.cross.mode==='won')page('home');else crossPause();return}
+  if(A.page==='crossPause'){page('cross');return}
   if(A.page==='atlas')page('run');
   else if(A.page==='run'&&A.s.visit){A.s=null;A.effects=[];page('home')}
   else if(A.page==='run')pause();
@@ -157,6 +200,13 @@ function actionInput(id){
   if(id==='sound'){
     A.sound=!A.sound;write(audioKey,A.sound?'on':'off');if(A.sound)unlock();else volume();return
   }
+  if(id==='crossGo'){crossStart(A.cross?.level);return}
+  if(id==='crossPause'){crossPause();return}
+  if(id==='crossResume'){page('cross');return}
+  if(id==='classic'){crossSave();page('home');return}
+  if(id==='crossNext'){crossStart((A.cross.level+1)%4);return}
+  if(/^route[0-3]$/.test(id)){crossSave();crossStart(Number(id.slice(-1)));return}
+  if(A.page==='cross'&&crossPads.has(id)){taps.add(id);return}
   if(id==='back'||id==='backBottom'){back();return}
   if(id==='pixel'){
     A.pixel=!A.pixel;write('cursed-blade.v1.pixel',A.pixel?'on':'off');dirty='';return
@@ -206,7 +256,10 @@ function buttons(){
       if(e.button!==0)return;
       e.preventDefault();onTouch(e);unlock();
       A.press=item.id;
-      if(item.id==='attack')attacks.add(e.pointerId);
+      if(A.page==='cross'&&crossPads.has(item.id)){
+        fingers.set(e.pointerId,item.id);
+        try{b.setPointerCapture(e.pointerId)}catch{}
+      }else if(item.id==='attack')attacks.add(e.pointerId);
       else if(!['take','dash','skill'].includes(item.id))sound('click');
       actionInput(item.id)
     };
@@ -224,6 +277,11 @@ function joystick(e){
   stick.dx=d<5?0:dx/n;stick.dy=d<5?0:dy/n
 }
 canvas.addEventListener('pointerdown',e=>{
+  if(A.page==='cross'&&A.cross.mode==='play'&&e.button===0){
+    e.preventDefault();unlock();onTouch(e);
+    if(e.pointerType==='mouse'){fingers.set(e.pointerId,'chop');taps.add('chop')}
+    return
+  }
   if(e.button!==0||A.page!=='run'||A.s.state!=='play')return;
   e.preventDefault();unlock();onTouch(e);
   const x=e.clientX/uiScale,y=e.clientY/uiScale;
@@ -239,7 +297,7 @@ canvas.addEventListener('pointerdown',e=>{
 window.addEventListener('pointermove',joystick);
 function up(e){
   if(A.stick?.id===e.pointerId)A.stick=null;
-  attacks.delete(e.pointerId);A.press=''
+  fingers.delete(e.pointerId);attacks.delete(e.pointerId);A.press=''
 }
 window.addEventListener('pointerup',up);
 window.addEventListener('pointercancel',up);
@@ -247,11 +305,18 @@ window.addEventListener('contextmenu',e=>e.preventDefault());
 window.addEventListener('keydown',e=>{
   if(e.altKey||e.ctrlKey||e.metaKey)return;
   const k=e.code;
-  if(e.target instanceof HTMLButtonElement&&['Space','Enter'].includes(k)&&A.page!=='run')return;
+  if(e.target instanceof HTMLButtonElement&&['Space','Enter'].includes(k)&&A.page!=='run'&&A.page!=='cross')return;
   if(['Space','Enter','ArrowLeft','ArrowUp','ArrowDown','ArrowRight','Escape'].includes(k))e.preventDefault();
   if(e.repeat)return;
   unlock();
   if(k==='Escape'||k==='KeyP'){back();return}
+  if(A.page==='cross'||A.page==='crossPause'){
+    if(A.page==='crossPause'||A.cross.mode==='won'){
+      if(k==='Enter')actionInput(A.cross.mode==='won'?'crossNext':'crossResume');
+      if(/^Digit[1-4]$/.test(k))actionInput('route'+(Number(k.slice(-1))-1))
+    }else if(crossKeys[k]){held.add(k);taps.add(crossKeys[k])}
+    return
+  }
   if(A.page==='reel'){Reel.key(k);return}
   if(A.s?.visit&&(A.page==='run'||A.page==='atlas')){
     if(/^Digit[1-4]$/.test(k)){tour(Number(k.slice(-1))-1);return}
@@ -275,7 +340,9 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',e=>held.delete(e.code));
 function suspend(){
-  clear();if(A.page==='run')pause();music.pause();
+  clear();if(A.page==='run')pause();
+  if(A.page==='cross'&&A.cross.started)crossPause();
+  music.pause();
   if(ctx?.state==='running')ctx.suspend().catch(()=>{})
 }
 window.addEventListener('blur',suspend);
@@ -312,6 +379,10 @@ function frame(now){
   if(!document.hidden){
     if(!reduced)clock+=dt;
     if(A.page==='reel')Reel.update(dt);
+    if(A.page==='cross'){
+      acc+=dt;
+      while(acc>=Crossing.dt){acc-=Crossing.dt;crossTick()}
+    }
     if(A.page==='run'){
       acc+=dt;
       while(acc>=Blade.STEP&&A.page==='run'){
@@ -320,7 +391,7 @@ function frame(now){
       for(const e of A.effects)e.age+=dt;
       A.effects=A.effects.filter(e=>e.age<e.life)
     }
-    if(A.page==='run'||A.page==='reel'||dirty===''||now-stamp>=1000/30){
+    if(A.page==='cross'||A.page==='run'||A.page==='reel'||dirty===''||now-stamp>=1000/30){
       render();buttons();stamp=now
     }
   }
@@ -330,13 +401,17 @@ function load(src){
   return new Promise((ok,fail)=>{const img=new Image();img.onload=()=>ok(img);img.onerror=fail;img.src=src})
 }
 async function boot(){
-  const [cover,lands,cast,backs,capes,paths]=await Promise.all([load('media/cover.webp'),load('media/lands.webp'),load('media/cast.webp'),
-    load('media/backs.webp'),load('media/capes.webp'),load('media/paths.webp'),
+  const [cover,lands,cast,backs,capes,paths,distance]=await Promise.all([load('media/cover.webp'),load('media/lands.webp'),load('media/cast.webp'),
+    load('media/backs.webp'),load('media/capes.webp'),load('media/paths.webp'),load('media/distance.webp'),
     document.fonts?.load('700 36px BladeTitle').catch(()=>{}),document.fonts?.load('16px Cabin').catch(()=>{})]);
-  Object.assign(art,{cover,lands,cast,backs,capes,paths});resize();progress.hidden=true;
+  Object.assign(art,{cover,lands,cast,backs,capes,paths,distance});resize();progress.hidden=true;
   const search=new URLSearchParams(location.search);
   if(search.has('maps'))tour(clamp((Number(search.get('maps'))|0)-1,0,3));
   else if(search.has('flipbook')){Reel.open('home');page('reel')}
+  else if(!search.has('classic')){
+    const next=A.book.maps[A.book.level]?.won?(A.book.level+1)%4:A.book.level;
+    crossStart(search.has('side')?clamp((Number(search.get('side'))|0)-1,0,3):next)
+  }
   requestAnimationFrame(frame)
 }
 boot().catch(()=>{progress.textContent='Не удалось открыть иллюстрации. Перезагрузи игру.'})
