@@ -115,13 +115,13 @@ const Lands=(()=>{
       bird(px,py-40*sin(PI*u),t+i,!u?i%2?-1:1:sign,fly)
     })
   }
-  function rain(t,s){
-    for(const [x,y] of lamps){
+  function rain(t,s,lights=lamps,water=pools){
+    for(const [x,y] of lights){
       const f=sin(t*5+x)*.06+sin(t*8+y)*.04;
       shade(x,y,43+f*45,'#ff831e',.31+f);
       q(x-1,y-2,2,4,light)
     }
-    for(const [x,y,warm] of pools){
+    for(const [x,y,warm] of water){
       const c=warm?'#ffc775':'#72cbff';
       for(let j=0;j<7;j++){
         const a=t*3.4+j*9+y;
@@ -139,7 +139,7 @@ const Lands=(()=>{
       ripple(x,y,frac(t*(.67+d)+c),5+d*6,'#82c4ff')
     }
     // A black cat watches the road from the covered stall.
-    cat(72,405,t,s.hero);flock(t,s);
+    if(!s.side){cat(72,405,t,s.hero);flock(t,s)}
     for(let j=0;j<142;j++){
       const [a,b,c,d]=scatter[j],v=t*(.65+c*.48),x=frac(a-v*.116)*size,y=frac(b+v)*size;
       g.globalAlpha=.14+d*.36;
@@ -147,6 +147,7 @@ const Lands=(()=>{
       if(c>.4)q(x-1,y+4+floor(d*4),1,3,'#c8dcff')
     }
     g.globalAlpha=1;
+    if(s.side)return;
     // The points of the wind rose remember the two seals across visits.
     for(const [id,x,y,c] of [[1,391,294,teal],[2,313,370,lilac]]){
       if(!s.seals.includes(id))continue;
@@ -314,18 +315,18 @@ const Lands=(()=>{
   function track(s,effects){
     if(reduced||s.state!=='play')return;
     const h=s.hero,fast=s.dash>0;
-    for(const a of [h,...s.rooms[s.zone].mobs]){
+    for(const a of [h,...Blade.enemies(s)]){
       if(!a.alive||a.k===5)continue;
       const dash=a===h&&fast,last=footprints.get(a);
       const phase=floor(2*a.stride);
-      const stamp=()=>footprints.set(a,{phase,x:a.x,y:a.y,zone:s.zone,dash});
-      if(!last||last.zone!==s.zone||!dash&&!a.walk){stamp();continue}
+      const stamp=()=>footprints.set(a,{phase,x:a.x,y:a.y,zone:s.zone,side:s.side,dash});
+      if(!last||last.zone!==s.zone||last.side!==s.side||!dash&&!a.walk){stamp();continue}
       const d=Math.hypot(a.x-last.x,a.y-last.y);
       if(dash?d<31:phase===last.phase)continue;
       stamp();
       if(d>145||d<1)continue;
       const x=a.x*ratio+(phase?1:-1)*4,y=a.y*ratio;
-      effects.push({id:'step',x,y,age:0,life:s.zone===0?.52:.37,dash,face:a.dir,phase})
+      effects.push({id:'step',hero:a===h,x,y,age:0,life:s.zone===0?.52:.37,dash,face:a.dir,phase})
     }
   }
   function contact(e,z){
@@ -340,29 +341,159 @@ const Lands=(()=>{
     }
     g.globalAlpha=1
   }
+  const alleyLights=[[98,41],[181,193],[221,196],[388,89],[411,96],[147,344],[103,375],
+    [421,298],[483,334],[225,491],[176,532],[492,501]];
+  const alleyPuddles=[[229,137,0],[263,230,0],[350,331,0],[289,456,0],[407,585,0],[213,557,1],[418,378,1]];
+  function sideWorld(t,s){
+    if(s.zone===0){
+      rain(t,s,alleyLights,alleyPuddles);
+      const full=Trails.ready(s);
+      // The clock starts to run as the lamplighter's route is completed.
+      const u=full?t*.81:4.29;
+      stroke(313,111,313+sin(u)*17,111-cos(u)*17,'#4e1b34',2);
+      stroke(313,111,313+sin(u/12)*12,111-cos(u/12)*12,'#713126',2);
+      if(full){shade(313,110,73,amber,.62+.24*sin(t*4));spark(313,110,light,2)}
+      cat(201,254,t,s.hero)
+    }else if(s.zone===1){
+      // Droplets emerge at the lip of the falls and vanish into the pool.
+      for(let i=0;i<36;i++){
+        const [a,b,c]=scatter[i],u=frac(t*(1.3+b)+a);
+        const x=255+38*c,y=36+u*53;
+        g.globalAlpha=.21+.44*a;
+        q(x,y,1,2+round(b*4),'#d0fff2')
+      }
+      g.globalAlpha=1;
+      for(let j=0;j<10;j++)ripple(265+sin(j*3.1)*25,94+cos(j*4)*6,frac(t*1.35+j*.21),11,teal);
+      for(const [x,y] of [[88,219],[133,280],[421,413],[509,476],[527,352],[119,404]]){
+        shade(x,y,46,teal,.29+.1*cos(t*3+x));spark(x+8*sin(x+t),y+cos(t*3+y)*3,'#b3ffed')
+      }
+      for(let i=0;i<45;i++){
+        const [a,b,c,d]=scatter[i],x=41+a*535+sin(t*.72+i)*18,y=b*531+51+cos(t*1.32+14*i)*8;
+        if(i<14)leaf(x,frac(b+t*(.07+d*.06))*size,t*3+i,'#f59626');
+        else if(i<20)moth(x,y,t+i,teal);
+        else{shade(x,y,14,amber,.32+.2*sin(t*3+c*14));q(x,y,2,2,light)}
+      }
+    }else if(s.zone===2){
+      for(const x of [214,313,414])flame(x,86,t,true);
+      for(let j=0;j<35;j++){
+        const [a,b,c,d]=scatter[j];
+        const x=j%2?70+127*a:455+122*a,y=597-420*frac(c+t*.05);
+        g.globalAlpha=.34+.22*cos(t*2+10*d);
+        q(x,y,2,3,lilac);if(b<.6)shade(x,y,20,lilac,.3)
+      }
+      g.globalAlpha=1;
+      for(let j=0;j<3&&!reduced;j++){
+        const v=frac(t*.078+j*.34),x=v*750-61;
+        bird(x,260+sin(v*12+j)*61+40*j,t+j,1,true,true)
+      }
+    }else{
+      shade(319,32,104,'#fd7524',.49+.12*sin(t*2.7));
+      for(let j=0;j<45;j++){
+        const [a,b,c,d]=scatter[j],v=t*(.07+c*.043)+b;
+        const x=round(137+a*330+9*sin(t+b));
+        q(x,531-frac(v)*490,1,1,d>.41?'#ffb35f':'#fc725f');
+        if(sin(t*2.1+j*6.92)<.9)continue;
+        const [u,y]=[[130,176],[512,223],[505,424],[159,490],[121,344]][j%5];
+        spark(u+round(a*58),y+round(b*25),light,j%2+1)
+      }
+    }
+  }
+
+  // Prebaked mottled patches drift across the scene. The layer is under
+  // silhouettes, attacks and labels, so mist cannot hide a telegraph.
+  let mist;
+  function cloud(){
+    if(mist)return mist;
+    const c=mist=document.createElement('canvas');c.width=152;c.height=56;
+    const brush=c.getContext('2d');
+    for(let i=0;i<54;i++){
+      const [a,b,u,d]=scatter[i],x=22+108*a,y=15+26*b,r=8+14*d;
+      const v=brush.createRadialGradient(x,y,0,x,y,r);
+      v.addColorStop(0,'rgba(153,170,213,'+(.065+u*.16)+')');v.addColorStop(1,'#849dc100');
+      brush.fillStyle=v;brush.fillRect(x-r,y-r,2*r,2*r)
+    }
+    return c
+  }
+  const fireSources=[lamps,trees,tombs.concat([[40,166],[587,166]]),braziers,
+    alleyLights,[[270,80],[114,401],[528,350],[78,219]],[[214,86],[313,86],[414,86],[235,251],[419,260],[207,408],[413,513]],
+    [[323,34],[154,178],[506,221],[506,427],[156,490]]];
+  // Paint moving shadows on a small separate canvas. Only the veil is erased
+  // at light sources, leaving the colour of the underlying pixel art intact.
+  let veil;
+  function night(s,t){
+    if(!veil){veil=document.createElement('canvas');veil.width=veil.height=256}
+    const out=g,c=veil.getContext('2d'),z=s.zone,key=z+(s.side?4:0);
+    c.save();g=c;
+    try{
+      c.clearRect(0,0,256,256);c.scale(256/size,256/size);
+      box(0,0,size,size,['#04092299','#030f1da2','#08051b9e','#11061992'][z]);
+      const h=s.hero,x=h.x*ratio,y=h.y*ratio;
+      c.globalCompositeOperation='destination-out';
+      shade(x,y-12,166,'#ffffff',.99);
+      shade(x+cos(h.aim)*53,y+sin(h.aim)*44,97,'#ffffff',.54);
+      for(const [u,v] of fireSources[key]){
+        shade(u,v,z===2?72:62,'#ffffff',.89+.08*sin(t*3+v))
+      }
+      if(!s.side)for(const e of Blade.enemies(s))if(e.awake||e.rank){
+        shade(e.x*ratio,e.y*ratio-14,85,'#ffffff',.7)
+      }
+      if(s.side&&z===0)for(const a of Trails.route(s).nodes){
+        if(Trails.lit(s,a.i))shade(a.x*ratio,a.y*ratio-24,111,'#ffffff',.99)
+      }
+    }finally{c.restore();g=out}
+    g.drawImage(veil,0,0,size,size);
+    for(let i=0;i<9;i++){
+      const [a,b,f,d]=scatter[i*7+6],x=frac(a+t*(.012+f*.013))*964-341,y=b*588+9*sin(t*.71+i*3);
+      g.globalAlpha=(z===2?.29:z===1?.235:.185)*(1-.69*max(0,1-Math.hypot(s.hero.x*ratio-x-164,s.hero.y*ratio-y)/139));
+      g.drawImage(cloud(),round(x),round(y),round(201+d*139),round(47+d*43))
+    }
+    g.globalAlpha=1;
+    // A broad, soft moonlit cloudbreak during the storm (no flash frames).
+    if(!reduced&&z===0)shade(366,34,467,'#719bff',.29*Math.pow(max(0,sin(t*.58-1.6)),9));
+    if(!reduced&&z===1){
+      // A great bird passing overhead, its shadow drifting across the canopy.
+      const v=frac(t*.064+.14);
+      if(v<.62){
+        g.save();g.translate(v*1254-88,122+v*499);g.rotate(.66);g.globalAlpha=.28;
+        const spread=sin(t*3.1)*9;
+        path('M-25 0 L-29 -6 L-8 -4 L-19 -25 L-9 '+(-44+spread)+' L-4 -28 L4 -13 L5 -4 L17 0 L5 4 L1 12 L-5 25 L-11 '+(43-spread)+' L-19 24 L-8 4 L-29 6Z','#050419');g.restore()
+      }
+    }
+    if(!reduced&&z===0){
+      const v=frac(t/9+.3),x=s.side?166+v*692:109+v*1013,y=s.side?350+sin(v*21)*7:304+sin(v*23)*17;
+      if(v<.44){
+        const lift=floor(t*16)%2;
+        q(x-4,y-1,12,2,'#09081989');q(x-5,y-4-lift,10,4,'#19152b');
+        q(x+3,y-5,5,4,'#35314a');q(x+6,y-5,1,1,'#ffb861');
+        q(x+3,y-6,2,2,'#ac7388');q(x-10,y-2,6,1,'#be8398');q(x-14,y-3-lift,5,1,'#97677b')
+      }
+    }
+  }
+
   const painters=[rain,grove,crypt,hall];
   let base=null,stage=null,last=null;
   function paint(s,effects,time){
-    const grid=A.pixel?480:627,frame=reduced?0:floor(time*24);
-    const z=s.zone,token=[z,grid,frame,s.seals.join(''),s.kingTaken,!!s.rooms[z].mobs.find(m=>m.rank===2&&m.awake)].join('|');
-    if(!base||last?.grid!==grid||last?.z!==z||last?.img!==art.lands){
+    const grid=A.pixel?556:627,frame=reduced?0:floor(time*24);
+    const z=s.zone,img=s.side?art.paths:art.lands,p=Trails.state(s),token=[z,s.side,p.lit,p.claimed,grid,frame,s.seals.join(''),s.kingTaken,!!s.rooms[z].mobs.find(m=>m.rank===2&&m.awake)].join('|');
+    if(!base||last?.grid!==grid||last?.z!==z||last?.img!==img){
       if(!base){base=document.createElement('canvas');stage=document.createElement('canvas')}
       base.width=base.height=stage.width=stage.height=grid;
       const p=base.getContext('2d');
       p.imageSmoothingQuality='high';
-      p.drawImage(art.lands,(z%2)*size+1,floor(z/2)*size+1,size-2,size-2,0,0,grid,grid);
+      p.drawImage(img,(z%2)*size+1,floor(z/2)*size+1,size-2,size-2,0,0,grid,grid);
       // A quiet well of contrast under the fighters, windows stay saturated.
       const tone=p.createRadialGradient(grid/2,grid/2,grid*.16,grid/2,grid/2,grid*.58);
       tone.addColorStop(0,'#090d2236');tone.addColorStop(.8,'#0b11211a');tone.addColorStop(1,'#13112104');
       p.fillStyle=tone;p.fillRect(0,0,grid,grid);
-      last={grid,z,img:art.lands}
+      last={grid,z,img}
     }
     if(last.token!==token||last.scene!==s){
       const out=g;g=stage.getContext('2d');
       g.save();
       try{
         g.drawImage(base,0,0);g.scale(grid/size,grid/size);
-        painters[z](frame/24,s);
+        (s.side?sideWorld:painters[z])(frame/24,s);
+        night(s,frame/24);
         if(!reduced)for(const e of effects)if(e.id==='step')contact(e,z);
         last.token=token;last.scene=s
       }finally{g.restore();g=out}
@@ -372,16 +503,16 @@ const Lands=(()=>{
   function ground(s,effects,time){
     const layer=paint(s,effects,time),u=layer.width;
     g.save();g.imageSmoothingEnabled=!A.pixel;
-    g.drawImage(layer,0,0,1200,1200);
+    g.drawImage(layer,0,0,Blade.SIZE,Blade.SIZE);
     // Keep a dark continuation under the HUD when the camera is at an edge.
     for(const side of [-1,1]){
-      const y=side===1?1200:0;
-      if(side<0?cam.y>=0:cam.y+H/zoom<=1200)continue;
+      const y=side===1?Blade.SIZE:0;
+      if(side<0?cam.y>=0:cam.y+H/zoom<=Blade.SIZE)continue;
       g.save();g.translate(0,y);g.scale(1,-1);
-      g.drawImage(layer,0,side<0?0:u*.7,u,u*.3,0,side<0?0:-360,1200,360);
+      g.drawImage(layer,0,side<0?0:u*.7,u,u*.3,0,side<0?0:-360,Blade.SIZE,360);
       g.restore();
       const tint=gradient(0,y-side*38,0,y+side*105,'#09081800','#090818be','#090818fe');
-      box(0,side<0?-360:y-38,1200,398,tint)
+      box(0,side<0?-360:y-38,Blade.SIZE,398,tint)
     }
     g.restore()
   }

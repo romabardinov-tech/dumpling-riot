@@ -31,7 +31,7 @@ test('A supporting foot stays planted and a wall stops the stride clock',()=>{
     assert.ok(Math.abs(dx+P.stride[mode]/P.clips[mode][1])<1e-6);
   }
   const s=B.create(77);
-  run(s,100,()=>({x:-1}));const {x,stride}=s.hero;
+  run(s,190,()=>({x:-1}));const {x,stride}=s.hero;
   assert.ok(stride>0);
   run(s,5,()=>({x:-1}));
   assert.equal(s.hero.x,x);assert.equal(s.hero.stride,stride);assert.equal(s.hero.walk,0)
@@ -60,14 +60,14 @@ test('Dodging out of a wind-up cancels the queued hit',()=>{
 test('All entrances, opponents and the throne remain on the painted floor',()=>{
   B.zones.forEach((zone,id)=>{
     const spots=[zone.spawn,...zone.gates.map(g=>g.slice(1)),...zone.enemies.map(a=>a.slice(1))];
-    if(id===3)spots.push([603,239],[277,360],[925,363],[816,420],[338,487]);
+    if(id===3)spots.push([B.throne.x,B.throne.y],...[[277,360],[925,363],[816,420],[338,487]].map(a=>a.map(v=>v*B.SIZE/1200)));
     for(const [x,y] of spots){
       const [top,bottom]=B.limits(x,id);
-      assert.ok(x>=94&&x<=1106&&top<=y&&y<=bottom,zone.name+' '+x+','+y)
+      assert.ok(x>=94&&x<=B.SIZE-94&&top<=y&&y<=bottom,zone.name+' '+x+','+y)
     }
-    for(let x=94;x<=1106;x++){
+    for(let x=94;x<=B.SIZE-94;x++){
       const [top,bottom]=B.limits(x,id);
-      assert.ok(top>0&&top<=582&&bottom>=605&&bottom<=1200)
+      assert.ok(top>0&&top<=582*B.SIZE/1200&&bottom>=605*B.SIZE/1200&&bottom<=B.SIZE)
     }
   })
 });
@@ -90,7 +90,7 @@ test('Free walking, attacking and dashing cannot commit campaign progress',()=>{
 test('Every exit can be reached in walk mode without changing the map',()=>{
   for(let id=0;id<4;id++)for(const [,x,y] of B.zones[id].gates){
     const s=B.walkabout(id);
-    run(s,310,()=>move(s,{x,y}));
+    run(s,510,()=>move(s,{x,y}));
     assert.ok(B.dist(s.hero,{x,y})<4);assert.equal(s.zone,id)
   }
 });
@@ -167,8 +167,8 @@ test('The throne cannot be entered with zero seals',()=>{
   for(let i=0;i<370;i++)B.tick(s,move(s,door));
   assert.equal(s.zone,1);assert.equal(s.state,'play')
 });
-function journey(seed,order,plan){
-  const s=B.create(seed);
+function journey(seed,order,plan,explore=false){
+  let s=B.create(seed);
   const route=[order[0],0,order[1],3];
   let step=0,previous=0,used=false;
   for(let f=0;f<60*200;f++){
@@ -176,6 +176,12 @@ function journey(seed,order,plan){
     if(s.state==='won'||s.state==='lost')return s;
     if(s.state==='gift'){assert.ok(B.choose(s,s.gifts.length?1:0));continue}
     if(s.state==='taking'){B.tick(s);continue}
+    if(explore&&!T.state(s).claimed&&(s.zone===3||!B.enemies(s).length)){
+      enterSide(s);solve(s);
+      s=B.restore(B.save(s));assert.ok(s.side&&T.state(s).claimed);
+      assert.ok(B.shortcut(s));
+      continue
+    }
     const h=s.hero,foes=B.enemies(s),goal=B.nearest(foes,h);
     let controls={};
     if(goal){
@@ -189,7 +195,7 @@ function journey(seed,order,plan){
       if(d<115&&!goal.shield&&(!goal.rank||goal.hp>goal.maxHp*B.limit(goal)+8||plan!==2))B.special(s);
       controls=d>82?move(s,goal):{};
       controls.attack=d<121&&!s.comboLock;
-    }else if(s.kingTaken)controls=move(s,{x:600,y:238});
+    }else if(s.kingTaken)controls=move(s,B.throne);
     else{
       const gate=B.gates(s).find(t=>t.id===route[step]);
       assert.ok(gate&&!gate.locked,'Missing route '+s.zone+' => '+route[step]);
@@ -215,3 +221,86 @@ if(process.argv.includes('--balance'))for(let i=0;i<3;i++){
   }
   console.log(i,stats)
 }
+const T=B.paths;
+function enterSide(s){
+  const door=T.route(s).door;
+  for(let f=0;f<650&&!s.side;f++){
+    const d=B.dist(door,s.hero);
+    B.tick(s,d>125?move(s,door):!T.opened(s)?{attack:true}:d>32?move(s,door):{});
+    s.events.length=0
+  }
+  assert.ok(s.side,'Entrance '+s.zone);assert.equal(B.gates(s).length,0);
+  assert.equal(B.target(s),null);assert.equal(B.enemies(s).length,0)
+}
+function trailControl(s){
+  const a=T.aim(s),d=B.dist(s.hero,a);
+  if(['gold','cage'].includes(a.kind)&&d<130)return {attack:true};
+  if(a.title==='Светляк'&&d<42)return {};
+  return move(s,a)
+}
+function solve(s){
+  for(let i=0;i<2000&&!T.state(s).claimed;i++){
+    B.tick(s,trailControl(s));s.events.length=0;
+    const b=T.bounds(s.hero.y,s.zone);
+    assert.ok(s.hero.x>=b.l-.001&&s.hero.x<=b.r+.001)
+  }
+  assert.ok(T.state(s).claimed,T.route(s).name+' '+JSON.stringify([s.hero.x,s.hero.y,T.aim(s)]))
+}
+test('A sword hits the barricade on contact only, dodging cancels the hit',()=>{
+  const s=B.walkabout(0);
+  B.tick(s,{attack:true});assert.equal(T.opened(s),false);
+  assert.ok(B.evade(s,0,-1));run(s,48);assert.equal(T.opened(s),false);
+  assert.ok(B.dist(T.route(s).door,s.hero)>=57.9);
+  B.tick(s,{attack:true});run(s,15);assert.ok(T.opened(s));
+  assert.equal(B.shortcut(s),false)
+});
+test('Walk all four paths in one tour and return without re-earning relics',()=>{
+  let s;
+  for(const z of [0,1,2,3]){
+    s=B.walkabout(z,s);enterSide(s);
+    assert.equal(B.shortcut(s),false);
+    solve(s);assert.equal(T.count(s),z+1);
+    const {maxHp}=s.hero;
+    if(z===2){
+      run(s,590,()=>move(s,T.exit));
+      assert.ok(!s.side)
+    }else assert.ok(B.shortcut(s));
+    assert.equal(B.save(s),null);
+    enterSide(s);run(s,85);assert.equal(T.count(s),z+1);
+    assert.equal(s.hero.maxHp,maxHp);assert.equal(B.shortcut(s),true)
+  }
+  assert.equal(s.hero.maxHp,100);assert.equal(s.spirits,4);assert.equal(T.capacity(s),4);
+  assert.equal(B.energy(s),.9);assert.ok(s.ward)
+});
+test('A lost firefly waits for its escort on the trail',()=>{
+  const s=B.walkabout(1);enterSide(s);run(s,275,()=>({attack:true}));
+  const p=T.state(s);
+  assert.ok(p.lit);assert.ok(!T.ready(s));const at=p.flight;
+  run(s,240);assert.equal(T.state(s).flight,at);solve(s)
+});
+test('Saving in the alley preserves the old fight and only awards the relic once',()=>{
+  let s=B.create(77);
+  enterSide(s);
+  const old=JSON.stringify(B.room(s).mobs);
+  run(s,96,()=>trailControl(s));assert.ok(T.state(s).lit);
+  s=B.restore(B.save(s));assert.equal(s.side,true);
+  solve(s);assert.equal(s.hero.maxHp,100);
+  assert.equal(JSON.stringify(B.room(s).mobs),old);
+  s=B.restore(B.save(s));assert.ok(B.shortcut(s));
+  assert.equal(s.hero.maxHp,100);assert.ok(!s.side);
+  assert.equal(B.enemies(s).length,3);assert.ok(T.opened(s));
+  const knight=B.enemies(s)[0];
+  for(let i=0;i<500&&B.target(s)!==knight;i++)B.tick(s,move(s,knight));
+  assert.equal(B.target(s),knight);assert.ok(B.take(s));run(s,70);
+  assert.equal(s.hero.maxHp,12+B.roles[1].hp+(s.hero.trait===1?24:0))
+});
+test('All four side routes and both seals survive save and resume in the same campaign',()=>{
+  const s=journey(1,[1,2],1,true);
+  assert.equal(s.state,'won');assert.equal(s.ending,1);assert.equal(T.count(s),4);
+  assert.deepEqual(s.seals,[1,2]);assert.equal(T.capacity(s),4)
+});
+test('A guard patrols before spotting the hero',()=>{
+  const s=B.create(77),guard=B.enemies(s)[1],start={x:guard.x,y:guard.y};
+  run(s,140,()=>({x:-1}));assert.equal(guard.awake,false);
+  assert.ok(B.dist(start,guard)>30)
+});

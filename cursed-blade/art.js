@@ -267,6 +267,20 @@ function gatePaint(t,s){
 function fxEvents(effects,e){
   const r=rng(631+Math.round(e.x*e.y));
   const push=(id,life,patch={})=>effects.push({...e,id,age:0,life,...patch});
+  if(e.id==='smash'){
+    push('shock',.24,{color:e.color,radius:69});
+    if(!reduced)for(let i=0;i<17;i++){
+      const a=r()*TAU,d=47+r()*179;
+      push('shard',.42+.2*r(),{vx:d*cos(a),vy:d*sin(a)*.56,up:55+r()*198,spin:r()*15-8,chunk:i})
+    }
+  }
+  if(['reveal','ignite','treasure'].includes(e.id)){
+    push('shock',.65,{color:e.color,radius:e.id==='ignite'?86:177});
+    if(!reduced)for(let i=0;i<26;i++){
+      const a=r()*TAU,d=25+r()*101;
+      push('spark',.48+r()*.71,{vx:d*cos(a),vy:d*sin(a)-160,color:i%2?e.color:'#fff3ae'})
+    }
+  }
   if(e.id==='down')push('corpse',.81);
   if(['hurt','damage','heal'].includes(e.id))push('number',.69,{color:e.id==='heal'?'#9dfbb5':e.id==='damage'?'#ff7b71':'#fff4d3',sign:e.id==='heal'?'+':'−'});
   if(['hurt','damage','down','claim','drop','dash'].includes(e.id)&&!reduced){
@@ -283,7 +297,14 @@ function effectsPaint(list){
     if(e.id==='corpse'||e.id==='step')continue;
     const u=e.age/e.life;
     g.save();g.globalAlpha=clamp(1-u*u,0,1);g.translate(e.x,e.y-35);
-    if(e.id==='spark'){
+    if(e.id==='shard'){
+      g.translate(e.vx*e.age,34*u+e.vy*e.age-e.up*e.life*u*(1-u)*2);
+      g.rotate(e.spin*u);
+      const wood=['boards','crate','barrel'].includes(e.kind);
+      const c=wood?(e.chunk%2?'#b66a39':'#eaa063'):e.kind==='urn'?'#ca9de5':'#ffd659';
+      const w=wood?5+e.chunk%11:4+e.chunk%6;
+      box(-w*.5,-3,w,6,'#231727');box(-w*.5,-3,w-1,4,c);box(-w*.5,-3,3,2,'#fff0c1')
+    }else if(e.id==='spark'){
       const x=e.vx*e.age,y=e.vy*e.age+80*e.age**2;
       line(x,y,x-e.vx*.052,y-e.vy*.052,e.color,2.7-u*2)
     }else if(e.id==='number'){
@@ -305,34 +326,41 @@ function effectsPaint(list){
 }
 function battlefield(s,effects){
   const h=s.hero,fall=s.fall;
-  zoom=Math.max(W/1196,H/1150,s.visit?(portrait?.88:short?.85:1.035):portrait?.815:short?.82:1.11);
+  const world=Blade.SIZE;
+  zoom=Math.max(W/(world-4),H/(world-50),s.visit?(portrait?.88:short?.85:1.035):portrait?.815:short?.82:1.11);
   const w=W/zoom,l=H/zoom;
-  const frame=(v,d)=>d>1200?(1200-d)/2:clamp(v-d/2,-5,1205-d);
+  const frame=(v,d)=>d>world?(world-d)/2:clamp(v-d/2,-5,world+5-d);
   // Give the knight some breathing room on the first narrow screen.
-  const lead=portrait&&!s.visit&&s.zone===0?clamp((590-h.x)*.18,0,34):0;
+  const lead=portrait&&!s.visit&&s.zone===0?clamp((Blade.center.x-h.x)*.18,0,34):0;
   cam.x=frame(h.x+lead,w);
   const ceiling=Math.min(0,118-((portrait?208:short?141:178)+A.safe.t)/zoom);
   const floorPad=A.touch?(portrait?198:148):95;
-  cam.y=clamp(h.y-l*(portrait?.465:.53),ceiling,Math.max(1200-l,1107-(H-floorPad-A.safe.b)/zoom));
+  cam.y=clamp(h.y-l*(portrait?.465:.53),ceiling,Math.max(world-l,world-87-(H-floorPad-A.safe.b)/zoom));
   if(A.pixel){
     cam.x=roundCamera(cam.x);cam.y=roundCamera(cam.y)
   }
   function roundCamera(v){return Math.round(v*zoom)/zoom}
   g.save();g.scale(zoom,zoom);g.translate(-cam.x,-cam.y);
   if(!reduced&&s.shake)g.translate(cos(clock*149)*s.shake*22,sin(clock*183)*s.shake*20);
-  box(-400,-400,2000,2000,'#0c0b10');
+  box(-400,-400,world+800,world+800,'#0c0b10');
   Lands.ground(s,effects,clock);
   const mobs=Blade.enemies(s),link=s.spirits&&s.state==='play'?Blade.target(s):null;
   for(const door of Blade.gates(s))gatePaint(door,s);
-  if(s.kingTaken&&s.zone===3&&!mobs.length){sigil(603,239,54,gold,clock*.4);glow(603,238,93,gold)}
+  Relics.floor(s,clock);
+  if(!s.side&&s.kingTaken&&s.zone===3&&!mobs.length){
+    const {x,y}=Blade.throne;sigil(x,y,54,gold,clock*.4);glow(x,y,93,gold)
+  }
   fallen(effects);
   for(const m of mobs)tell(m);
   if(link){
     const a=angle(h,link),p=point(h,a,38),q=point(link,a,-33);
     g.setLineDash([6,7]);g.lineDashOffset=-clock*25;line(p.x,p.y-2,q.x,q.y-2,'#aefff5c9',1.85);g.setLineDash([])
   }
-  const all=[...mobs,h].sort((a,b)=>a.y-b.y);
-  for(const a of all)soldier(a,s,a===h,a===link);
+  const all=[...mobs,h,...Relics.props(s)].sort((a,b)=>a.y-b.y);
+  for(const a of all){
+    if(a.kind)Relics.sprite(s,a,clock);else soldier(a,s,a===h,a===link)
+  }
+  Relics.above(s,clock);
   for(const m of mobs)lifeline(m,link===m,s);
   if(!fall){
     const y=h.y-heightOf(h)-11+sin(clock*3)*1.7;

@@ -155,15 +155,17 @@ function directions(s){
   const points=Blade.gates(s).filter(d=>!d.locked).map(d=>({...d,kind:'door',title:['Назад','Роща','Склеп','Трон'][d.id]}));
   const boss=Blade.enemies(s).find(e=>e.rank);
   if(boss)points.push({...boss,kind:'mark',title:boss.rank===2?'Король':'Страж'});
-  if(s.kingTaken&&!Blade.enemies(s).length&&s.zone===3)points.push({x:603,y:239,kind:'door',title:'Трон'});
+  if(!Trails.state(s).claimed&&(s.visit||s.side||Trails.opened(s)))points.push({...Trails.aim(s),kind:'trail'});
+  if(!s.side&&s.kingTaken&&!Blade.enemies(s).length&&s.zone===3)points.push({...Blade.throne,kind:'door',title:'Трон'});
   for(const d of points){
     const tx=(d.x-cam.x)*zoom,ty=(d.y-cam.y)*zoom;
     if(d.kind==='door'?ty>157+A.safe.t&&ty<H-146-A.safe.b&&tx>95&&tx<W-95:tx>50&&tx<W-50&&ty>top&&ty<bottom+28)continue;
+    if(d.kind==='trail'&&dist(h,d)<166)continue;
     const a=angle(h,d),mx=clamp(tx,pad+36,W-pad-36);
     const avoidButtons=A.touch&&!portrait&&mx>W-pad-214;
     const my=clamp(ty,top,avoidButtons?Math.min(bottom,H-A.safe.b-227):bottom);
     if(Math.hypot(mx-px,my-py)<48)continue;
-    const c=d.kind==='mark'?red:gold;
+    const c=d.kind==='mark'?red:d.kind==='trail'?'#95fff4':gold;
     g.save();g.translate(mx,my);
     path(bevel(-37,-12,74,25,4),'#0a080fe8',c+'82');
     label(d.title,0,0,13,c,'center');g.rotate(a);
@@ -209,8 +211,9 @@ function controls(s){
     label(text,x,y+rad+(A.touch?14:22),id==='attack'&&!A.touch?13:12.5,bone,'center','text',portrait?62:93);
     g.restore()
   }
-  if(s.visit){
+  if(s.visit||s.side){
     const y=by-(short?68:77);
+    if(s.side&&Trails.state(s).claimed)orb('shortcut',bx-44,y-94,29,'map','Обратно','E',0,1,'#93ffdc');
     orb('dash',bx-139,y+4,30,'dodge','Рывок','Shift',s.dashCD,1.45*Blade.energy(s));
     orb('attack',bx-44,y,39,'blade','Удар','Пробел',0,1,'#ffcb94');
     return
@@ -240,18 +243,19 @@ function hud(s){
   label(h.hp+' / '+h.maxHp,xx+bw,y-18,12,muted,'right','mono');
   path(bevel(xx,y-4,bw,10,3),'#24191c','#c2986b',1);
   if(h.hp>0)box(xx+2,y-2,(bw-4)*h.hp/h.maxHp,6,gradient(xx,y-2,xx,y+4,'#ff7365','#9d1928'));
-  for(let i=0;i<3;i++)diamond(xx+7+i*19,y+21,6.6,i<s.spirits?'#7ce4d9':'#101015',i<s.spirits?'#eafff8':'#a78862');
-  if(!short)label('Души',xx+61,y+21,12.5,'#c7e6df');
+  for(let i=0;i<Trails.capacity(s);i++)diamond(xx+7+i*18,y+21,6.6,i<s.spirits?'#7ce4d9':'#101015',i<s.spirits?'#eafff8':'#a78862');
+  if(!short)label('Души',xx+Trails.capacity(s)*18+9,y+21,12.5,'#c7e6df');
   if(!portrait)label('Печати  '+s.seals.length+'/2',xx+bw,y+21,13,gold,'right');
   const cx=portrait?W*.5:W*.55,cy=top+(portrait?99:short?29:38);
-  label(zones[s.zone].name,cx,cy,portrait?23:short?25:31,gold,'center','head',portrait?W-30:W*.36);
-  label(Blade.objective(s)+(portrait?'  ·  '+s.seals.length+'/2':''),cx,cy+(portrait?24:27),portrait||short?14:16,bone,'center','text',portrait?W-26:W*.37);
+  label(Trails.mapName(s)||zones[s.zone].name,cx,cy,portrait?23:short?25:31,gold,'center','head',portrait?W-30:W*.36);
+  label(Blade.objective(s)+(portrait&&!s.side?'  ·  '+s.seals.length+'/2':''),cx,cy+(portrait?24:27),portrait||short?14:16,bone,'center','text',portrait?W-26:W*.37);
   roundBtn('map','Карта',W-pad-71,top+40);
   roundBtn('pause','Пауза',W-pad-19,top+40);
   directions(s);controls(s);
   const grip=s.spirits>0&&Blade.target(s);
+  const trailHint=Blade.hint(s);
   const hint=s.state==='taking'?'Клинок ищет нового хозяина…':
-    s.gateHold?'Переход…':s.comboLock&&grip&&grip.rank?
+    trailHint?trailHint:s.gateHold?'Переход…':s.comboLock&&grip&&grip.rank?
     (A.touch?'«Душа»':'E')+' заберёт тело. Для добивания отпусти удар и нажми снова.':
     s.comboLock?'Отпусти удар. Нажми снова, чтобы добить.':
     grip&&(!s.noticeT||s.time<6)?(A.touch?'Душа':'E')+'  ·  '+roles[grip.k].name+'  ·  '+roles[grip.k].skill:
@@ -303,7 +307,7 @@ function strollHud(s,full){
   displayChip(W-pad-66,barY);
   if(portrait)mapChip('view',full?'К герою':'Вся карта',pad+113,barY,115,'map');
   else mapChip('view',full?'К герою':'Вся карта',pad+133,barY,135,'map');
-  const title=zones[s.zone].name;
+  const title=Trails.mapName(s)||zones[s.zone].name;
   g.save();g.shadowColor='#080812';g.shadowBlur=6;
   label(title,cx,nameY,portrait||short?26:34,bone,'center','head',gap*2-61);
   g.restore();
@@ -322,22 +326,40 @@ function strollHud(s,full){
     path(bevel(x-6,y-6,d+12,d+12,9),'#120e17','#b39260',1);
     g.save();g.imageSmoothingEnabled=!A.pixel;
     g.drawImage(Lands.paint(s,A.effects,clock),x,y,d,d);g.restore();
-    const px=x+d*s.hero.x/1200,py=y+d*s.hero.y/1200;
+    trailMap(s,x,y,d);
+    const px=x+d*s.hero.x/Blade.SIZE,py=y+d*s.hero.y/Blade.SIZE;
     dot(px,py,9+sin(clock*3)*1.5,'#050510bc',gold,1.5);diamond(px,py,4,'#ffffc8');
-    diamond(cx-71,y+d+25,4,gold);label('Твоё положение',cx+9,y+d+26,15,bone,'center');
+    label(Trails.goal(s),cx,y+d+25,short?14:15,bone,'center','text',W-2*pad-12);
     if(!short)mapChip('walk','Продолжить прогулку',cx,bot-36,202,null,true)
   }else{
-    controls(s);
-    if(!portrait){
-      const x=cx,y=bot-38;
-      spaced('ПРОГУЛКА',x,y-16,13,gold,2,'center');
-      label('Без врагов и сохранений',x,y+8,14,bone,'center')
-    }else if(!s.started){
-      const y=bot-176;
-      path(bevel(cx-123,y-20,246,40,7),'#0c0a18d6','#b79356a8');
-      label('Прогулка без врагов',cx,y,15,bone,'center')
+    directions(s);controls(s);
+    const y=bot-(portrait?(s.side&&Trails.state(s).claimed?246:174):short?41:53);
+    const hint=s.pathHold?'Переход…':s.side&&s.noticeT?Trails.route(s).bonus:Trails.goal(s);
+    const w=portrait?W-32:Math.min(460,W-pad*2-460);
+    path(bevel(cx-w/2,y-31,w,59,6),'#0a0a18de','#997852b3');
+    label((s.side&&s.noticeT?Trails.route(s).reward:'Прогулка')+'   ·   Тайники  '+Trails.count(s)+'/4',cx,y-14,13,gold,'center');
+    label(hint,cx,y+9,15,bone,'center','text',w-18)
+  }
+}
+function trailMap(s,x,y,d){
+  const r=Trails.route(s),a=Trails.aim(s),c='#9affef';
+  const mark=(a,c,title)=>{
+    const u=x+d*a.x/Blade.SIZE,v=y+d*a.y/Blade.SIZE;
+    dot(u,v,10,'#090819',c,1.3);
+    dot(u,v,5,c);dot(u+2,v-2,4.7,'#090819');
+    const tx=clamp(u+(u>x+d*.67?-52:52),x+38,x+d-38);
+    const ty=v+(abs(tx-x-d*s.hero.x/Blade.SIZE)<44&&abs(v-y-d*s.hero.y/Blade.SIZE)<22?(v<y+d/2?25:-25):0);
+    path(bevel(tx-37,ty-10,74,21,4),'#090818eb',c+'8b');
+    label(title,tx,ty,13,c,'center','text',69)
+  };
+  if(s.side){
+    if(!Trails.state(s).claimed)mark(Trails.exit,gold,'Назад');
+    for(const node of r.nodes){
+      if(a.i===node.i||Trails.lit(s,node.i))continue;
+      diamond(x+d*node.x/Blade.SIZE,y+d*node.y/Blade.SIZE,5,'#090819',r.color,1.5)
     }
   }
+  mark(a,Trails.state(s).claimed?gold:c,a.title)
 }
 function tourMap(s){
   const l=Lands.paint(s,A.effects,clock);
@@ -356,17 +378,18 @@ function fieldMap(s){
   backBtn();roundBtn('resume','Вернуться в бой',W-pad-20,top+32,'blade');
   const start=top+(short?61:portrait?93:84),space=bot-start-(short?49:portrait?139:114);
   const d=Math.min(W-pad*2,space,879),x=c-d/2,y=start+(space-d)*.5;
-  label(zones[s.zone].name,c,top+(short?28:40),short?26:portrait?28:36,bone,'center','head',W-pad*2-104);
+  label(Trails.mapName(s)||zones[s.zone].name,c,top+(short?28:40),short?26:portrait?28:36,bone,'center','head',W-pad*2-104);
   path(bevel(x-6,y-6,d+12,d+12,9),'#120e17','#b39260',1);
   g.save();g.imageSmoothingEnabled=!A.pixel;
   g.drawImage(layer,x,y,d,d);g.restore();
   const here='#ffe49c',gate='#8affeb',locked='#bebac7',foe='#ff5356';
-  const ax=a=>x+d*a.x/1200,ay=a=>y+d*a.y/1200;
+  const ax=a=>x+d*a.x/Blade.SIZE,ay=a=>y+d*a.y/Blade.SIZE;
+  trailMap(s,x,y,d);
   for(const door of Blade.gates(s)){
     const px=ax(door),py=ay(door),tint=door.locked?locked:gate;
     const k=door.id,name=['Развилка','Роща','Склеп','Трон'][k];
-    const side=abs(door.x-600)>abs(door.y-600);
-    const tx=px+(side?(door.x>600?-50:50):0),ty=py+(side?0:door.y>600?-23:23);
+    const side=abs(door.x-Blade.center.x)>abs(door.y-Blade.center.y);
+    const tx=px+(side?(door.x>Blade.center.x?-50:50):0),ty=py+(side?0:door.y>Blade.center.y?-23:23);
     path(bevel(tx-35,ty-10,70,21,4),'#090818eb',tint+'a3');
     label(name,tx,ty,13,tint,'center','text',65);
     diamond(px,py,12,'#100d1c',tint,1.7);
@@ -379,11 +402,12 @@ function fieldMap(s){
     dot(px,py,e.rank?10:4,'#200c19',foe,1.7);
     if(e.rank)icon('crown',px,py,.49,foe)
   }
-  if(s.kingTaken&&!Blade.enemies(s).length&&s.zone===3)icon('crown',c,y+d*.2,.78,here);
+  if(!s.side&&s.kingTaken&&!Blade.enemies(s).length&&s.zone===3)icon('crown',c,y+d*.2,.78,here);
   const a=ax(s.hero),b=ay(s.hero);
   dot(a,b,10+1.6*sin(clock*4),'#100d1cea',here,1.5);diamond(a,b,5.6,here);
   const gy=y+d+(short?25:32),pitch=Math.min((W-2*pad)/4,117);
-  for(const [j,[txt,col]] of [['Ты',here],['Враг',foe],['Проход',gate],['Закрыто',locked]].entries()){
+  if(s.side)label(Trails.goal(s),c,gy,15,bone,'center','text',W-pad*2);
+  else for(const [j,[txt,col]] of [['Ты',here],['Враг',foe],['Проход',gate],['Закрыто',locked]].entries()){
     const px=c+(j-1.5)*pitch;
     if(j===1)dot(px-31,gy,4,'#200c19',col,1.5);
     else diamond(px-31,gy,5,col);
@@ -419,12 +443,17 @@ function mapPage(s){
     box(x,y,w,hh,gradient(x,y,x,y+hh,locked?'#0c0b1099':'#15121108','#0a091068','#07060af9'));
     g.restore();path(frame,null,active?gold:'#756457',active?2:1);
     g.save();g.shadowColor='#080819';g.shadowBlur=6;
-    label(z.name,x+w/2,y+hh*.56,portrait?17:23,bone,'center','head',w-10);g.restore();
+    label(active&&s.side?Trails.mapName(s):z.name,x+w/2,y+hh*.56,portrait?17:23,bone,'center','head',w-10);g.restore();
+    if(Trails.has(s,i))diamond(x+w-16,y+16,7,gold,ink,1.7);
     label(active?'Ты здесь':locked?'Печати  '+s.seals.length+'/2':s.seals.includes(i)?'Печать снята':i===0?'Развилка':i===3?'Открыто':'Страж жив',x+w/2,y+hh*.82,13,active?gold:muted,'center','text',w-8);
   });
   const y=c+hh*1.3+13;
   label(Blade.objective(s),W/2,y,short?20:25,gold,'center','head',W-38);
-  wrapText('Для перехода задержись в светящемся круге.',W/2,y+28,W-37,15,20,muted);
+  const badge='Тайники  '+Trails.count(s)+'/4';
+  const clue=s.side?Trails.state(s).claimed?Trails.route(s).reward+'  ·  '+Trails.route(s).bonus:'На карте «Где я?» отмечена следующая цель':
+    Trails.state(s).claimed?Trails.route(s).reward+'  ·  '+Trails.route(s).bonus:
+    Trails.opened(s)?'Задержись на люке со знаком луны':'Разбей доски со знаком луны';
+  label(badge+'     '+clue,W/2,y+29,15,muted,'center','text',W-pad*2);
   if(!short)action('backBottom','Вернуться',W/2,Math.min(y+105,H-A.safe.b-38),226,49,true)
 }
 function giftPage(s){
@@ -463,7 +492,7 @@ function results(s){
   wrapText(story,W*.5,y-(short?64:88),Math.min(554,W-50),short?15:16,22,bone);
   const row=s.owners.slice(-7),gap=Math.min(62,(W-46)/row.length);
   row.forEach((k,i)=>badge(k,W/2+(i-(row.length-1)/2)*gap,y+(short?5:38),Math.min(short?19:25,gap*.38)));
-  label('Враги  '+s.kills+'     Смена тел  '+s.transfers+'     Печати  '+s.seals.length+'/2',W/2,y+(short?51:101),14,muted,'center','text',W-40);
+  label('Враги  '+s.kills+'     Смена тел  '+s.transfers+ '     Печати  '+s.seals.length+'/2     Тайники  '+Trails.count(s)+'/4',W/2,y+(short?51:101),14,muted,'center','text',W-40);
   action('reset','Ещё один забег',W/2,y+(short?106:168),272,short?45:53,true);
   action('home','В меню',W/2,y+(short?164:234),272,short?45:50)
 }

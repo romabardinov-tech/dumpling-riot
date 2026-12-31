@@ -25,8 +25,34 @@ function save(){
   if(data){A.slot=Blade.restore(data);A.saved=write(runKey,data)}
 }
 const music=new Audio('media/curse.mp3');music.loop=true;music.preload='none';
+// Four custom 10-second atmosphere loops. Fetch once after the first gesture.
+// Gain ramps overlap on a change of scene. Movement and loading never wait on audio.
+let ambience=null,loadingBed=false,playing=null;
+function bed(){
+  if(!ctx)return;
+  const live=A.sound&&!document.hidden&&A.page==='run'&&A.s;
+  const z=live?A.s.zone:-1,now=ctx.currentTime;
+  if(playing&&playing.z!==z){
+    playing.gain.gain.setTargetAtTime(.0001,now,.095);
+    playing.source.stop(now+.55);playing=null
+  }
+  if(!live||playing)return;
+  if(!ambience){
+    if(loadingBed)return;
+    loadingBed=true;
+    fetch('media/night.mp3').then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
+      .then(data=>{ambience=data;bed()}).catch(()=>{});
+    return
+  }
+  const source=ctx.createBufferSource(),gain=ctx.createGain();
+  source.buffer=ambience;source.loop=true;source.loopStart=z*10;source.loopEnd=z*10+10;
+  gain.gain.value=0;gain.gain.setTargetAtTime([.33,.44,.28,.54][z],now,.22);
+  source.connect(gain);gain.connect(ctx.destination);
+  source.start(now,source.loopStart);playing={source,gain,z}
+}
 function volume(){
-  music.volume=A.page==='run'?.46:.29;
+  bed();
+  music.volume=A.page==='run'?(A.s?.side ? .14 : .29):.29;
   if(!A.sound||document.hidden){music.pause();return}
   if(music.paused){try{const v=music.play();v?.catch(()=>{})}catch{}}
 }
@@ -56,6 +82,16 @@ function sound(id){
     node.connect(filter);filter.connect(v);v.connect(bus);node.start()
   }
   switch(id){
+    case 'step':{
+      const k=A.s.zone,loud=A.s.dash ? .19 : .088;
+      noise(k===0?.12:.082,[1950,3600,1240,1680][k],loud);
+      tone(141,k===2?95:72,.083,.045,'triangle');break
+    }
+    case 'smash':noise(.31,1705,.88);tone(215,60,.205,.44,'triangle');noise(.13,4470,.39);break;
+    case 'stairs':noise(.53,530,.41);tone(156,63,.57,.23,'triangle');break;
+    case 'ignite':tone(800,774,.53,.18);tone(1332,1332,.4,.05,'sine',.04);break;
+    case 'treasure':tone(660,661,1.3,.27);tone(1318,1317,1.4,.15,'sine',.071);noise(.41,4100,.15);break;
+    case 'reveal':tone(146,143,1.5,.4);tone(318,313,1.32,.2);tone(547,545,.86,.08);break;
     case 'swing':noise(.21,3850,.56);break;
     case 'hurt':tone(1050,400,.11,.14,'triangle');noise(.12,735,.79);break;
     case 'damage':tone(126,35,.49,.79);noise(.22,960,.81);break;
@@ -94,7 +130,7 @@ function launch(fresh){
   A.effects=[];period=0;page('run');save()
 }
 function tour(zone=0){
-  A.s=Blade.walkabout(zone);A.effects=[];page(A.page==='atlas'?'atlas':'run')
+  A.s=Blade.walkabout(zone,A.s);A.effects=[];page(A.page==='atlas'?'atlas':'run')
 }
 function pause(){
   if(A.page==='run'&&!A.s.visit){save();page('pause')}
@@ -126,6 +162,10 @@ function actionInput(id){
     A.pixel=!A.pixel;write('cursed-blade.v1.pixel',A.pixel?'on':'off');dirty='';return
   }
   if(id==='tour'){tour();return}
+  if(s?.side&&A.page==='run'&&(id==='shortcut'||id==='take')){
+    if(Blade.shortcut(s))clear();
+    return
+  }
   if(s?.visit&&(A.page==='run'||A.page==='atlas')){
     if(id==='nextMap'||id==='prevMap'){tour((s.zone+(id==='nextMap'?1:3))%4);return}
     if(id==='map'||id==='view'||id==='walk'){page(A.page==='run'?'atlas':'run');return}
@@ -146,7 +186,7 @@ function actionInput(id){
   if(id==='map'){save();page('map');return}
   if(id.startsWith('gift')){if(Blade.choose(s,Number(id.slice(4)))){clear();dirty='';save()}return}
   if(s.state!=='play')return;
-  if(id==='skill')Blade.special(s);
+  if(id==='skill'&&!s.side)Blade.special(s);
   if(id==='attack')awaiting=true;
   if(id==='take')Blade.take(s);
   if(id==='dash'){const v=axis();Blade.evade(s,v.x,v.y)}
@@ -247,12 +287,15 @@ function simulate(){
   const v=axis();
   Blade.tick(s,{...v,attack:awaiting||attacks.size>0||held.has('Space')||held.has('KeyJ')});
   awaiting=false;
+  const before=A.effects.length;
   Lands.track(s,A.effects);
+  if(A.effects.length>before&&A.effects[before].hero)sound('step');
   for(const e of s.events){
     fxEvents(A.effects,e);sound(e.id);
     if(e.id==='save')save();
     if(e.id==='seal'){save();clear();dirty=''}
-    if(e.id==='zone')A.effects=[];
+    if(e.id==='zone'){A.effects=[];volume();status.textContent=Trails.mapName(s)||zones[s.zone].name}
+    if(e.id==='treasure')status.textContent=s.notice;
     if(e.id==='claim')status.textContent=roles[e.k].name
   }
   s.events.length=0;
@@ -287,10 +330,10 @@ function load(src){
   return new Promise((ok,fail)=>{const img=new Image();img.onload=()=>ok(img);img.onerror=fail;img.src=src})
 }
 async function boot(){
-  const [cover,lands,cast,backs,capes]=await Promise.all([load('media/cover.webp'),load('media/lands.webp'),load('media/cast.webp'),
-    load('media/backs.webp'),load('media/capes.webp'),
+  const [cover,lands,cast,backs,capes,paths]=await Promise.all([load('media/cover.webp'),load('media/lands.webp'),load('media/cast.webp'),
+    load('media/backs.webp'),load('media/capes.webp'),load('media/paths.webp'),
     document.fonts?.load('700 36px BladeTitle').catch(()=>{}),document.fonts?.load('16px Cabin').catch(()=>{})]);
-  Object.assign(art,{cover,lands,cast,backs,capes});resize();progress.hidden=true;
+  Object.assign(art,{cover,lands,cast,backs,capes,paths});resize();progress.hidden=true;
   const search=new URLSearchParams(location.search);
   if(search.has('maps'))tour(clamp((Number(search.get('maps'))|0)-1,0,3));
   else if(search.has('flipbook')){Reel.open('home');page('reel')}

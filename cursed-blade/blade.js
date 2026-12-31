@@ -2,7 +2,8 @@
 const Blade=(()=>{
   'use strict';
   const motion=typeof module!=='undefined'&&module.exports?require('./poses.js'):Poses;
-  const SIZE=1200, STEP=1/60, TAU=2*Math.PI;
+  const paths=typeof module!=='undefined'&&module.exports?require('./trails.js'):Trails;
+  const SIZE=paths.size, scale=SIZE/1200,center={x:SIZE/2,y:SIZE/2},throne={x:603*scale,y:239*scale}, STEP=1/60, TAU=2*Math.PI;
   const {atan2,cos,sin,hypot,min,max,abs}=Math;
   const clamp=(n,lo,hi)=>min(hi,max(lo,n));
   const dist=(a,b)=>hypot(a.x-b.x,a.y-b.y);
@@ -36,6 +37,13 @@ const Blade=(()=>{
     {name:'Зал венца',tint:'#ff8a79',gates:[[1,596,1052],[2,127,582]],
       enemies:[[7,600,386,2],[1,403,610],[3,851,561]],spawn:[600,933]}
   ];
+  // Source landmarks and pre-expansion saves are in the original 1200-unit grid.
+  for(const z of zones){
+    for(const a of [...z.gates,...z.enemies]){a[1]*=scale;a[2]*=scale}
+    z.spawn=z.spawn.map(v=>v*scale)
+  }
+  // Start close enough to hand the blade to the knight after a few steps.
+  zones[0].spawn[0]=zones[0].enemies[0][1]-207;
   const endings=[
     ['Один хозяин','Разбойник сдержал клятву. Он расколол корону и сломал клинок, так и не уступив ему свою волю.'],
     ['Пепел короны','Последний удар разбил венец. Ты оставил меч у пустого трона. За воротами тебя ждёт жизнь в новом теле.'],
@@ -49,39 +57,41 @@ const Blade=(()=>{
       walk:0,run:0,cool:.6,wind:0,windMax:0,spell:'',swipe:0,swing:1,stun:0,
       hit:0,shield:0,attackCount:0,awake:false,threshold:false};
   }
-  function bindHost(h) {
-    h.maxHp=roles[h.k].hp+(h.trait===1?24:0);
+  function bindHost(h,bonus=0) {
+    h.maxHp=roles[h.k].hp+bonus+(h.trait===1?24:0);
     h.hp=h.maxHp;h.shield=1.5;h.stun=h.hit=h.wind=h.swipe=h.cool=0;
     h.blow=null;h.cast=0;h.dir=1;h.aim=0;h.spell='';h.rank=0;h.alive=true;h.walk=0;
     return h
   }
-  function walkabout(zone){
-    const s=create(102);
+  function walkabout(zone,previous){
+    const s=previous?.visit?previous:create(102);
     s.visit=true;s.zone=zone;s.rooms.forEach(r=>r.mobs=[]);
-    const [x,y]=[[427,492],[432,493],[528,518],[606,466]][zone];
-    Object.assign(s.hero,{x,y,shield:0});
+    const d=paths.route(s).door,a=angle(d,center);
+    Object.assign(s,{side:false,started:false,dash:0,dashCD:0,comboT:0,gateCD:0,pathHold:0,hitStop:0,
+      entry:0,noticeT:0,events:[]});
+    Object.assign(s.hero,point(d,a,136),{shield:0,walk:0,aim:a+Math.PI,dir:cos(a)>0?-1:1,swipe:0,blow:null,cool:0});
     return s
   }
   function create(seed=1){
     const rand=rng(seed);
     const rooms=zones.map((z,i)=>({
       mobs:z.enemies.map(([k,x,y,rank],j)=>actor(i*100+j+1,k,x,y,rank,Math.floor(rand()*4))),
-      visited:i===0,shrine:false
+      visited:i===0,path:paths.fresh()
     }));
     const h=bindHost(actor(0,0,...zones[0].spawn));
-    return {v:1,seed,rooms,zone:0,hero:h,state:'play',time:0,started:false,seals:[],
+    return {v:1,mapSize:SIZE,seed,rooms,zone:0,side:false,pathHold:0,ward:false,hero:h,state:'play',time:0,started:false,seals:[],
       owners:[0],transfers:0,kills:0,spirits:3,progress:0,gifts:[],events:[],arrows:[],fall:null,
       dash:0,dashCD:0,skillCD:0,rage:0,combo:0,comboT:0,comboLock:false,entry:0,shake:0,hitStop:0,
       gateCD:0,gateHold:0,gateId:-1,dx:1,dy:0,notice:'Подойди к рыцарю. Передай ему меч или нанеси удар.',noticeT:6,
       kingTaken:false,reinforced:false,ending:-1,deadReason:'',crown:0};
   }
   const room=s=>s.rooms[s.zone];
-  const enemies=s=>room(s).mobs.filter(m=>m.alive);
+  const enemies=s=>s.side?[]:room(s).mobs.filter(m=>m.alive);
   const nearest=(list,p)=>list.reduce((best,e)=>!best||dist(e,p)<dist(best,p)?e:best,null);
   const limit=m=>m.rank===2?.35:m.rank===1?.5:1;
   const eligible=m=>m.alive&&m.hp<=m.maxHp*limit(m);
-  const target=(s,dying=false)=>nearest(room(s).mobs.filter(e=>eligible(e)&&(dying||dist(e,s.hero)<=176)),s.hero);
-  const energy=s=>s.gifts.includes(2)?.65:1;
+  const target=(s,dying=false)=>s.side?null:nearest(room(s).mobs.filter(e=>eligible(e)&&(dying||dist(e,s.hero)<=176)),s.hero);
+  const energy=s=>(s.gifts.includes(2)?.65:1)*(paths.has(s,1)?.9:1);
   const sprint=s=>s.hero.trait===2?1.13:1;
   const point=(p,a,d)=>({x:p.x+d*cos(a),y:p.y+d*sin(a)});
   function emit(s,id,at=s.hero,props={}){s.events.push({id,x:at.x,y:at.y,...props})}
@@ -102,7 +112,8 @@ const Blade=(()=>{
     return [(ta+u*(tb-ta))*SIZE/627,(ba+u*(bb-ba))*SIZE/627]
   }
   function move(a,dx,dy,z){
-    const x=clamp(a.x+dx,94,SIZE-94),[top,bottom]=limits(x,z);
+    if(z>=4)return paths.move(a,dx,dy,z-4);
+    const x=clamp(a.x+dx,94*scale,SIZE-94*scale),[top,bottom]=limits(x,z);
     a.x=x;a.y=clamp(a.y+dy,top,bottom)
   }
   function advance(a,dx,dy,z,run){
@@ -118,7 +129,7 @@ const Blade=(()=>{
   }
   function unlock(s,a){
     if(a.rank!==1||s.seals.includes(s.zone))return;
-    s.seals.push(s.zone);s.spirits=min(3,s.spirits+1);
+    s.seals.push(s.zone);s.spirits=min(paths.capacity(s),s.spirits+1);
     s.state='gift';s.arrows=[];s.hero.shield=1.7;emit(s,'seal',a)
   }
   function choose(s,id){
@@ -156,11 +167,11 @@ const Blade=(()=>{
     if(f.t<1.08)return;
     const crown=m.rank===2;s.state='play';s.fall=null;
     room(s).mobs=room(s).mobs.filter(a=>a!==m);
-    s.owners.push(m.k);s.hero=bindHost({...m});s.skillCD=s.dashCD=s.gateHold=0;s.comboLock=false;
+    s.owners.push(m.k);s.hero=bindHost({...m},paths.has(s,0)?12:0);s.skillCD=s.dashCD=s.gateHold=0;s.comboLock=false;
     emit(s,'claim',s.hero,{k:m.k});unlock(s,m);
     if(crown){
       s.kingTaken=true;
-      room(s).mobs.push(actor(398,6,816,420),actor(399,8,338,487));
+      room(s).mobs.push(actor(398,6,816*scale,420*scale),actor(399,8,338*scale,487*scale));
       say(s,'Король твой. Уничтожь мятежников и займи трон.',4)
     }else if(s.state==='play')say(s,[roles[m.k].name,roles[m.k].skill,runes[m.trait]].filter(Boolean).join('  ·  '),2.65);
     if(s.state==='play')emit(s,'save')
@@ -180,7 +191,7 @@ const Blade=(()=>{
     }
     if(m.hp)return;
     m.alive=false;s.kills++;emit(s,'down',m,{k:m.k,dir:m.dir,rank:m.rank,aim:m.aim});heal(s,6);
-    if(++s.progress===2){s.progress=0;s.spirits=min(3,s.spirits+1)}
+    if(++s.progress===2){s.progress=0;s.spirits=min(paths.capacity(s),s.spirits+1)}
     if(m.rank===2){finish(s,s.transfers?1:0);return}
     unlock(s,m);
     if(s.state==='play'&&!enemies(s).length&&s.kingTaken&&s.zone===3)say(s,'Подойди к трону в северной части зала.',5)
@@ -188,6 +199,11 @@ const Blade=(()=>{
   function receive(s,dmg,at){
     const h=s.hero;
     if(s.state!=='play'||h.shield>0||s.dash>0)return;
+    if(s.ward&&h.hp<=dmg){
+      s.ward=false;h.hp=1;h.shield=2.2;
+      say(s,'Оберег короны разбит. Ты выжил.',2.6);
+      emit(s,'reveal',h,{color:goldLight});emit(s,'save');return
+    }
     h.hp=max(0,h.hp-dmg);h.hit=.27;h.shield=.64;s.shake=.21;
     emit(s,'damage',h,{n:dmg,a:angle(at,h)});
     if(!h.hp)take(s,true)
@@ -205,12 +221,14 @@ const Blade=(()=>{
         }
       }else if(dist(a,s.hero)<27){receive(s,a.dmg,a);a.t=0}
     }
-    s.arrows=s.arrows.filter(a=>a.t>0&&a.x>45&&a.y>55&&a.x<1155&&a.y<1145);
+    s.arrows=s.arrows.filter(a=>a.t>0&&a.x>45&&a.y>55&&a.x<SIZE-45&&a.y<SIZE-55);
   }
   function swing(s){
     const h=s.hero,r=roles[h.k],all=enemies(s),m=nearest(all,h);
     if(h.cool>0||s.dash||s.comboLock||s.state!=='play')return;
-    if(m&&dist(m,h)<300){h.aim=angle(h,m);h.dir=m.x<h.x?-1:1}
+    const prop=nearest(paths.targets(s),h);
+    const focus=m&&dist(m,h)<157?m:prop&&dist(prop,h)<165?prop:m;
+    if(focus&&dist(focus,h)<300){h.aim=angle(h,focus);h.dir=focus.x<h.x?-1:1}
     h.swing*=-1;
     s.combo=s.comboT>0?s.combo%3+1:1;s.comboT=.88;
     const finisher=s.combo===3;
@@ -224,8 +242,9 @@ const Blade=(()=>{
     if(!b||b.landed||h.swipe>b.impact+1e-8)return;
     b.landed=true;
     const r=roles[h.k],finisher=b.name==='crush',reach=finisher?151:128;
-    move(h,cos(b.aim)*13,sin(b.aim)*13,s.zone);
+    move(h,cos(b.aim)*13,sin(b.aim)*13,floor(s));
     emit(s,'swing',h,{a:b.aim,side:h.swing,wide:finisher});
+    breakProps(s,b,reach,finisher);
     for(const e of enemies(s))if(dist(h,e)<reach&&(finisher||abs(turn(angle(h,e)-b.aim))<1.34)){
       strike(s,e,r.power*(finisher?1.48:1),finisher?.29:.1,true);
       s.hitStop=.043;
@@ -293,6 +312,21 @@ const Blade=(()=>{
     m.cool=m.rank===2?.79:ranged(m)?1.74:1.04;
     m.spell=''
   }
+  // Patrols follow short loops around their original posts, with a pause
+  // to look around at each end. The first knight stays put for the tutorial.
+  function patrol(s,m,dt){
+    if(m.rank||m.id===1)return;
+    const source=zones[s.zone].enemies[(m.id%100)-1];
+    if(!source)return;
+    const p=m.patrol||(m.patrol={next:(m.id%3),rest:(m.id%4)*.37});
+    if(p.rest>0){p.rest-=dt;return}
+    const offsets=[[95,52],[-41,119],[-117,-34],[30,-112]];
+    const [dx,dy]=offsets[(p.next+m.k)%4],x=source[1]+dx;
+    const [top,bottom]=limits(x,s.zone),post={x,y:clamp(source[2]+dy,top,bottom)};
+    const a=angle(m,post),step=50*dt;
+    if(dist(post,m)<4){p.rest=.71+(m.id%5)*.24;p.next=(p.next+1)%4;return}
+    m.aim=a;m.dir=cos(a)>0?1:-1;advance(m,step*cos(a),step*sin(a),s.zone,false)
+  }
   function think(s,m,dt){
     const h=s.hero,d=dist(h,m),a=angle(m,h),boss=m.rank===2;
     timers(m,dt);m.walk=0;
@@ -301,10 +335,10 @@ const Blade=(()=>{
       m.wind=max(0,m.wind-dt);if(!m.wind)release(s,m);return
     }
     if(!m.awake&&(d<(s.zone===0?270:boss?650:ranged(m)?500:360)||m.hp<m.maxHp||s.kingTaken&&s.zone===3))m.awake=true;
-    if(!m.awake)return;
+    if(!m.awake){patrol(s,m,dt);return}
     m.dir=m.x<h.x?-1:1;m.aim=a;
     if(boss&&m.hp<.65*m.maxHp&&!s.reinforced){
-      s.reinforced=true;room(s).mobs.push(actor(396,5,277,360),actor(397,8,925,363));
+      s.reinforced=true;room(s).mobs.push(actor(396,5,277*scale,360*scale),actor(397,8,925*scale,363*scale));
       say(s,'Король позвал мёртвых.',2.4)
     }
     const fire=ranged(m)||(boss&&m.attackCount%3===0);
@@ -328,7 +362,7 @@ const Blade=(()=>{
     }
   }
   function gates(s){
-    if(s.visit)return [];
+    if(s.visit||s.side)return [];
     return zones[s.zone].gates.map(([id,x,y])=>({id,x,y,locked:id===3&&s.seals.length<2||s.zone===3&&s.kingTaken}))
   }
   function enter(s,id){
@@ -336,7 +370,7 @@ const Blade=(()=>{
     if(!gate||gate.locked||s.state!=='play'||dist(gate,s.hero)>75)return false;
     const from=s.zone,z=zones[id],back=z.gates.find(g=>g[0]===from);
     s.zone=id;s.arrows=[];s.gateHold=s.dash=0;s.gateCD=1.6;s.gateId=-1;s.entry=.6;
-    const h=s.hero;h.x=back[1];h.y=back[2];const a=angle(h,{x:600,y:600});
+    const h=s.hero;h.x=back[1];h.y=back[2];const a=angle(h,center);
     move(h,cos(a)*140,sin(a)*140,id);h.shield=1.62;h.swipe=h.cast=0;h.blow=null;
     h.aim=a;h.dir=cos(a)>0?1:-1;h.cool=0;
     if(!room(s).visited){room(s).visited=true;heal(s,19)}
@@ -344,9 +378,91 @@ const Blade=(()=>{
       id&&!s.seals.includes(id)?'Одолей стража печати или забери его тело при 50% здоровья.':'Перейди к следующей печати.',3.1);
     emit(s,'zone');emit(s,'save');return true
   }
+  // Keep the side trip in the same room: opponents stop exactly where the carrier left them.
+  const floor=s=>s.zone+(s.side?4:0);
+  function openTrail(s){
+    const h=s.hero,route=paths.route(s),door=route.door;
+    s.side=!s.side;
+    if(s.side)Object.assign(h,paths.start);
+    else{
+      const a=angle(door,center);
+      Object.assign(h,door);move(h,cos(a)*139,sin(a)*139,s.zone)
+    }
+    h.blow=null;h.cast=h.swipe=h.walk=h.cool=0;h.shield=max(h.shield,s.side?0:1.35);
+    h.aim=s.side?-Math.PI/2:angle(door,center);h.dir=cos(h.aim)<0?-1:1;
+    s.comboT=s.dash=s.gateHold=s.pathHold=s.noticeT=0;s.gateCD=1;s.gateId=-1;
+    s.entry=.48;s.arrows=[];
+    emit(s,'zone');emit(s,'stairs');emit(s,'save')
+  }
+  function shortcut(s){
+    if(!s.side||s.state!=='play'||!paths.state(s).claimed)return false;
+    openTrail(s);return true
+  }
+  function breakProps(s,b,reach,wide){
+    const h=s.hero,p=paths.state(s);
+    for(const a of paths.targets(s)){
+      if(dist(h,a)>reach+16||(!wide&&dist(h,a)>43&&abs(turn(angle(h,a)-b.aim))>=1.34))continue;
+      if(s.side)p.lit|=1<<a.i;
+      else p.broken|=1<<a.i;
+      emit(s,'smash',a,{kind:a.kind,color:paths.route(s).color});s.hitStop=.043;
+      if(a.kind==='boards'){
+        say(s,'Проход открыт. Задержись на люке.',2.6);
+        emit(s,'reveal',a,{color:paths.route(s).color})
+      }else if(!s.side)heal(s,8);
+      if(s.side&&paths.ready(s))emit(s,'reveal',paths.route(s).chest,{color:goldLight});
+      emit(s,'save')
+    }
+  }
+  const goldLight='#ffdf83';
+  function findRelic(s){
+    const h=s.hero,r=paths.route(s);
+    paths.state(s).claimed=true;
+    if(s.zone===0){h.maxHp+=12;heal(s,12)}
+    if(s.zone===1){s.skillCD*=.9;s.dashCD*=.9}
+    if(s.zone===2)s.spirits=min(paths.capacity(s),s.spirits+1);
+    if(s.zone===3)s.ward=true;
+    emit(s,'treasure',r.chest,{color:r.color});emit(s,'save');
+    say(s,r.reward+'  ·  '+r.bonus,4.4)
+  }
+  function explore(s,dt){
+    const h=s.hero,r=paths.route(s),p=paths.state(s),door=s.side?paths.exit:r.door;
+    if(paths.opened(s)&&dist(h,door)<68&&s.gateCD<=0&&!s.dash){
+      s.pathHold+=dt;
+      if(s.pathHold>=.5){openTrail(s);return true}
+    }else s.pathHold=0;
+    if(!s.side)return false;
+    if(p.claimed)return true;
+    if(r.kind==='lamp'||r.kind==='rune'){
+      for(const a of r.nodes){
+        if(paths.lit(s,a.i))continue;
+        if(dist(a,h)<(r.kind==='lamp'?83:64)){
+          p.lit|=1<<a.i;
+          emit(s,'ignite',a,{color:r.color,kind:r.kind});
+          if(paths.ready(s))emit(s,'reveal',r.chest,{color:goldLight});
+          emit(s,'save')
+        }
+        if(r.kind==='rune')break
+      }
+    }
+    if(s.zone===1&&p.lit&&!paths.ready(s)&&dist(paths.guide(s),h)<=184){
+      const i=Math.floor(p.flight),f=paths.flight;
+      p.flight=min(paths.end,p.flight+dt*178/dist(f[i],f[i+1]));
+      if(paths.ready(s)){emit(s,'reveal',r.chest,{color:goldLight});emit(s,'save')}
+    }
+    if(paths.ready(s)&&dist(h,r.chest)<84)findRelic(s);
+    return true
+  }
+  function hint(s){
+    if(s.pathHold)return s.side?'Возвращение…':'Спускаешься…';
+    if(s.side)return s.noticeT?s.notice:'';
+    const d=dist(s.hero,paths.route(s).door);
+    if(d<192&&(!paths.opened(s)||d<117))return paths.goal(s);
+    return ''
+  }
   function travel(s,dt){
+    if(explore(s,dt))return;
     const h=s.hero;
-    if(s.zone===3&&s.kingTaken&&!enemies(s).length&&dist(h,{x:603,y:239})<88){finish(s,2);return}
+    if(s.zone===3&&s.kingTaken&&!enemies(s).length&&dist(h,throne)<88){finish(s,2);return}
     const gate=gates(s).find(t=>dist(t,h)<72);
     if(!gate||s.gateCD>0){s.gateId=-1;s.gateHold=0;return}
     if(gate.locked){
@@ -357,6 +473,7 @@ const Blade=(()=>{
     if(s.gateHold>=.52)enter(s,gate.id)
   }
   function objective(s){
+    if(s.side)return paths.goal(s);
     if(s.zone===3)return s.kingTaken?enemies(s).length?'Уничтожь мятежников':'Займи трон на севере':'Забери корону или убей короля';
     if(s.seals.length===2)return 'Войди в зал венца';
     if(s.zone&&!s.seals.includes(s.zone))return 'Одолей стража печати';
@@ -379,15 +496,25 @@ const Blade=(()=>{
     const h=s.hero;
     timers(h,dt);
     h.walk=0;
-    if(s.dash)move(h,s.dx*749*dt,s.dy*749*dt,s.zone);
+    if(s.dash)move(h,s.dx*749*dt,s.dy*749*dt,floor(s));
     else if(n>.06){
       if(!h.swipe){h.aim=atan2(y,x);if(abs(x)>.06)h.dir=Math.sign(x)}
       const sp=roles[h.k].speed*sprint(s)*dt*(h.swipe?.78:1);
-      advance(h,x*sp,y*sp,s.zone,n>.58)
+      advance(h,x*sp,y*sp,floor(s),n>.58)
+    }
+    // The barricade blocks the hatch even on a dash. Push tangentially
+    // around its centre, but keep the boards in sword reach.
+    if(!s.side&&!paths.opened(s)){
+      const door=paths.route(s).door,d=dist(h,door);
+      if(d<58){
+        const a=angle(door,h);
+        move(h,(58-d)*cos(a),(58-d)*sin(a),s.zone)
+      }
     }
     contact(s);
     if(attack)swing(s);
     if(s.state!=='play')return;
+    if(s.side){explore(s,dt);return}
     tickArrows(s,dt);
     for(const m of room(s).mobs){
       if(s.state!=='play')return;
@@ -414,10 +541,15 @@ const Blade=(()=>{
         !Array.isArray(s.rooms)||s.rooms.length!==4||!Array.isArray(s.seals)||!Array.isArray(s.owners)||
         !Array.isArray(s.gifts)||!s.rooms.every(r=>Array.isArray(r.mobs)&&r.mobs.every(m=>roles[m.k]&&Number.isFinite(m.hp)))||
         !roles[s.hero.k]||!Number.isFinite(s.hero.hp)||s.hero.hp<=0||!Number.isFinite(s.hero.x)||!Number.isFinite(s.hero.y))return null;
+      if(!s.mapSize){
+        for(const actor of [s.hero,...s.rooms.flatMap(r=>r.mobs)]){actor.x*=scale;actor.y*=scale}
+        s.mapSize=SIZE
+      }
+      if(s.mapSize!==SIZE||!paths.restore(s))return null;
       s.hero.shield=max(s.hero.shield,1);s.events=[];s.arrows=[];return s
     }catch{return null}
   }
-  return {walkabout,limits,energy,SIZE,STEP,TAU,roles,zones,gifts,endings,runes,create,room,enemies,nearest,gates,limit,eligible,target,
+  return {paths,throne,center,hint,shortcut,walkabout,limits,energy,SIZE,STEP,TAU,roles,zones,gifts,endings,runes,create,room,enemies,nearest,gates,limit,eligible,target,
     objective,dist,angle,turn,clamp,point,rng,tick,special,evade,take,choose,save,restore};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=Blade;
