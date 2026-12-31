@@ -34,6 +34,25 @@ const music=new Audio('media/curse.mp3');music.loop=true;music.preload='none';
 // Four custom 10-second atmosphere loops. Fetch once after the first gesture.
 // Gain ramps overlap on a change of scene. Movement and loading never wait on audio.
 let ambience=null,loadingBed=false,playing=null;
+// Short swish and armor contact share a small audio sprite. If decoding is
+// unavailable the synthesized effects below continue working on their own.
+let steel=null,loadingSteel=false;
+function prepareSteel(){
+  if(!ctx||loadingSteel||steel||A.page!=='cross'||!A.sound)return;
+  loadingSteel=true;
+  fetch('media/steel.mp3').then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
+    .then(b=>steel=b).catch(()=>{})
+}
+function bladeSound(impact,cut){
+  if(!steel)return false;
+  const src=ctx.createBufferSource(),gain=ctx.createGain();
+  src.buffer=steel;
+  src.playbackRate.value=(impact?[.84,1,.65,.76]:[.86,1.04,.74,.92])[cut];
+  gain.gain.value=(impact?1.18:.82)*(cut===2?1.19:1);
+  src.connect(gain);gain.connect(bus);
+  src.start(ctx.currentTime,impact?.55:0,impact?.79:.5);
+  return true
+}
 function bed(){
   if(!ctx)return;
   const live=A.sound&&!document.hidden&&(A.page==='run'&&A.s||A.page==='cross'&&A.cross);
@@ -57,7 +76,7 @@ function bed(){
   source.start(now,source.loopStart);playing={source,gain,z}
 }
 function volume(){
-  bed();
+  prepareSteel();bed();
   music.volume=A.page==='run'?(A.s?.side ? .14 : .29):.29;
   if(!A.sound||document.hidden){music.pause();return}
   if(music.paused){try{const v=music.play();v?.catch(()=>{})}catch{}}
@@ -105,6 +124,13 @@ function sound(id){
     case 'ignite':tone(800,774,.53,.18);tone(1332,1332,.4,.05,'sine',.04);break;
     case 'treasure':tone(660,661,1.3,.27);tone(1318,1317,1.4,.15,'sine',.071);noise(.41,4100,.15);break;
     case 'reveal':tone(146,143,1.5,.4);tone(318,313,1.32,.2);tone(547,545,.86,.08);break;
+    case 'slice':if(!bladeSound(false,A.cross.hero.cut))noise(.19,2860,.51);break;
+    case 'steel':{
+      const strong=A.cross.hero.cut===2;
+      if(!bladeSound(true,A.cross.hero.cut))noise(.16,2570,.68);
+      tone(strong?133:174,48,strong?.29:.17,strong?.84:.54,'triangle');
+      noise(.115,635,strong?.66:.43);break
+    }
     case 'swing':noise(.21,3850,.56);break;
     case 'hurt':tone(1050,400,.11,.14,'triangle');noise(.12,735,.79);break;
     case 'damage':tone(126,35,.49,.79);noise(.22,960,.81);break;
@@ -170,7 +196,7 @@ function crossTick(){
   taps.clear();
   if(s.events.includes('save'))crossSave();
   for(const id of s.events){
-    if(id==='save')continue;
+    if(id==='save'||id==='swing')continue;
     sound(id==='treasure'?'gem':id);
     if(id==='win'){status.textContent=Crossing.names[s.level]+'. Путь пройден';clear();dirty=''}
   }

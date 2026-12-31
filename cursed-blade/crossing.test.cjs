@@ -103,3 +103,49 @@ test('Boss cannot be taken and guards the exit. Invalid data resets to a safe st
     assert.deepEqual(C.read(payload),C.fresh())
   }
 });
+test('Three grounded cuts keep one impact each on frame 7, with a longer stop on thrust',()=>{
+  const s=C.create(3),boss=s.map.foes.at(-1),hits=[],sounds=[];
+  s.hero.x=boss.x-48;
+  for(let n=0;n<68;n++){
+    C.tick(s,{attack:true,hit:n===0});
+    if(s.events.includes('slice'))sounds.push(C.attackFrame(s.hero));
+    if(s.events.includes('steel')){
+      hits.push([s.hero.cut,C.attackFrame(s.hero),boss.life,s.freeze]);
+      const fx=s.fx.find(e=>e.id==='clash');
+      assert.equal(fx.dir,1);assert.equal(fx.cut,s.hero.cut);
+      assert.ok(Math.abs(fx.x-boss.x)<=8)
+    }
+    s.events.length=0
+  }
+  assert.deepEqual(sounds,[3,3,3]);
+  assert.deepEqual(hits,[[0,7,7,.043],[1,7,6,.043],[2,7,5,.067]])
+});
+test('Whiffs have no contact spark or clang. A delayed input starts a new sequence',()=>{
+  const s=C.create();
+  advance(s,56,{attack:true});
+  assert.equal(s.hero.cut,2);
+  assert.equal(s.events.filter(e=>e==='swing').length,3);
+  assert.ok(!s.events.includes('steel')&&!s.fx.some(e=>e.id==='clash'));
+  advance(s,48);C.tick(s,{hit:true});
+  assert.equal(s.hero.cut,0)
+});
+test('Aerial cut, reversal and dash interruption',()=>{
+  const s=C.create();
+  C.tick(s,{x:-1,hit:true,jump:true,hold:true});assert.equal(s.hero.cut,3);
+  assert.equal(s.hero.dir,-1);
+  advance(s,3,{hold:true});
+  C.tick(s,{dash:true,hold:true});advance(s,13,{hold:true});
+  assert.equal(s.hero.attack,0);assert.equal(s.hero.combo,0);
+  assert.ok(!s.events.includes('swing')&&!s.events.includes('steel'))
+});
+test('A single wide cut hitting two enemies plays just one contact sound',()=>{
+  const s=C.create();
+  s.map.foes=s.map.foes.slice(0,2);
+  for(const [i,m] of s.map.foes.entries()){
+    m.x=s.hero.x+30+12*i;m.y=0;m.life=2;m.left=m.right=m.x
+  }
+  C.tick(s,{hit:true});advance(s,7);
+  assert.ok(s.map.foes.every(m=>m.life===1));
+  assert.equal(s.events.filter(e=>e==='steel').length,1);
+  assert.equal(s.fx.filter(e=>e.id==='clash').length,2)
+});

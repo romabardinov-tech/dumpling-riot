@@ -4,6 +4,9 @@ const Crossing=(()=>{
   'use strict';
   const dt=1/60,{abs,sign,min,max,cos,sin,hypot,round}=Math;
   const clamp=(n,l,h)=>max(l,min(n,h));
+  // All attack poses and their contact frames use the same fixed-step clock.
+  const attackLength=.304,contactFrame=7;
+  const attackFrame=h=>h.attack>0?round((attackLength-h.attack)/dt):-1;
   const names=['Крыши Бессонницы','Ивовая чаща','Своды памяти','Багровый венец'];
   const forms=['Разбойник','Страж','Ловчая','Призрак'];
   // Ordered ground runs: width, altitude, next gap, patrol, lantern.
@@ -68,7 +71,7 @@ const Crossing=(()=>{
   function checkpoint(s){
     const a=s.mark?s.map.markers[s.mark-1]:{i:0,x:79,y:0};
     return {x:a.x,y:a.y,stand:a.i,dir:1,vx:0,vy:0,land:0,step:0,coyote:.1,buffer:0,jump:false,
-      attack:0,attackCD:0,dash:0,dashCD:0,swap:0,shield:0,hit:0,swing:1,airDash:true}
+      attack:0,attackCD:0,dash:0,dashCD:0,swap:0,shield:0,hit:0,combo:0,link:0,cut:0,airDash:true,cloth:0,clothSpeed:0,flow:0}
   }
   function create(level=0,book=fresh(),again=false){
     const map=build(level),prev=!again&&book.maps[level],m=prev&&!prev.won?prev:null;
@@ -95,7 +98,7 @@ const Crossing=(()=>{
     return JSON.stringify(s.book)
   }
   function emit(s,id,a=s.hero,c='#ffe088'){
-    const life={swing:.19,step:.25,dash:.22,jump:.23,land:.24,damage:.37,down:.55,hurt:.26,
+    const life={step:.25,dash:.22,jump:.23,land:.24,damage:.37,down:.55,hurt:.26,
       treasure:.49,ignite:.62,claim:.46,heal:.56,burst:.34}[id];
     s.events.push(id);
     if(life)s.fx.push({id,x:a.x,y:a.y,dir:a.dir||1,age:0,life,c})
@@ -108,7 +111,7 @@ const Crossing=(()=>{
   }
   function damage(s,from){
     const h=s.hero;if(h.shield>0||h.dash>0||s.mode!=='play')return;
-    s.hp--;h.shield=1.38;h.hit=.21;h.vy=-157;h.vx=h.x<from?-113:113;h.stand=-1;
+    s.hp--;h.shield=1.38;h.hurtDir=h.x<from?-1:1;h.hit=.21;h.vy=-157;h.vx=h.x<from?-113:113;h.stand=-1;
     emit(s,'damage',h,'#ff553b');
     if(!s.hp)lose(s)
   }
@@ -116,18 +119,27 @@ const Crossing=(()=>{
     if(m.hit>0||!m.life)return;
     const h=s.hero;
     m.life=max(0,m.life-(s.k===1&&!stomp?2:1));m.hit=.23;
+    m.hurtDir=sign(m.x-h.x)||h.dir;
+    m.stagger=stomp?3:h.cut===2?7:5;
+    if(!stomp){
+      const x=m.x-clamp(m.x-h.x,-7,7),y=m.y-(m.k===4?27:19);
+      s.fx.push({id:'clash',x,y,dir:h.dir,cut:h.cut,age:0,life:h.cut===2?.37:.27});
+      if(!s.events.includes('steel'))s.events.push('steel')
+    }
     if(m.k!==4||!m.life){m.wind=0;m.cool=.78}
     if(!m.life){
-      emit(s,'down',m,m.k===4?'#ffe989':'#db92fb');emit(s,'save');
+      const body={...m,wind:0,walk:false,swipe:0,hit:0};
+      s.fx.push({id:'depart',body,x:m.x,y:m.y,dir:m.hurtDir,life:m.k===4?.72:.46,age:0});
+      s.events.push('down','save');
       if(m.k===4){message(s,'Венец разбит. Ворота открыты.');s.map.pulses=[]}
     }else emit(s,'hurt',m,'#ffa770');
-    s.freeze=stomp?.025:.043
+    s.freeze=stomp?.025:h.cut===2?.067:.043
   }
   function take(s){
     const h=s.hero,m=target(s);
     if(!m||h.swap>0||h.hit>0||h.dash>0)return;
     s.fx.push({id:'soul',x:h.x,y:h.y-21,x2:m.x,y2:m.y-21,life:.34,age:0});
-    h.x=m.x;h.y=m.y;h.vy=h.vx=h.attack=h.attackCD=0;h.stand=m.i;h.swap=4.2;h.shield=1.4;
+    h.x=m.x;h.y=m.y;h.vy=h.vx=h.attack=h.attackCD=h.combo=h.link=0;h.stand=m.i;h.swap=4.2;h.shield=1.4;
     s.k=m.k;m.life=0;s.hp=min(5,s.hp+1);
     emit(s,'claim',h,'#81ffef');emit(s,'save');
     message(s,forms[s.k]+'  ·  '+['','Двойной урон','Быстрый бег','Длинный рывок'][s.k])
@@ -195,12 +207,12 @@ const Crossing=(()=>{
     if(input.hit)h.queued=.15;
     if(input.dash)h.dashQueued=.12;
     if(input.swap)h.wantSwap=true;
-    if(s.freeze>0){s.freeze-=dt;return}
+    if(s.freeze>0){s.freeze=max(0,s.freeze-dt);return}
     const dir=clamp(input.x||0,-1,1);
-    if(dir||h.buffer||h.queued||h.dashQueued||h.wantSwap)s.started=true;
+    if(dir||input.attack||h.buffer||h.queued||h.dashQueued||h.wantSwap)s.started=true;
     if(!s.started)return;
     s.t+=dt;s.textT=max(0,s.textT-dt);
-    for(const v of ['buffer','attack','attackCD','dash','dashCD','land','hit','shield','swap','queued','dashQueued'])h[v]=max(0,(h[v]||0)-dt);
+    for(const v of ['buffer','attack','attackCD','dash','dashCD','land','hit','shield','swap','queued','dashQueued','link'])h[v]=max(0,(h[v]||0)-dt);
     for(const p of z.ledges)if(p.bob){
       const old=p.y;p.y=p.base+sin(s.t*2.15)*p.bob;
       if(h.stand===p.i)h.y+=p.y-old;
@@ -216,12 +228,14 @@ const Crossing=(()=>{
     }
     if(h.jump&&!input.hold&&h.vy<-202){h.vy=-202;h.jump=false}
     if(h.dashQueued&&!h.dashCD&&!h.hit&&(grounded||h.airDash)){
-      h.dash=.143;h.dashCD=.76;h.dashQueued=0;h.attack=0;
+      h.dash=.143;h.dashCD=.76;h.dashQueued=0;h.attack=h.combo=h.link=0;
       if(!grounded)h.airDash=false;
       emit(s,'dash',h,'#a4f6fb')
     }
     if((h.queued||input.attack)&&!h.attackCD&&!h.hit&&!h.dash){
-      h.queued=0;h.attack=.304;h.attackCD=s.k===1?.44:.349;h.landed=false;h.swing*=-1;
+      h.queued=0;h.attack=attackLength;h.attackCD=s.k===1?.44:.349;h.landed=false;
+      h.combo=h.link?h.combo%3+1:1;
+      h.cut=h.stand<0?3:h.combo-1;h.link=.72;
       const near=z.foes.find(m=>m.life&&abs(m.x-h.x)<48&&abs(h.y-m.y)<34);
       if(!dir&&near)h.dir=near.x<h.x?-1:1
     }
@@ -249,6 +263,14 @@ const Crossing=(()=>{
       const step=Math.floor(h.step/23);h.step+=abs(h.x-lastX);
       if(step!==Math.floor(h.step/23)&&!h.dash)emit(s,'step',h)
     }
+    // Damped follow-through from running, a swing and the landing impulse.
+    // These are visual offsets only. A scarf never changes the collision body.
+    const f=attackFrame(h);
+    const tug=f>=5&&f<=10?(h.cut===1?-6:h.cut===2?9:6):0;
+    const target=clamp(-h.vy*.023,-8,7)+(h.land?5:0)-tug;
+    h.clothSpeed+=dt*(140*(target-h.cloth)-16*h.clothSpeed);
+    h.cloth+=dt*h.clothSpeed;
+    h.flow+=(clamp(abs(h.vx)/155,0,1.35)-h.flow)*.18;
     if(h.y>78){lose(s);return}
     for(const m of z.foes){
       if(!m.life||m.k===4||h.vy<=0||abs(m.x-h.x)>15)continue;
@@ -256,8 +278,9 @@ const Crossing=(()=>{
         h.y=m.y-31;h.vy=-267;h.jump=false;h.stand=-1;h.airDash=true;strike(s,m,true);emit(s,'jump',h);break
       }
     }
-    if(h.attack&&h.attack<=.195&&!h.landed){
-      h.landed=true;emit(s,'swing',h);
+    if(attackFrame(h)===3)s.events.push('slice');
+    if(attackFrame(h)===contactFrame&&!h.landed){
+      h.landed=true;s.events.push('swing');
       for(const m of z.foes){
         const dx=(m.x-h.x)*h.dir;
         if(m.life&&dx>=-13&&dx<(m.k===4?64:53)&&abs(h.y-m.y)<40)strike(s,m)
@@ -271,6 +294,6 @@ const Crossing=(()=>{
     });
     if(s.mode==='play')pickups(s)
   }
-  return {dt,names,forms,build,fresh,read,create,save,tick,count,gatesOpen,target,clamp}
+  return {dt,attackFrame,contactFrame,names,forms,build,fresh,read,create,save,tick,count,gatesOpen,target,clamp}
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=Crossing;

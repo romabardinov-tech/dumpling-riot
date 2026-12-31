@@ -4,7 +4,7 @@ const SideUI=(()=>{
   const titles=['I','II','III','IV'];
   const masks=['01100110','12211221','13222221','12222221','01222210','00122100','00011000'];
   function vitality(x,y,full,step){
-    const colors=['','#160e26',full?'#ed4257':'#4a455d',full?'#ffcdad':'#73677c'];
+    const colors=['','#160e26',full?'#cf2842':'#4a455d',full?'#ffcdad':'#73677c'];
     for(let i=0;i<7;i++)for(let j=0;j<8;j++){
       const n=+masks[i][j];if(n)box(x+j*step,y+i*step,step+.2,step+.2,colors[n])
     }
@@ -30,7 +30,7 @@ const SideUI=(()=>{
     roundBtn('crossPause','Пауза и уровни',W-pad-20,top,'pause');
     const target=Crossing.target(s);
     if(!A.touch&&W>=770){
-      const instructions=[['A  D','бег',105],['Пробел','прыжок',162],['J','удар',99],['Shift','рывок',129],['E','передать меч',166]];
+      const instructions=[['A  D','бег',105],['Пробел','прыжок',162],['J','серия',99],['Shift','рывок',129],['E','передать меч',166]];
       let px=(W-661)/2+8;const py=H-A.safe.b-29;
       box(0,py-49,W,88,gradient(0,py-49,0,py+27,'#06061500','#060615e8'));
       for(const [keys,what,w] of instructions){
@@ -91,8 +91,8 @@ const SideUI=(()=>{
       const x=left+18+i%cols*(sw+gap),v=row+floor(i/cols)*(sh+gap);
       const hot=button('route'+i,Crossing.names[i],x,v,sw,sh);
       g.save();g.imageSmoothingEnabled=false;
-      const ratio=sw/(sh-26),iw=Math.min(1252,310*ratio),sx=clamp(1252*[.313,.276,.513,.662][i]-.5*iw,1,1253-iw);
-      g.drawImage(art.distance,sx,[1,315,628,942][i],iw,310,x,v,sw,sh-26);
+      const ratio=sw/(sh-26),iw=Math.min(1252,310*ratio),sx=clamp(1252*[.305,.359,.52,.662][i]-.5*iw,1,1253-iw);
+      g.drawImage(art.distance,sx,[1,314,627,941][i],iw,310,x,v,sw,sh-26);
       box(x,v+sh-26,sw,26,hot?'#552133':'#201c2b');
       label(Crossing.names[i],x+sw/2,v+sh-13,14,bone,'center','text',sw-9);
       if(s.book.maps[i]?.cleared){dot(x+15,v+14,12,ink);icon('crown',x+15,v+14,.58,gold)}
