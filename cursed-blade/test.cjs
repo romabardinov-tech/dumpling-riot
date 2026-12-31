@@ -2,6 +2,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const B=require('./blade.js');
+const P=require('./poses.js');
 function run(s,frames,get=()=>({})){
   for(let i=0;i<frames;i++){B.tick(s,get(i));s.events.length=0}
 }
@@ -9,6 +10,53 @@ function move(s,pt,attack=false){
   const p=s.hero,d=B.dist(p,pt);
   return {x:(pt.x-p.x)/Math.max(d,2),y:(pt.y-p.y)/Math.max(d,2),attack}
 }
+test('All carrier frames have finite coordinates and valid exposure indices',()=>{
+  let cells=0;
+  for(const [k] of B.roles.entries())for(const back of [false,true])for(const name of P.names){
+    const [,count,seconds,contact]=P.clips[name];
+    assert.ok(seconds>0);assert.ok(contact==null||contact>=0&&contact<count);
+    assert.equal(P.exposure(name,1),count-1);
+    for(let i=0;i<count;i++){
+      const p=P.pose(k,name,i,back,back);
+      assert.equal(P.exposure(name,i/count),i);
+      assert.ok(Object.values(p).flat().every(v=>typeof v==='boolean'||Number.isFinite(v)));
+      cells++
+    }
+  }
+  assert.equal(cells,2016)
+});
+test('A supporting foot stays planted and a wall stops the stride clock',()=>{
+  for(const mode of ['walk','run'])for(let i=1;i<=4;i++){
+    const dx=P.pose(0,mode,i).near[0]-P.pose(0,mode,i-1).near[0];
+    assert.ok(Math.abs(dx+P.stride[mode]/P.clips[mode][1])<1e-6);
+  }
+  const s=B.create(77);
+  run(s,100,()=>({x:-1}));const {x,stride}=s.hero;
+  assert.ok(stride>0);
+  run(s,5,()=>({x:-1}));
+  assert.equal(s.hero.x,x);assert.equal(s.hero.stride,stride);assert.equal(s.hero.walk,0)
+});
+test('Restoring mid-swing lands one hit on the marked frame',()=>{
+  let s=B.create(77);run(s,28,()=>({x:1}));const initial=B.enemies(s)[0].hp;
+  B.tick(s,{attack:true});assert.equal(B.enemies(s)[0].hp,initial);
+  s=B.restore(B.save(s));let hits=0;
+  for(let i=0;i<24;i++){
+    B.tick(s);
+    const h=s.hero,b=h.blow;
+    if(s.events.some(e=>e.id==='swing')){
+      hits++;assert.equal(P.exposure(b.name,1-h.swipe/b.duration),P.clips[b.name][3]);
+      assert.equal(B.enemies(s)[0].hp,initial-B.roles[h.k].power)
+    }
+    if(!hits)assert.equal(B.enemies(s)[0].hp,initial);
+    s.events.length=0
+  }
+  assert.equal(hits,1)
+});
+test('Dodging out of a wind-up cancels the queued hit',()=>{
+  const s=B.create(77);run(s,28,()=>({x:1}));const initial=B.enemies(s)[0].hp;
+  B.tick(s,{attack:true});assert.ok(s.hero.blow);assert.ok(B.evade(s,-1,0));
+  assert.equal(s.hero.blow,null);run(s,15);assert.equal(B.enemies(s)[0].hp,initial)
+});
 test('An offered sword goes to its chosen carrier, once',()=>{
   const s=B.create(77);assert.equal(B.take(s),false);assert.equal(s.spirits,3);
   run(s,28,()=>({x:1}));assert.equal(B.take(s),true);assert.equal(B.take(s),false);

@@ -104,7 +104,7 @@ function dust(t,menu,zone){
   }
   g.restore()
 }
-const figs=[89,101,96,98,105,95,111,125,94];
+const figs=Poses.height;
 function heightOf(a){return figs[a.k]*(a.rank===1?1.13:a.rank===2?1.15:1)}
 function tell(a){
   if(!a.wind||!a.alive)return;
@@ -125,13 +125,67 @@ function tell(a){
   }
   g.restore()
 }
-function soldier(a,s,isPlayer,linked,still=false){
-  const [u,v,w,h,hx]=sheets[a.k];
-  const high=heightOf(a),wide=high*w/h,t=reduced?0:clock;
-  const stride=still||reduced?0:sin(a.stride)*a.walk,att=a.swipe/.28;
-  const fall=isPlayer&&s.fall?s.fall.t:0;
-  const shift=att?sin(att*PI)*6:a.wind?-4:0;
-  const bob=sin(t*3+a.id)*1.1+abs(stride)*2.3;
+// Materialize cells in an LRU of transparent flipbook sheets. Only exposed
+// frames are painted, once per resident sheet. A turn left reuses the same cell.
+const frames=new Map();
+function frameSprite(k,name,i,scale,dir,opt={},large=false){
+  const n=Poses.clips[name][1];
+  i=clamp(Math.floor(i),0,n-1);
+  const a=opt.aim??0,aim=Poses.hits.includes(name)||name==='skill'&&k===2?
+    Math.round(a/(PI/8))*PI/8:0;
+  const key=[k,name,!!opt.back,!!opt.vertical,!!opt.enemy,aim,large].join('|');
+  const z=large?2.5:1.25,cw=256*z,ch=224*z;
+  const x=i%4*cw,y=floor(i/4)*ch;
+  let cache=frames.get(key);
+  if(!cache){
+    const sheet=document.createElement('canvas');
+    sheet.width=4*cw;sheet.height=Math.ceil(n/4)*ch;
+    cache={sheet,ctx:sheet.getContext('2d'),cells:new Set()};
+    while(frames.size>=9||large&&[...frames.values()].some(v=>v.sheet.width===cw*4)){
+      const id=large?[...frames.keys()].find(id=>frames.get(id).sheet.width===cw*4):null;
+      const oldest=id||frames.keys().next().value;
+      frames.get(oldest).sheet.width=1;frames.delete(oldest)
+    }
+  }else frames.delete(key);
+  frames.set(key,cache);
+  if(!cache.cells.has(i)){
+    const q=cache.ctx;q.save();q.beginPath();q.rect(x,y,cw,ch);q.clip();
+    q.translate(x+128*z,y+176*z);q.scale(z,z);q.imageSmoothingQuality='high';
+    Film.draw(q,art,k,name,i,{...opt,aim});q.restore();cache.cells.add(i)
+  }
+  g.save();g.scale(dir*scale,scale);
+  g.drawImage(cache.sheet,x,y,cw,ch,-128,-176,256,224);g.restore()
+}
+function liveClip(a,s,player){
+  const fall=s.fall,move=a.walk&&a.stun<=0;
+  let name='idle',u=(clock/Poses.clips.idle[2]+a.id*.247)%1,aim=a.aim;
+  if(player&&fall){name='fall';u=fall.t/.56}
+  else if(fall&&fall.id===a.id&&fall.t>=.77){name='claim';u=(fall.t-.77)/.31;aim=0}
+  else if(player&&s.dash){name='dash';u=1-s.dash/Poses.clips.dash[2];aim=Math.atan2(s.dy,s.dx)}
+  else if(!player&&a.wind){
+    name=a.spell==='nova'?'crush':a.spell==='cut'?(a.swing===1?'slash':'lift'):'skill';
+    const [,n,,contact]=Poses.clips[name];
+    u=(1-a.wind/a.windMax)*contact/n
+  }else if(!player&&a.swipe&&a.lastAttack){
+    name=a.lastAttack;aim=a.shotAim;
+    const [,n,,contact]=Poses.clips[name];
+    u=1-(a.swipe/.28)*(1-contact/n)
+  }else if(player&&a.swipe&&a.blow){
+    name=a.blow.name;u=1-a.swipe/a.blow.duration;aim=a.blow.aim
+  }else if(a.hit>0){
+    name='hurt';u=1-a.hit/(player?.27:.17)
+  }else if(player&&a.cast>0){
+    name='skill';u=1-a.cast/Poses.clips.skill[2];aim=a.castAim
+  }else if(move){
+    name=a.run?'run':'walk';u=a.stride%1
+  }
+  const vertical=(name==='walk'||name==='run')&&a.vertical;
+  const dir=abs(cos(aim))>.07?Math.sign(cos(aim)):a.dir;
+  const opt={back:sin(aim)<-.45,vertical,enemy:!player&&name!=='claim',aim:Math.atan2(sin(aim),abs(cos(aim)))};
+  return {name,i:Poses.exposure(name,reduced&&name==='idle'?0:u),dir,opt}
+}
+function soldier(a,s,isPlayer,linked){
+  const high=heightOf(a),t=reduced?0:clock,fall=isPlayer&&s.fall?s.fall.t:0;
   const hue=isPlayer?gold:linked?'#aaf4fb':a.rank?gold:roles[a.k].color;
   g.save();g.translate(a.x,a.y);
   oval(0,2,high*.38,high*.115,'#0303078a');
@@ -144,43 +198,26 @@ function soldier(a,s,isPlayer,linked,still=false){
     glow(0,-high*.4,high*.74,hue,.17)
   }
   if(a.shield>.22&&!fall){dot(0,-high*.45,high*.61,'#8bdfff0c','#afddff94',1.5);arc(0,-high*.45,high*.61,.27,'#deffff',2.4,t*3)}
-  if(fall>.27){g.restore();return}
-  g.save();g.scale(a.dir,1);g.translate(shift,0);
-  if(fall){g.globalAlpha*=Math.max(0,1-fall/.27);g.rotate(-fall*4)}
-  if(a.hit>.09)g.globalAlpha*=.74;
-  // Independent stride for the boots, torso leans into the attack. Keep the hem on the hips.
-  const part=floor(h*.764),upper=part*high/h,lower=high-upper;
-  g.save();g.translate(0,-high-bob);g.rotate(.017*stride+.047*att);
-  g.drawImage(art.cast,u,v,w,part+2,-hx*wide,0,wide,upper+1.25);
-  g.restore();
-  const split=floor(w*hx);
-  for(const leg of [-1,1]){
-    const cut=leg<0?0:split,sw=leg<0?split:w-split;
-    const active=stride*leg;
-    g.save();g.translate(-hx*wide+cut*wide/w,-lower-bob);
-    g.transform(1,0,.19*active,1,0,0);
-    g.drawImage(art.cast,u+cut,v+part,sw,h-part,0,0,sw*wide/w,lower+bob-Math.max(0,active)*6);
-    g.restore()
-  }
-  g.restore();
-  if(!fall){
-    const sw=a.swipe?Math.sin((.5-att)*PI)*1.42*a.swing:0;
-    const aim=a.swipe?a.aim+sw:a.wind?a.aim+a.dir*-1.12:a.dir>0?-.92:PI+.92;
-    const sx=a.dir*high*.27,sy=-high*.37-bob;
-    if(isPlayer||![2,3,5].includes(a.k))sword(sx,sy,aim,isPlayer?1.01:a.rank?.94:.72,isPlayer);
-    else if(a.k===2){
-      g.save();g.translate(sx,sy);g.scale(a.dir,1);
-      path('M-3 -32 Q26 -1 -3 32',null,'#261408',5);
-      path('M-3 -32 Q26 -1 -3 32',null,'#f2cd88',2);line(-3,-32,-3,32,'#f4e3c9');g.restore()
-    }else{
-      line(sx+5*a.dir,sy+22,sx-4*a.dir,sy-29,'#442d24',4);
-      line(sx+5*a.dir,sy+22,sx-4*a.dir,sy-29,gold,1);
-      glow(sx-4*a.dir,sy-30,20,hue,.8);diamond(sx-4*a.dir,sy-30,7,hue,bone)
+  const {name,i,dir,opt}=liveClip(a,s,isPlayer);
+  if(fall)g.globalAlpha*=clamp((.77-fall)/.32,0,1);
+  if(a.hit>.09)g.globalAlpha*=.78;
+  if(name==='dash'&&!reduced){
+    for(let j=2;j>0;j--){
+      g.save();g.translate(-s.dx*26*j,-s.dy*26*j);g.globalAlpha*=.31/j;
+      frameSprite(a.k,name,i-j,high/100,dir,opt);g.restore()
     }
   }
+  if(g.globalAlpha>0)frameSprite(a.k,name,i,high/100,dir,opt);
   if(a.stun>.35)glow(0,-high*.51,76,'#98eaff',.51);
   if(a.hit>.02)glow(0,-high*.58,58,'#ff6557',.56);
   g.restore()
+}
+function fallen(list){
+  for(const a of list)if(a.id==='corpse'){
+    g.save();g.translate(a.x,a.y);g.globalAlpha=clamp((a.life-a.age)/.26,0,1);
+    frameSprite(a.k,'fall',Poses.exposure('fall',a.age/Poses.clips.fall[2]),heightOf(a)/100,a.dir,{enemy:true,back:sin(a.aim)<-.45});
+    g.restore()
+  }
 }
 function lifeline(a,linked,s){
   if(!a.alive)return;
@@ -217,6 +254,7 @@ function gatePaint(t,s){
 function fxEvents(effects,e){
   const r=rng(631+Math.round(e.x*e.y));
   const push=(id,life,patch={})=>effects.push({...e,id,age:0,life,...patch});
+  if(e.id==='down')push('corpse',.81);
   if(['hurt','damage','heal'].includes(e.id))push('number',.69,{color:e.id==='heal'?'#9dfbb5':e.id==='damage'?'#ff7b71':'#fff4d3',sign:e.id==='heal'?'+':'−'});
   if(['hurt','damage','down','claim','drop','dash'].includes(e.id)&&!reduced){
     for(let i=0;i<(e.id==='down'||e.id==='claim'?24:10);i++){
@@ -229,6 +267,7 @@ function fxEvents(effects,e){
 }
 function effectsPaint(list){
   for(const e of list){
+    if(e.id==='corpse')continue;
     const u=e.age/e.life;
     g.save();g.globalAlpha=clamp(1-u*u,0,1);g.translate(e.x,e.y-35);
     if(e.id==='spark'){
@@ -281,6 +320,7 @@ function battlefield(s,effects){
   const mobs=Blade.enemies(s),link=s.spirits&&s.state==='play'?Blade.target(s):null;
   for(const door of Blade.gates(s))gatePaint(door,s);
   if(s.kingTaken&&s.zone===3&&!mobs.length){sigil(603,239,54,gold,clock*.4);glow(603,238,93,gold)}
+  fallen(effects);
   for(const m of mobs)tell(m);
   if(link){
     const a=angle(h,link),p=point(h,a,38),q=point(link,a,-33);
@@ -293,7 +333,8 @@ function battlefield(s,effects){
     const y=h.y-heightOf(h)-11+sin(clock*3)*1.7;
     diamond(h.x,y,6,'#ffd899','#76271e',1.3)
   }else{
-    glow(h.x,h.y-34,119,'#ff183e',.8);sword(h.x,h.y-78,PI/2,1.17);
+    glow(h.x,h.y-34,119,'#ff183e',.8);
+    if(fall.t>.09&&fall.t<.84)sword(h.x,h.y-78,PI/2,1.17);
     sigil(h.x,h.y,45+fall.t*32,'#ff7064',fall.t*5)
   }
   for(const a of s.arrows){

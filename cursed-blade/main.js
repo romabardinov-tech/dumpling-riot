@@ -86,7 +86,7 @@ function clear(){
 }
 function page(next){
   clear();A.page=next;dirty='';acc=0;last=0;volume();
-  status.textContent=({home:'Главное меню',run:A.s?Blade.objective(A.s):'',pause:'Пауза',cast:'Носители',help:'Правила',map:'Карта',result:'Итог',confirm:'Новый забег'})[next]||''
+  status.textContent=({home:'Главное меню',reel:'Флипбуки',run:A.s?Blade.objective(A.s):'',pause:'Пауза',cast:'Носители',help:'Правила',map:'Карта',result:'Итог',confirm:'Новый забег'})[next]||''
 }
 function launch(fresh){
   A.s=!fresh&&A.slot?Blade.restore(Blade.save(A.slot)):Blade.create((Date.now()^Math.floor(Math.random()*2147483647))>>>0);
@@ -100,6 +100,7 @@ function back(){
   else if(A.page==='pause')page('run');
   else if(A.page==='map')page('run');
   else if(A.page==='help')page(A.back);
+  else if(A.page==='reel')page(Reel.v.origin);
   else page('home')
 }
 function axis(){
@@ -114,6 +115,8 @@ function actionInput(id){
     A.sound=!A.sound;write(audioKey,A.sound?'on':'off');if(A.sound)unlock();else volume();return
   }
   if(id==='back'||id==='backBottom'){back();return}
+  if(id==='reel'){Reel.open(A.page);page('reel');return}
+  if(A.page==='reel'){Reel.handle(id);return}
   if(id==='help'){A.back=A.page;page('help');return}
   if(id==='resume'){page('run');return}
   if(id==='home'){if(A.page==='pause')save();page('home');return}
@@ -192,6 +195,7 @@ window.addEventListener('keydown',e=>{
   if(e.repeat)return;
   unlock();
   if(k==='Escape'||k==='KeyP'){back();return}
+  if(A.page==='reel'){Reel.key(k);return}
   if(k==='KeyM'&&A.page==='map'){back();return}
   if(k==='Enter'&&A.page==='home'){launch(false);return}
   if(k==='Enter'&&A.page==='pause'){back();return}
@@ -241,6 +245,7 @@ function frame(now){
   const dt=last?Math.min(.10,(now-last)/1000):0;last=now;
   if(!document.hidden){
     if(!reduced)clock+=dt;
+    if(A.page==='reel')Reel.update(dt);
     if(A.page==='run'){
       acc+=dt;
       while(acc>=Blade.STEP&&A.page==='run'){
@@ -249,7 +254,7 @@ function frame(now){
       for(const e of A.effects)e.age+=dt;
       A.effects=A.effects.filter(e=>e.age<e.life)
     }
-    if(A.page==='run'||dirty===''||now-stamp>=1000/30){
+    if(A.page==='run'||A.page==='reel'||dirty===''||now-stamp>=1000/30){
       render();buttons();stamp=now
     }
   }
@@ -259,9 +264,11 @@ function load(src){
   return new Promise((ok,fail)=>{const img=new Image();img.onload=()=>ok(img);img.onerror=fail;img.src=src})
 }
 async function boot(){
-  const [cover,lands,cast]=await Promise.all([load('media/cover.webp'),load('media/lands.webp'),load('media/cast.webp'),
+  const [cover,lands,cast,backs,capes]=await Promise.all([load('media/cover.webp'),load('media/lands.webp'),load('media/cast.webp'),
+    load('media/backs.webp'),load('media/capes.webp'),
     document.fonts?.load('700 36px BladeTitle').catch(()=>{}),document.fonts?.load('16px Cabin').catch(()=>{})]);
-  Object.assign(art,{cover,lands,cast});resize();progress.hidden=true;
+  Object.assign(art,{cover,lands,cast,backs,capes});resize();progress.hidden=true;
+  if(new URLSearchParams(location.search).has('flipbook')){Reel.open('home');page('reel')}
   requestAnimationFrame(frame)
 }
 boot().catch(()=>{progress.textContent='Не удалось открыть иллюстрации. Перезагрузи игру.'})

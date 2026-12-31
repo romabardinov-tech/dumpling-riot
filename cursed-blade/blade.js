@@ -1,6 +1,7 @@
 /* Проклятый клинок. Rules run at 60 Hz. No browser or rendering dependencies. */
 const Blade=(()=>{
   'use strict';
+  const motion=typeof module!=='undefined'&&module.exports?require('./poses.js'):Poses;
   const SIZE=1200, STEP=1/60, TAU=2*Math.PI;
   const {atan2,cos,sin,hypot,min,max,abs}=Math;
   const clamp=(n,lo,hi)=>min(hi,max(lo,n));
@@ -51,7 +52,7 @@ const Blade=(()=>{
   function bindHost(h) {
     h.maxHp=roles[h.k].hp+(h.trait===1?24:0);
     h.hp=h.maxHp;h.shield=1.5;h.stun=h.hit=h.wind=h.swipe=h.cool=0;
-    h.dir=1;h.aim=0;h.spell='';h.rank=0;h.alive=true;h.walk=0;
+    h.blow=null;h.cast=0;h.dir=1;h.aim=0;h.spell='';h.rank=0;h.alive=true;h.walk=0;
     return h
   }
   function create(seed=1){
@@ -87,6 +88,14 @@ const Blade=(()=>{
     y=clamp(y,Math.max(z===3?205:118,inset),min(SIZE-93,SIZE-inset));
     a.x=x;a.y=y
   }
+  function advance(a,dx,dy,z,run){
+    const x=a.x,y=a.y;
+    move(a,dx,dy,z);
+    const step=hypot(a.x-x,a.y-y),vertical=abs(dy)>abs(dx)*1.48;
+    const stride=motion.stride[run?'run':'walk']*motion.height[a.k]/100*(a.rank===1?1.13:a.rank===2?1.15:1);
+    a.walk=step>.001?1:0;a.run=run;a.vertical=vertical;
+    a.stride=(a.stride+step/stride)%1
+  }
   function finish(s,id){
     s.ending=id;s.state='won';s.arrows=[];emit(s,'win')
   }
@@ -118,15 +127,15 @@ const Blade=(()=>{
     s.spirits--;s.transfers++;
     s.fall={id:m.id,t:0,x:m.x,y:m.y,dying};
     s.state='taking';s.arrows=[];s.rage=s.combo=s.dash=s.hitStop=0;
-    h.hp=0;h.swipe=0;m.wind=0;m.stun=0;
+    h.hp=0;h.swipe=0;h.blow=null;m.wind=0;m.stun=0;m.swipe=0;
     emit(s,'drop',h,{k:h.k});return true
   }
   function transfer(s,dt){
     const f=s.fall,h=s.hero,m=room(s).mobs.find(m=>m.id===f.id);
     f.t+=dt;
     const u=clamp((f.t-.23)/.55,0,1),k=u*u*(3-2*u);
-    m.x=f.x+(h.x-f.x)*k;m.y=f.y+(h.y-f.y)*k;m.dir=f.x>h.x?-1:1;
-    m.walk=u>0&&u<1?1:0;m.stride+=dt*13;
+    m.aim=angle(f,h);m.dir=f.x>h.x?-1:1;
+    advance(m,f.x+(h.x-f.x)*k-m.x,f.y+(h.y-f.y)*k-m.y,s.zone,true);
     if(f.t<1.08)return;
     const crown=m.rank===2;s.state='play';s.fall=null;
     room(s).mobs=room(s).mobs.filter(a=>a!==m);
@@ -153,7 +162,7 @@ const Blade=(()=>{
       say(s,s.spirits?'Цель ослабла. Передай меч или добей её.':'Цель ослабла. Для захвата нужна душа.',3.1)
     }
     if(m.hp)return;
-    m.alive=false;s.kills++;emit(s,'down',m,{k:m.k});heal(s,6);
+    m.alive=false;s.kills++;emit(s,'down',m,{k:m.k,dir:m.dir,rank:m.rank,aim:m.aim});heal(s,6);
     if(++s.progress===2){s.progress=0;s.spirits=min(3,s.spirits+1)}
     if(m.rank===2){finish(s,s.transfers?1:0);return}
     unlock(s,m);
@@ -185,14 +194,22 @@ const Blade=(()=>{
     const h=s.hero,r=roles[h.k],all=enemies(s),m=nearest(all,h);
     if(h.cool>0||s.dash||s.comboLock||s.state!=='play')return;
     if(m&&dist(m,h)<300){h.aim=angle(h,m);h.dir=m.x<h.x?-1:1}
-    h.swing*=-1;h.swipe=.28;
+    h.swing*=-1;
     s.combo=s.comboT>0?s.combo%3+1:1;s.comboT=.88;
     const finisher=s.combo===3;
     h.cool=r.period*(s.rage?.57:1)*(finisher?1.17:1);
-    const reach=finisher?151:128;
-    move(h,cos(h.aim)*13,sin(h.aim)*13,s.zone);
-    emit(s,'swing',h,{a:h.aim,side:h.swing,wide:finisher});
-    for(const e of all)if(dist(h,e)<reach&&(finisher||abs(turn(angle(h,e)-h.aim))<1.34)){
+    const name=motion.hits[s.combo-1], [,n,time,contact]=motion.clips[name];
+    h.swipe=min(time,h.cool);
+    h.blow={name,duration:h.swipe,impact:h.swipe*(1-contact/n),aim:h.aim,landed:false}
+  }
+  function contact(s){
+    const h=s.hero,b=h.blow;
+    if(!b||b.landed||h.swipe>b.impact+1e-8)return;
+    b.landed=true;
+    const r=roles[h.k],finisher=b.name==='crush',reach=finisher?151:128;
+    move(h,cos(b.aim)*13,sin(b.aim)*13,s.zone);
+    emit(s,'swing',h,{a:b.aim,side:h.swing,wide:finisher});
+    for(const e of enemies(s))if(dist(h,e)<reach&&(finisher||abs(turn(angle(h,e)-b.aim))<1.34)){
       strike(s,e,r.power*(finisher?1.48:1),finisher?.29:.1,true);
       s.hitStop=.043;
     }
@@ -202,6 +219,7 @@ const Blade=(()=>{
     if(s.state!=='play'||s.skillCD>0||s.dash>0)return false;
     if(!m&&![1,4,6].includes(h.k)){say(s,'Здесь нет противников.',1.4);return false}
     if(m){h.aim=angle(h,m);h.dir=m.x<h.x?-1:1}
+    h.cast=motion.clips.skill[2];h.castAim=h.aim;
     s.skillCD=r.cool*energy(s);s.started=true;
     const area=(center,radius,dmg,t)=>{
       emit(s,'burst',center,{radius,color:r.color});
@@ -218,7 +236,7 @@ const Blade=(()=>{
       case 6: heal(s,36);area(h,217,55,.52);break;
       case 7: heal(s,all.filter(e=>dist(h,e)<294).length*21);area(h,294,98,.85);break;
       case 8: move(h,m.x-h.x+cos(h.aim)*52,m.y-h.y+sin(h.aim)*52,s.zone);
-        h.shield=.74;h.aim=angle(h,m);h.dir=m.x<h.x?-1:1;strike(s,m,88,.78);h.swipe=.27;break
+        h.shield=.74;h.aim=angle(h,m);h.dir=m.x<h.x?-1:1;strike(s,m,88,.78);h.castAim=h.aim;break
     }
     return true
   }
@@ -230,17 +248,20 @@ const Blade=(()=>{
       const m=nearest(enemies(s),h),a=m&&dist(h,m)<170?angle(m,h):h.aim;
       s.dx=cos(a);s.dy=sin(a)
     }
-    s.started=true;s.dash=.215;s.dashCD=1.45*energy(s);h.shield=max(h.shield,.34);
+    h.blow=null;h.swipe=h.cast=0;
+    s.started=true;s.dash=motion.clips.dash[2];s.dashCD=1.45*energy(s);h.shield=max(h.shield,.34);
     emit(s,'dash');return true
   }
   function timers(a,dt){
-    for(const k of ['cool','shield','hit','swipe','stun'])a[k]=max(0,a[k]-dt)
+    for(const k of ['cool','shield','hit','swipe','stun','cast'])a[k]=max(0,(a[k]||0)-dt)
   }
   const ranged=m=>[2,3,5].includes(m.k);
   function range(m){return m.spell==='nova'?195:m.rank===2?164:m.k===4?142:117}
   function release(s,m){
     const h=s.hero,delta=abs(turn(angle(m,h)-m.aim));
     const power=(m.rank===2?29:m.rank===1?20:m.k===4?22:14)+(m.trait===0?2:0);
+    m.lastAttack=m.spell==='cut'?(m.swing===1?'slash':'lift'):m.spell==='nova'?'crush':'skill';
+    m.swipe=.28;m.shotAim=m.aim;
     if(m.spell==='arrow'){
       for(let j=m.rank||m.k===3?-1:0;j<=(m.rank||m.k===3?1:0);j++)
         shot(s,m,m.aim+j*.24,m.rank===2?334:282,power,false)
@@ -249,7 +270,7 @@ const Blade=(()=>{
       if(dist(m,h)<range(m))receive(s,power,m);
       for(let j=0;j<10;j++)shot(s,m,m.aim+j*TAU/10,188,18,false)
     }else{
-      m.swipe=.28;m.swing*=-1;emit(s,'cut',m,{a:m.aim,side:m.swing});
+      m.swing*=-1;emit(s,'cut',m,{a:m.aim,side:m.swing});
       if(dist(h,m)<range(m)&&delta<1.21)receive(s,power,m)
     }
     m.cool=m.rank===2?.79:ranged(m)?1.74:1.04;
@@ -275,8 +296,7 @@ const Blade=(()=>{
       m.windMax=m.wind=m.spell==='nova'?.99:fire?.75:boss?.56:.66;
     }else if(d>(ranged(m)?232:73)){
       const speed=(boss?118:m.k===8?122:m.k===4?88:82)*(m.trait===2?1.14:1);
-      const n=speed*dt;move(m,cos(a)*n,sin(a)*n,s.zone);
-      m.walk=1;m.stride+=dt*8
+      const n=speed*dt;advance(m,cos(a)*n,sin(a)*n,s.zone,speed>115)
     }
   }
   function separate(s){
@@ -299,7 +319,7 @@ const Blade=(()=>{
     const from=s.zone,z=zones[id],back=z.gates.find(g=>g[0]===from);
     s.zone=id;s.arrows=[];s.gateHold=s.dash=0;s.gateCD=1.6;s.gateId=-1;s.entry=.6;
     const h=s.hero;h.x=back[1];h.y=back[2];const a=angle(h,{x:600,y:600});
-    move(h,cos(a)*140,sin(a)*140,id);h.shield=1.62;h.swipe=0;
+    move(h,cos(a)*140,sin(a)*140,id);h.shield=1.62;h.swipe=h.cast=0;h.blow=null;
     h.aim=a;h.dir=cos(a)>0?1:-1;h.cool=0;
     if(!room(s).visited){room(s).visited=true;heal(s,19)}
     say(s,id===3?'Ослабь короля до 35%, чтобы получить его тело.':
@@ -345,8 +365,9 @@ const Blade=(()=>{
     else if(n>.06){
       if(!h.swipe){h.aim=atan2(y,x);if(abs(x)>.06)h.dir=Math.sign(x)}
       const sp=roles[h.k].speed*sprint(s)*dt*(h.swipe?.78:1);
-      move(h,x*sp,y*sp,s.zone);h.walk=min(1,n);h.stride+=dt*12*h.walk
+      advance(h,x*sp,y*sp,s.zone,n>.58)
     }
+    contact(s);
     if(attack)swing(s);
     if(s.state!=='play')return;
     tickArrows(s,dt);

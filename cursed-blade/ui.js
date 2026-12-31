@@ -97,6 +97,7 @@ function home(){
     const hover=button('fresh','Начать заново',x-92,yy-18,184,36);
     label('Начать заново',x,yy,14,hover?bone:muted,'center')
   }
+  Reel.link(W-pad-117,A.safe.t+34);
   roundBtn('sound','Звук',W-pad-20,A.safe.t+34,A.sound?'audio':'quiet');
   if(!portrait&&!(short&&A.slot)){
     const left=pad+10,bot=H-A.safe.b-26;
@@ -129,7 +130,7 @@ function manual(){
   action('backBottom','Понятно',W/2,H-A.safe.b-(short?29:44),226,short?42:49,true)
 }
 function castPage(){
-  pageBg(true);backBtn();
+  pageBg(true);backBtn();Reel.link(W-pad-63,A.safe.t+31);
   const top=A.safe.t+(short?36:portrait?68:75);
   heading('Носители',top,short?33:43);
   const dw=Math.min(W-pad*2,880)/3,dh=Math.min(172,(H-top-A.safe.b-(short?112:172))/3);
@@ -347,6 +348,7 @@ function render(){
   switch(A.page){
     case 'home':home();break;
     case 'cast':castPage();break;
+    case 'reel':Reel.show();break;
     case 'help':manual();break;
     case 'map':mapPage(A.s);break;
     case 'confirm':confirmPage();break;
