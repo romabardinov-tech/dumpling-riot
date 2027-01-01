@@ -175,7 +175,7 @@ function resize(){
   dirty='';A.stick=null
 }
 function clear(){
-  taps.clear();fingers.clear();held.clear();A.stick=null;attacks.clear();A.hot='';A.press='';awaiting=false
+  taps.clear();fingers.clear();held.clear();A.stick=null;attacks.clear();A.hot='';A.cursor='';A.press='';A.crossHeld=null;awaiting=false
 }
 function page(next){
   clear();A.page=next;dirty='';acc=0;last=0;volume();
@@ -306,16 +306,29 @@ function actionInput(id){
   if(id==='take')Blade.take(s);
   if(id==='dash'){const v=axis();Blade.evade(s,v.x,v.y)}
 }
+let tether;
+function locate(b,item){
+  b.style.left=item.x*uiScale+'px';b.style.top=item.y*uiScale+'px';
+  b.style.width=item.w*uiScale+'px';b.style.height=item.h*uiScale+'px'
+}
 function buttons(){
   const key=A.page+':'+A.buttons.map(t=>t.id+'/'+t.title).join(',');
-  if(key===dirty)return;
-  layer.replaceChildren();dirty=key;
+  if(key===dirty){
+    if(tether){
+      const item=A.buttons.find(b=>b.id==='hear');
+      if(item.x!==tether.x||item.y!==tether.y){
+        locate(tether.b,item);tether.x=item.x;tether.y=item.y
+      }
+    }
+    return
+  }
+  tether=null;layer.replaceChildren();dirty=key;
   for(const item of A.buttons){
     const b=document.createElement('button');
     b.type='button';b.dataset.cmd=item.id;b.ariaLabel=item.title;b.textContent=item.title;
-    b.style.left=item.x*uiScale+'px';b.style.top=item.y*uiScale+'px';
-    b.style.width=item.w*uiScale+'px';b.style.height=item.h*uiScale+'px';
-    b.onpointerenter=e=>{if(e.pointerType==='mouse')A.hot=item.id};
+    locate(b,item);
+    if(item.id==='hear')tether={b,x:item.x,y:item.y};
+    b.onpointerenter=e=>{if(e.pointerType==='mouse'){A.hot=item.id;A.cursor=''}};
     b.onpointerleave=()=>{if(A.hot===item.id)A.hot=''};
     b.onpointerdown=e=>{
       if(e.button!==0)return;
@@ -336,6 +349,19 @@ function onTouch(e){
   if(e.pointerType==='touch'||e.pointerType==='pen'){lastTouch=performance.now();if(!A.touch){A.touch=true;dirty=''}}
 }
 function joystick(e){
+  const press=fingers.get(e.pointerId);
+  if(press==='goL'||press==='goR'){
+    const left=A.buttons.find(b=>b.id==='goL');
+    if(left){
+      const x=e.clientX/uiScale;
+      const next=x<left.x+left.w?'goL':'goR';
+      if(next!==press){
+        fingers.set(e.pointerId,next);taps.delete(press);
+        if(A.press===press)A.press=next
+      }
+    }
+    return
+  }
   const stick=A.stick;if(stick?.id!==e.pointerId)return;
   const dx=e.clientX/uiScale-stick.x,dy=e.clientY/uiScale-stick.y;
   const d=Math.hypot(dx,dy),n=Math.max(42,d);
@@ -370,12 +396,25 @@ window.addEventListener('contextmenu',e=>e.preventDefault());
 window.addEventListener('keydown',e=>{
   if(e.altKey||e.ctrlKey||e.metaKey)return;
   const k=e.code;
-  if(e.target instanceof HTMLButtonElement&&['Space','Enter'].includes(k)&&A.page!=='run'&&A.page!=='cross')return;
+  if(e.target instanceof HTMLButtonElement&&['Space','Enter'].includes(k)&&A.page!=='run'&&!(A.page==='cross'&&A.cross.mode==='play'))return;
   if(['Space','Enter','ArrowLeft','ArrowUp','ArrowDown','ArrowRight','Escape'].includes(k))e.preventDefault();
   if(e.repeat)return;
   unlock();
   if(k==='Escape'||k==='KeyP'){back();return}
   if(A.page==='cross'||A.page==='crossPause'){
+    if(A.page==='crossPause'||A.cross.mode==='won'||A.cross.mode==='hearing'){
+      const valid=id=>A.buttons.some(b=>b.id===id);
+      if(k.startsWith('Arrow')){
+        const options=(A.cross.mode==='hearing'?['free','blood','leave']:
+          ['crossResume','crossNext','route0','route1','route2','route3','gore','classic']).filter(valid);
+        if(!options.length)return;
+        const pos=options.indexOf(A.cursor),sign=k==='ArrowUp'||k==='ArrowLeft'?-1:1;
+        A.cursor=options[pos<0?(sign<0?options.length-1:0):(pos+sign+options.length)%options.length];
+        A.hot='';status.textContent=A.buttons.find(b=>b.id===A.cursor).title;
+        return
+      }
+      if(k==='Enter'&&A.cursor&&valid(A.cursor)){actionInput(A.cursor);return}
+    }
     if(A.page==='crossPause'||A.cross.mode==='won'){
       if(k==='Enter')actionInput(A.cross.mode==='won'?'crossNext':'crossResume');
       if(/^Digit[1-4]$/.test(k))actionInput('route'+(Number(k.slice(-1))-1))

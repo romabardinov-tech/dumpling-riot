@@ -21,12 +21,10 @@ function icon(name,x,y,r=1,c=gold){
 }
 function button(id,title,x,y,w,h){
   A.buttons.push({id,title,x,y,w,h});
-  return A.hot===id||A.press===id
+  return A.hot===id||A.press===id||A.cursor===id
 }
 function roundBtn(id,title,x,y,key=id){
-  const hot=button(id,title,x-22,y-22,44,44);
-  dot(x,y,20,hot?'#5c3229e8':'#101016dc',hot?bone:'#b8a17eae');
-  icon(key,x,y,.81,hot?bone:gold)
+  Cut.tool(id,title,x,y,key==='audio'?'bell':key,44)
 }
 function rule(x,y,w,c=gold){
   line(x-w/2,y,x-9,y,gradient(x-w/2,y,x,y,c+'00',c));
@@ -34,14 +32,10 @@ function rule(x,y,w,c=gold){
   diamond(x,y,5,c);diamond(x,y,8,null,c+'66')
 }
 function action(id,text,cx,cy,w=278,h=55,main=false){
-  const x=cx-w/2,y=cy-h/2,hot=button(id,text,x,y,w,h),accent=hot?'#fff5cf':main?'#f0c482':'#b79a72';
-  const fill=main?gradient(x,y,x,y+h,hot?'#e34236':'#ac262a',hot?'#ac191e':'#78141d','#4e0a13'):hot?'#42332bf2':'#14131bea';
-  path(bevel(x,y,w,h,9),fill,accent,1.3);
-  path(bevel(x+4,y+4,w-8,h-8,6),null,accent+'72');
-  for(const side of [-1,1]){
-    diamond(cx+side*(w/2-18),cy,3.8,accent);line(cx+side*(w/2-23),cy,cx+side*(w/2-33),cy,accent+'88')
-  }
-  label(text,cx,cy+1,clamp(h*.425,18,27),main?'#fff1d2':bone,'center','head',w-71)
+  const hot=button(id,text,cx-w/2,cy-h/2,w,h);
+  Cut.plate(cx,cy,w,h-3,hot,main);
+  if(main)Cut.stamp('blade',cx-w/2+27,cy-2,1.52);
+  label(text,cx+(main?11:0),cy,clamp(h*.425,18,27),main?Cut.cream:bone,'center','head',w-(main?66:34))
 }
 function wrapText(text,x,y,w,fs=16,step=22,c=bone,align='center'){
   g.font=fs+'px Cabin, sans-serif';
@@ -56,7 +50,13 @@ function wrapText(text,x,y,w,fs=16,step=22,c=bone,align='center'){
 }
 function pageBg(dim=false){
   box(0,0,W,H,'#0c0d13');
-  if(portrait){
+  if(A.pixel){
+    Frontispiece.show();
+    if(portrait){
+      const dh=Math.min(.71*H,W*1.49);
+      box(0,dh*.54,W,dh*.46+1,gradient(0,dh*.54,0,dh,'#0c0d1300','#0c0d1391','#0c0d13'))
+    }else box(0,0,W*.71,H,gradient(0,0,W*.71,0,'#080716e6','#0c0a17bb','#0a091300'))
+  }else if(portrait){
     const dh=H*.71;cover(art.cover,0,0,W,dh,.886,.5,1.01);
     box(0,0,W,dh,gradient(0,0,0,dh,'#0506114d','#0c0d1300','#0c0d1311','#0c0d13a1','#0c0d13'));
   }else{
@@ -74,21 +74,21 @@ function home(){
   const ts=portrait?Math.min(83,maxW*.186):Math.min(maxW*.158,H*.128);
   const ty=center-ts*.43;
   g.save();g.shadowBlur=13;g.shadowColor='#080509';
-  rule(x,ty-ts*.85,maxW*.62,'#cc9f62');
+  Cut.quillon(x-maxW*.22,ty-ts*.85,maxW*.44);
   const cream=gradient(x,ty-ts*.44,x,ty+ts*.43,'#fffde9','#ffefd3','#bda983');
   label('ПРОКЛЯТЫЙ',x,ty,ts,cream,'center','head',maxW);
   const by=ty+ts*.98;
   label('КЛИНОК',x,by,ts*1.14,gradient(x,by-ts*.44,x,by+ts*.48,'#fff9e0','#ffd798','#b78a54'),'center','head',maxW*.95);
   g.restore();
   const y=by+ts*.84;
-  label('Тело смертно. Меч выбирает следующего.',x,y,portrait?15:short?14:18,'#e1d4c3','center','text',maxW*.96);
+  Cut.type('Багровый венец',x,y,portrait?13:14,Cut.honey,'center',maxW*.96,3);
   const bw=Math.min(306,maxW*.81),bh=short?47:portrait?56:59;
   const by1=Math.min(y+(short?49:portrait?65:76),H-A.safe.b-(A.slot?(short?102:125):93));
   action('start',A.slot?'Продолжить':'Пробудить клинок',x,by1,bw,bh,true);
   const linkY=by1+bh*.5+(short?25:33);
   for(const [id,name,ic,side] of [['help','Правила','book',-1],['cast','Носители','crown',1]]){
     const bx=x+side*bw*.252,hot=button(id,name,bx-bw*.242,linkY-22,bw*.484,44);
-    icon(ic,bx-43,linkY,.7,hot?bone:gold);
+    Cut.stamp(ic,bx-43,linkY,1.42);
     label(name,bx+10,linkY,15,hot?'#fff3d4':'#e0cba6','center','text',bw*.33)
   }
   line(x,linkY-8,x,linkY+8,'#826845');
@@ -103,9 +103,9 @@ function home(){
   roundBtn('sound','Звук',W-pad-20,A.safe.t+34,A.sound?'audio':'quiet');
   if(!portrait&&!(short&&A.slot)){
     const left=pad+10,bot=H-A.safe.b-26;
-    spaced('I  /  БАГРОВЫЙ ВЕНЕЦ',left,bot,11,'#ccad7e',1.45);
-    spaced('КОНЦОВКИ  '+A.records.length+' / 3',W-left,bot,11,'#ccad7e',1.35,'right')
-  }else if(!A.slot&&linkY<H-A.safe.b-60)spaced('КОНЦОВКИ  '+A.records.length+' / 3',W/2,H-A.safe.b-27,11,'#ccad7e',1.5,'center')
+    Cut.type('Кампания сверху',left,bot,12,'#ccad7e');
+    Cut.type('Итоги  '+A.records.length+'/3',W-left,bot,12,'#ccad7e','right')
+  }else if(!A.slot&&linkY<H-A.safe.b-60)Cut.type('Итоги  '+A.records.length+'/3',W/2,H-A.safe.b-27,12,'#ccad7e','center')
 }
 function heading(t,y,fs=42){
   label(t,W/2,y,fs,bone,'center','head',W-pad*2-5);
@@ -200,13 +200,18 @@ function controls(s){
     g.save();
     if(!enabled)g.globalAlpha=.6;
     if(id==='take'&&link)glow(x,y,rad*1.75,'#7bf9ea',.67);
-    dot(x,y,rad+2,'#0c0a10e8','#241c19',2);
-    dot(x,y,rad,active?'#785832':id==='attack'?gradient(x,y-rad,x,y+rad,'#812631','#410f19'):'#15131de3',active?bone:c,1.5);
-    dot(x,y,rad-4,null,c+'68');
-    if(t>0){arc(x,y,rad-3,1-t/cd,c,3);label(t.toFixed(1),x,y,14,bone,'center','mono')}
-    else icon(ic,x,y,rad/24,c);
+    Cut.plate(x,y,rad*2,rad*2,active,id==='attack',id==='take'&&!!link);
+    if(t>0){
+      box(x-rad*.65,y+rad-11,rad*1.3,3,ink);
+      box(x-rad*.65,y+rad-11,rad*1.3*clamp(1-t/cd,0,1),3,c);
+      Cut.type(t.toFixed(1),x,y-4,12,bone,'center')
+    }else{
+      const names={soul:'bind',dodge:'rush',star:'mark'};
+      Cut.stamp(names[ic]||ic,x,y-(A.touch?0:4),rad/(ic==='blade'?15:12))
+    }
     if(!A.touch){
-      const kw=key.length>1?62:28;path(bevel(x-kw/2,y+rad-12,kw,21,3),'#151017',c+'bb');label(key,x,y+rad-1,12,bone,'center','text')
+      const kw=key.length>1?68:27;
+      Cut.key(key,x-kw/2,y+rad-3,kw,active)
     }
     g.shadowColor='#030307';g.shadowBlur=5;
     label(text,x,y+rad+(A.touch?14:22),id==='attack'&&!A.touch?13:12.5,bone,'center','text',portrait?62:93);
@@ -290,9 +295,9 @@ function pausePage(s){
 }
 function mapChip(id,title,x,y,w,ic,hot=false){
   const light=button(id,title,x-w/2,y-21,w,42);
-  path(bevel(x-w/2,y-19,w,38,5),hot?'#742329e6':light?'#463830':'#0e0a16e6',light?bone:'#b89463',1);
-  if(ic)icon(ic,x-w/2+21,y,.72,gold);
-  label(title,x+(ic?13:0),y,14,bone,'center','text',w-(ic?42:12))
+  Cut.plate(x,y,w-2,38,light,hot);
+  if(ic)Cut.stamp(ic==='dodge'?'rush':ic,x-w/2+22,y,1.34);
+  label(title,x+(ic?11:0),y,16,bone,'center','head',w-(ic?47:14))
 }
 function displayChip(x,y){
   mapChip('pixel',A.pixel?'Пиксели вкл.':'Пиксели выкл.',x,y,132,null,A.pixel)

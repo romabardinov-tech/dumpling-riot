@@ -1,214 +1,321 @@
-/* Interface for the side view. The whole landscape is sampled on one native grid. */
+/* One set of chapter seals, prompts and controls for landscape and portrait. */
 const SideUI=(()=>{
   'use strict';
+  const {min,max,round}=Math;
+  const {type,stamp,plate,key,tool,slab,quillon,honey,cream,black}=Cut;
   const titles=['I','II','III','IV'];
-  const masks=['01100110','12211221','13222221','12222221','01222210','00122100','00011000'];
-  function vitality(x,y,full,step){
-    const colors=['','#160e26',full?'#cf2842':'#4a455d',full?'#ffcdad':'#73677c'];
-    for(let i=0;i<7;i++)for(let j=0;j<8;j++){
-      const n=+masks[i][j];if(n)box(x+j*step,y+i*step,step+.2,step+.2,colors[n])
-    }
+  const leaf='#a1dec6',scarlet='#ff9574';
+  function at(x,y){
+    const [u,v]=Panorama.place(x,y);return [round(u*W),round(v*H)]
   }
-  function face(i,x,y,w,h=w){
-    const sw=art.witnesses.width/2,sh=art.witnesses.height/2;
-    const k=Math.min((sw-6)/w,(sh-6)/h);
-    g.save();
-    g.clip(bevel(x,y,w,h,7));g.imageSmoothingEnabled=true;
-    g.drawImage(art.witnesses,(i%2+.5)*sw-k*w/2,(floor(i/2)+.5)*sh-k*h/2,k*w,k*h,x,y,w,h);
-    g.restore()
+  // An enamel effigy in the colour of the body currently carrying the blade.
+  function effigy(s,cx,cy,k){
+    const c=[['#383550','#74769a','#ebe6cf'],['#453042','#ab684f','#ffd48b'],
+      ['#243844','#558275','#dcdba5'],['#173349','#41869a','#8ef4ec']][s.k];
+    const x=round(cx),y=round(cy);
+    const px=(u,v,w,h,col)=>box(x+u*k,y+v*k,w*k,h*k,col);
+    const metal=['',black,...c,'#ffc471','#e44339','#921a2b'];
+    for(let i=-13;i<=13;i++){
+      const n=min(11,14-abs(i)+3);
+      px(-n,i,2*n+1,1,black);px(1-n,i,2*n-1,1,'#674139');
+      px(2-n,i,2*n-3,1,'#191727');
+      if(i%3===0)for(const d of [-1,1])px(d*(n-1),i,1,1,honey)
+    }
+    const rows=[
+      '00000111110000000','00001444441000000','00014333334100000','00143322233410000',
+      '00133222223341000','01332233333334100','01322311111111110','01322111111555100',
+      '01222111115115100','01222111111111000','01222213333331000','00127771553111000',
+      '11776666666771000','17377766667777100','01211177772211100','01344311133443110',
+      '01433221244333210','01222213133322210'
+    ];
+    rows.forEach((row,v)=>{for(let u=0;u<row.length;u++){
+      if(+row[u])px(u-8,v-10,1,1,metal[row[u]])
+    }});
+    if(s.k===1){
+      px(1,-11,2,12,c[2]);px(-5,-5,13,1,honey);
+      for(let j=0;j<3;j++)px(1+j*2,-2,1,3,c[1])
+    }else if(s.k===2){
+      for(let j=0;j<5;j++)px(-j-4,-6-j,3,4,c[1]);
+      px(-7,-12,1,6,c[2]);px(1,-1,5,1,leaf)
+    }else if(s.k===3){
+      px(-6,-4,12,5,'#132233');px(-2,-3,2,2,leaf);px(4,-3,2,2,leaf);px(1,0,1,2,c[1])
+    }
+    for(let j=0;j<12;j++){
+      const h=round(sin(j*.48-(reduced?0:s.clock*4))*j*.18);
+      px(-7-j,2+round(.46*j)+h,j>9?1:2,j<6?4:2,'#98172d');
+      px(-7-j,2+round(.46*j)+h,1,1,'#f14339')
+    }
+    px(-3,12,7,1,'#91543b');px(-1,13,3,1,honey);px(0,14,1,1,cream)
   }
   function summons(s){
-    const a=Crossing.witnesses[s.level],key=A.touch?'':'F   ';
-    const prompt=key+'Выслушать';
-    const w=portrait?212:231,h=short?58:64,cy=A.safe.t+(portrait?148:short?51:76);
-    const x=(W-w)*.5+(portrait?0:Math.min(W*.11,(W-w)*.5-pad-110)),y=cy-h/2,hot=button('hear','Выслушать. '+a.name,x,y,w,h);
-    path(bevel(x,y,w,h,8),hot?'#371c25f7':'#0d0a14ed',hot?bone:'#b68c60');
-    face(s.level,x+4,y+4,h-8);
-    const left=x+h+8;
-    label(a.name,left,cy-10,22,bone,'left','head',w-h-25);
-    label(prompt,left,cy+12,14,'#f9c57b','left','text',w-h-25);
-    diamond(x+w-14,cy,4,'#e33641','#ffa16f')
+    const person=Crossing.witnesses[s.level],small=short||portrait;
+    const [pin,ground]=at(person.x,0),w=small?137:158;
+    let cx=clamp(pin,A.safe.l+w/2+6,W-A.safe.r-w/2-6),cy=ground+(short?48:portrait?53:63);
+    // In horizontal view a phone notch pushes the direction keys towards
+    // the cage. Slide the label past the pad but keep its arrow on the cage.
+    const right=A.buttons.find(a=>a.id==='goR'),bind=A.buttons.find(a=>a.id==='bind');
+    if(right&&right.y<cy+26)cx=max(cx,right.x+right.w+4+w/2);
+    if(bind&&cx+w/2>bind.x&&cy+25>bind.y)cy=bind.y-26;
+    const hot=button('hear','Выслушать. '+person.name,cx-w/2,cy-24,w,48);
+    const left=round(cx-w/2);
+    slab(left,cy-17,w,35,2,'#090911f5');box(left+7,cy-17,w-14,1,hot?cream:'#b08150');
+    if(A.touch)stamp('link',left+19,cy,1.3);
+    else key('F',left+7,cy,23,true);
+    type('Выслушать',left+37,cy,small?12:14,hot?'#fff':cream,'left',w-44);
+    if(abs(cx-pin)>w/2-8)box(pin,cy-17,round(cx-pin-w/2+9),1,honey);
+    const y=round(cy-22+(reduced?0:sin(s.clock*4)*2));
+    for(let i=0;i<4;i++)box(pin-6+i*2,y-2*i,14-4*i,2,i===3?cream:honey)
   }
-  function hearing(s){
-    const a=Crossing.witnesses[s.level],center=W/2,wide=!portrait;
-    const w=Math.min(W-pad*2,wide?938:426);
-    const h=Math.min(H-A.safe.t-A.safe.b-16,wide?413:710);
-    const x=center-w/2,y=A.safe.t+(H-A.safe.t-A.safe.b-h)/2;
-    const pw=wide?Math.min(h-20,w*.435):w-20,ph=wide?h-20:h*.35;
-    box(0,0,W,H,'#060611bb');
-    path(bevel(x,y,w,h,12),'#100d17','#b69161',1.25);
-    face(s.level,x+10,y+10,pw,ph);
-    box(x+10,y+ph*.65,pw,ph*.35+10,gradient(0,y+ph*.65,0,y+ph+10,'#0b081100','#0b0811ce'));
-    const left=wide?x+pw+35:x+18,len=x+w-left-(wide?25:18),mx=left+len/2;
-    const sy=wide?y+14:y+ph+18,th=y+h-sy-10;
-    const title=th*.128;
-    const head='СВИДЕТЕЛЬ '+titles[s.level]+' / IV';
-    spaced(head,x+26,y+ph-15,14,'#ffe0ab',1.25);
-    label(a.name,left,sy+title*.50,wide?38:33,'#fff0d6','left','head',len*.51);
-    label(a.trade,left+len,sy+title*.54,wide?16:15,'#edc586','right','text',len*.49);
-    line(left,sy+title,left+len,sy+title,'#796044');diamond(left+len-3,sy+title,3,gold);
-    const fs=wide?Math.min(19,len/22):Math.min(17,len/19.6);
-    wrapText(a.words,left,sy+title+th*.062,len,fs,Math.min(th*.064,fs*1.35),'#f4dfca','left');
-    const option=(id,n,txt,sub,fy,c,fill,enabled=true,detail='')=>{
-      const cy=sy+th*fy,bh=Math.min(75,th*.195),y1=cy-bh/2;
-      const key=A.touch?'':n+'   ';
-      const hot=enabled&&button(id,txt+'. '+sub+' '+detail,left,y1,len,bh);
-      path(bevel(left,y1,len,bh,7),hot?fill:fill+'77',enabled?c+'b4':'#675562',1.15);
-      const ix=left+25;
-      icon(id==='free'?'soul':'blade',ix,cy,.84,enabled?c:muted);
-      const col=enabled?bone:muted;
-      const split=detail&&bh>=62;
-      label(key+txt,left+49,cy-(split?19:10),wide?23:21,col,'left','head',len-59);
-      label(sub,left+49,cy+(split?2:12),wide?15:14,enabled?c:muted,'left','text',len-58);
-      if(split)label(detail,left+49,cy+20,14,'#ffb298','left','text',len-58)
-    };
-    option('free',1,'Разбить оковы',s.hp>1?'Отдай сердце. Оберег примет два удара.':'Нужно хотя бы два сердца.',.532,'#9bdfd1','#184342',s.hp>1);
-    option('blood',2,'Скормить клинку',th*.195>=62?'4 сердца. Кровавая волна на 3-м ударе.':'4 сердца. Волна на 3-м ударе. Тень идёт по следу.',.758,'#ffb39e','#6b1a2a',true,'Тень будет идти по твоему следу.');
-    const back=button('leave','Уйти',left,sy+th*.88,len,th*.12);
-    label((A.touch?'':'Esc   ')+'Уйти',mx,sy+th*.94,16,back?bone:gold,'center')
-  }
-  function epilogue(s){
-    const wide=!portrait,cx=W/2,dy=H-A.safe.t-A.safe.b;
-    const w=Math.min(W-pad*2,wide?768:418),h=Math.min(dy-14,wide?480:695);
-    const x=cx-w/2,y=A.safe.t+(dy-h)/2;
-    const [title,words]=Crossing.ending(s);
-    box(0,0,W,H,'#07040bcf');
-    path(bevel(x,y,w,h,14),'#0c0914f5','#ac8051',1.5);
-    spaced('ПОСЛЕ ПОЖАРА',cx,y+h*.064,14,gold,2,'center');
-    label(title,cx,y+h*.151,wide?39:34,bone,'center','head',w-29);
-    wrapText(words,cx,y+h*.242,w-54,wide?17:16,wide?22:21,'#ead2bf');
-    const cols=wide?4:2,iw=Math.min((w-54)/cols,wide?h*.298:h*.159),ih=wide?iw*.69:iw*.73;
-    const fates=Crossing.verdicts(s);
-    for(const [i,v] of fates.entries()){
-      const l=cx+(i%cols-cols/2)*(iw+10)+5,b=y+h*(wide?.39:.38)+floor(i/cols)*(ih+40);
-      const c=v==='free'?'#9ae6d4':v==='blood'?'#fa806b':'#c3b4ad';
-      face(i,l,b,iw,ih);
-      if(v!=='free')path(bevel(l,b,iw,ih,7),v?'#6a001b67':'#09091594');
-      path(bevel(l,b,iw,ih,7),null,c+'a0');
-      label(v==='free'?'На свободе':v?'В клинке':'В цепях',l+iw/2,b+ih+14,14,c,'center','text',iw);
+  function legend(y,highlight=''){
+    const list=[['A D','Бег',46],['Пробел','Прыжок',78],['J','Удар',25],['Shift','Рывок',64],['E','Передать меч',25]];
+    const spans=[99,166,91,142,146];
+    let x=round(W/2-320);
+    for(const [i,[keys,name,w]] of list.entries()){
+      key(keys,x,y,w,keys===highlight);
+      label(name,x+w+8,y,14,keys===highlight?cream:'#d0c3b4');
+      x+=spans[i]
     }
-    const bw=wide?(w-65)/2:w-46,cy=y+h*(wide?.854:.86);
-    action('crossNext','Пройти снова',wide?cx-bw/2-6:cx,cy,bw,48,true);
-    action('classic','Кампания сверху',wide?cx+bw/2+6:cx,wide?cy:cy+55,bw,48)
+  }
+  function controls(s,canTake){
+    const x=A.safe.l+10,right=W-A.safe.r-10,bottom=H-A.safe.b;
+    const size=portrait?min(72,(right-x)/5.28):short?67:78;
+    const y=round(bottom-size*.55-(portrait?23:short?8:22));
+    function padKey(id,name,art,x,y,side,scale,cool=0,primary=false){
+      x=round(x);y=round(y);side=round(side);
+      const hot=button(id,name,x-side/2,y-side/2,side,side)||A.crossHeld?.has(id);
+      const ready=id==='bind'&&canTake&&!cool||id==='rush'&&s.map.foes.some(m=>Crossing.exposed(s,m));
+      const d=side-6,h=hot?3:0;
+      g.save();g.globalAlpha=hot||primary||ready?1:.91;
+      if(ready)glow(x,y,d,'#46bfac',.52);
+      plate(x,y+h,d,d-h,hot,primary,ready);
+      stamp(art,x,y+h-1,scale,ready?'ice':cool?'dim':'',id==='goL');
+      if(cool){
+        const w=round(d*.68);
+        box(x-w/2,y+d/2-10,w,3,black);
+        box(x-w/2,y+d/2-10,round(w*clamp(1-cool,0,1)),3,honey)
+      }
+      g.restore()
+    }
+    for(const d of [0,1])padKey(d?'goR':'goL',d?'Вправо':'Влево','go',x+(d+.5)*size,y,size,3);
+    const sx=right-size*1.68;
+    padKey('chop','Удар','blade',sx,y,1.09*size,2.65,0,true);
+    padKey('leap','Прыжок','step',right-size*.52,y-size*.17,size,2.7);
+    padKey('rush','Рывок','rush',right-size*2.7,y-size*.25,size*.88,2.55,s.hero.dashCD/.76);
+    const upper=portrait||H-A.safe.b>570;
+    padKey('bind','Передать меч','bind',upper?sx+size*.22:right-size*3.59,
+      upper?y-size*1.09:y-size*.05,size*.84,2.4,s.hero.swap/4.2)
   }
   function hud(s){
-    const x=pad,top=A.safe.t+(short?28:36),tiny=portrait||short;
-    const step=tiny?2.45:3.1,dx=step*9.5,r=x+5*dx;
-    box(0,0,W,top+74,gradient(0,0,0,top+74,'#09091bbb','#09091b41','#09091b00'));
-    for(let i=0;i<5;i++)vitality(x+i*dx,top-3.5*step,s.hp>i,step);
-    if(s.verdict==='blood'){
-      const u=x+4*dx+step*4;
-      line(u-step*4,top+step*4,u+step*4,top-step*4,'#ff746d',2);
-      line(u-step*4,top-step*4,u+step*4,top+step*4,'#ff746d',2)
-    }
-    const gem=r+14;
-    g.save();g.translate(gem,top);g.scale(.6,1);
-    diamond(0,0,12,'#fc9139','#421c20',2);diamond(0,-1,8,'#ffe294');diamond(-1,-3,4,'#ffffe8');g.restore();
-    g.save();g.shadowColor='#080819';g.shadowBlur=4;g.shadowOffsetY=1.5;
-    label(Crossing.count(s)+' / '+s.map.shards.length,gem+16,top+1,tiny?15:18,'#fff0c3','left','mono');
-    const text=titles[s.level]+'   '+Crossing.names[s.level];
-    label(text,x,top+(tiny?30:37),tiny?17:22,'#fff1d2','left','head',portrait?W-2*x:268);
-    const y=top+(tiny?47:57),len=5*dx+83;
-    box(x,y,len,2,'#19152c');box(x,y,len*s.hero.x/s.map.width,2,gold);
-    for(const a of s.map.markers)diamond(x+len*a.x/s.map.width,y+1,3.8,s.mark>s.map.markers.indexOf(a)?gold:'#84657a','#2e2335');
-    diamond(x+len*s.hero.x/s.map.width,y+1,4,'#fff4cd');
-    g.restore();
-    roundBtn('sound','Звук',W-pad-71,top,A.sound?'audio':'quiet');
-    roundBtn('crossPause','Пауза и уровни',W-pad-20,top,'pause');
-    const target=Crossing.target(s),enemy=s.map.foes.find(m=>Crossing.exposed(s,m));
-    const danger=s.map.foes.find(m=>m.life&&(m.headsman||m.k===4)&&!m.hit&&Math.abs(m.x-s.hero.x)<163);
-    if(s.verdict){
-      const gift=s.verdict==='blood'?(s.shade?'Тень рядом':'Кровавая волна'):s.ward?'Оберег   '+s.ward+' / 2':'Оберег разбит';
-      label(gift,x,y+19,14,s.verdict==='blood'?'#ff9b86':'#ade4da','left','text',len);
-    }
-    if(!A.touch&&W>=770){
-      const instructions=[['A  D','бег',105],['Пробел','прыжок',162],['J','серия',99],['Shift','рывок',129],['E','передать меч',166]];
-      let px=(W-661)/2+8;const py=H-A.safe.b-29;
-      box(0,py-49,W,88,gradient(0,py-49,0,py+27,'#06061500','#060615e8'));
-      for(const [keys,what,w] of instructions){
-        const bw=keys.length*8.6+19,active=keys==='E'&&target&&!s.hero.swap||keys==='Shift'&&enemy;
-        path(bevel(px,py-13,bw,26,4),active?'#317771':'#101326cd',active?'#91ffee':'#8c8190');
-        label(keys,px+bw/2,py+.5,14,active?'#befff2':gold,'center','mono');
-        label(what,px+bw+8,py,14,'#ebe3dc');
-        px+=w
+    const tiny=portrait||short,x=round(pad),y=round(A.safe.t+(tiny?37:49)),unit=tiny?2:2.5;
+    const left=round(x+unit*31),step=tiny?28:34;
+    box(0,0,W,y+85,gradient(0,0,0,y+85,'#0a0814d4','#0a081443','#0a081400'));
+    effigy(s,x+unit*15,y,unit);
+    for(let j=0;j<5;j++){
+      const u=left+step*j+13;
+      stamp('heart',u,y-9,unit,j<s.hp?'':'hollow');
+      if(j===4&&s.verdict==='blood')for(let k=-4;k<=4;k++){
+        box(u+k*unit-1,y-9-k*unit-3,4,5,black);box(u+k*unit,y-9-k*unit-2,3,3,scarlet)
       }
+    }
+    stamp('shard',left+9,y+15,1.6);
+    type(Crossing.count(s)+'/'+s.map.shards.length,left+25,y+15,14,cream);
+    if(s.verdict==='free'&&s.ward)for(let i=0;i<s.ward;i++)stamp('ward',left+101+i*23,y+15,1.6);
+    if(s.verdict==='blood'){
+      stamp('drop',left+101,y+14,1.6);
+      if(s.shade)type('Тень',left+116,y+15,11,scarlet)
+    }
+    const show=clamp(4.5-s.t,0,1);
+    if(show>0){
+      g.save();g.globalAlpha=show;
+      const yy=y+(tiny?47:58);
+      box(0,yy-18,x+310,36,gradient(0,0,x+310,0,'#090914ac','#0909149a','#09091400'));
+      type(titles[s.level],x+5,yy,13,honey,'left',26);
+      const b=left-unit*18;
+      box(b-4,yy-8,1,16,'#a47950');
+      label(Crossing.names[s.level],b+5,yy+1,tiny?19:23,'#fff0cf','left','head',242);g.restore()
+    }
+    tool('sound',A.sound?'Выключить звук':'Включить звук',W-pad-75,y-3,A.sound?'bell':'quiet');
+    tool('crossPause','Пауза и уровни',W-pad-22,y-3,'pause');
+    const target=Crossing.target(s),enemy=s.map.foes.find(m=>Crossing.exposed(s,m));
+    const danger=s.map.foes.find(m=>m.life&&(m.headsman||m.k===4)&&!m.hit&&abs(m.x-s.hero.x)<163);
+    if(!A.touch&&W>=741&&s.t<6.2){
+      g.save();g.globalAlpha=clamp(6.2-s.t,0,1);
+      const py=H-A.safe.b-31;
+      box(0,py-55,W,90,gradient(0,py-55,0,H,'#08061400','#080614ef'));
+      legend(py,enemy?'Shift':target&&!s.hero.swap?'E':'');g.restore()
     }
     if(A.touch)controls(s,!!target);
     if(Crossing.nearWitness(s))summons(s);
     else if(s.textT>0||(!s.hero.swap&&target)||enemy||danger&&!target){
       const hint=A.touch?'Рывок на золотой вспышке':'Shift на золотой вспышке';
-      const message=enemy?(A.touch?'Сейчас!  Рывок':'Сейчас!  Shift'):s.textT>0?s.notes:
-        !s.hero.swap&&target?(A.touch?'Передай меч кнопкой ◇':'E   Передать меч'):hint;
-      const size=portrait?15:16,l=Math.min(W-2*pad,32+message.length*size*.61),cy=portrait?top+113:top+(W<880?71:5);
-      g.save();g.globalAlpha=!enemy&&s.textT?Math.min(s.textT*4,1):1;
-      path(bevel(W/2-l/2,cy-17,l,34,6),enemy?'#773421':'#131528e8',enemy?gold:'#958a81');
-      label(message,W/2,cy+1,size,bone,'center','text',l-17);g.restore()
+      const msg=enemy?(A.touch?'Рывок!':'Shift!'):s.textT>0?s.notes:!s.hero.swap&&target?(A.touch?'Передать меч':'E   Передать меч'):hint;
+      const mid=W/2,cy=round(portrait?y+114:short?y+63:y+3);
+      const w=min(W-2*pad,(portrait?10:11)*msg.length+47,498);
+      g.save();g.globalAlpha=!enemy&&s.textT?min(s.textT*4,1):1;
+      box(mid-w/2,cy-22,w,44,gradient(mid-w/2,0,mid+w/2,0,'#09091200','#090912ee','#090912fa','#090912ee','#09091200'));
+      if(enemy)type(msg,mid,cy,17,cream,'center',w-10);
+      else label(msg,mid,cy,portrait?17:19,bone,'center','head',w-19);
+      g.restore()
     }
   }
-  function controls(s,canTake){
-    const x=A.safe.l+9,right=W-A.safe.r-9,bottom=H-A.safe.b;
-    const size=portrait?Math.min(67,(W-A.safe.r-A.safe.l-37)/5.25):short?68:80;
-    const y=bottom-size*.5-(portrait?27:short?8:24);
-    function control(id,name,glyph,cx,cy,r,cool=0,primary=false){
-      const hot=button(id,name,cx-r,cy-r,r*2,r*2)||A.crossHeld?.has(id);
-      const ready=id==='bind'&&canTake&&!cool||id==='rush'&&s.map.foes.some(m=>Crossing.exposed(s,m));
-      const col=hot?'#ffffff':ready?'#83ffed':primary?'#ffe5ae':'#efe6d3';
-      dot(cx,cy,r-2,hot?'#90514ade':ready?'#12685fd6':primary?'#742531db':'#0a0c20ba',cool?'#51465c':col+'b6',1.8);
-      if(cool)arc(cx,cy,r-3,1-cool,col,3);
-      if(glyph==='up'||glyph==='right'||glyph==='left'){
-        g.save();g.translate(cx,cy);
-        if(glyph!=='up')g.rotate(glyph==='left'?-PI/2:PI/2);
-        path('M-12 5 L0 -7 L12 5 L9 8 L0 -1 L-9 8Z',col,col);g.restore()
-      }else icon(glyph,cx,cy,r/30,cool?'#ada0b1':col)
+  function pageShade(horizontal=false){
+    box(0,0,W,H,'#080710b3');
+    box(0,0,W,H,horizontal?gradient(0,0,W,0,'#0908154d','#0a0913d8','#0a0913ee'):
+      gradient(0,0,0,H,'#0807138a','#0d0a160d','#0a0913de'));
+    if(!reduced)for(let i=0;i<32;i++){
+      const x=round((i*277+sin(clock+i)*13)%W);
+      const y=round(H-((i*743+clock*(i%3+4))%H));
+      box(x,y,2,2,i%5?'#ad533961':'#f991436e')
     }
-    control('goL','Влево','left',x+size*.5,y,size*.5);
-    control('goR','Вправо','right',x+size*1.57,y,size*.5);
-    control('leap','Прыжок','up',right-size*.55,y-size*.17,size*.55,0,true);
-    control('chop','Удар','blade',right-size*1.68,y,size*.52);
-    control('bind','Передать меч','soul',right-size*(portrait?1.69:3.64),y-size*(portrait?1.04:.06),size*.436,s.hero.swap/4.2);
-    control('rush','Рывок','dodge',right-size*2.65,y-size*(portrait?.34:.12),size*.43,s.hero.dashCD/.76)
+  }
+  function words(t,x,y,width,size,leading,maxLines,align='left'){
+    let lines=[];
+    do{
+      lines=[];let row='';
+      g.font='700 '+size+'px BladeTitle, Georgia, serif';
+      for(const token of t.split(' ')){
+        const next=row?row+' '+token:token;
+        if(row&&g.measureText(next).width>width){lines.push(row);row=token}
+        else row=next
+      }
+      if(row)lines.push(row);
+      if(lines.length<=maxLines||size<=13)break;
+      size--
+    }while(true);
+    for(const [i,row] of lines.entries())label(row,x,y+i*min(leading,size*1.22),size,'#f1dfca',align,'head',width)
+  }
+  function speaker(i,x,y,w){
+    Woodcut.portrait(i,x,y,w);
+    const bottom=y+.79*w;
+    box(x,bottom,w,w*.15,gradient(0,bottom,0,bottom+.15*w,'#0a091300','#0a0913cc'))
+  }
+  function hearing(s){
+    const i=s.level,who=Crossing.witnesses[i],wide=!portrait;
+    const dy=H-A.safe.t-A.safe.b,usable=W-2*pad;
+    const w=min(usable,wide?1104:472),h=min(dy-16,wide?528:788);
+    const x=(W-w)/2,y=A.safe.t+(dy-h)/2;
+    const pw=wide?min(h*1.03,w*.45):min(w*.93,h*.423);
+    const ph=wide?h:min(h*.62,469);
+    const left=wide?x+w*.48:x+6,len=x+w-left-6,top=y+h-ph;
+    pageShade(wide);
+    if(!wide)box(0,top-72,W,H-top+72,gradient(0,top-72,0,top+36,'#0a091300','#0a0913f8'));
+    speaker(i,wide?x+(w*.46-pw)/2:W/2-pw/2,wide?y+(h-pw*.93)/2:y,pw);
+    if(wide)type('Свидетель '+titles[i],x+w*.23,y+h*.953,13,honey,'center',pw*.83,2);
+    const my=top+ph*.086,tip=top+ph*.19;
+    label(who.name,left,my,wide?min(65,ph*.125):43,cream,'left','head',len*.51);
+    type(who.trade,left+len,my+5,wide?14:12,honey,'right',len*.49);
+    quillon(left,tip,len);
+    words(who.words,left,top+ph*.259,len,wide?min(26,ph*.052):21,ph*.06,4);
+    const option=(id,idx,name,sub,desc,v,col,enabled)=>{
+      const cy=round(top+ph*v),bh=round(ph*.19);
+      const hot=enabled&&button(id,name+'. '+sub+' '+desc,left-3,cy-bh/2,len+6,bh);
+      const px=left+(wide?63:50),width=len-(px-left)-(A.touch?0:34);
+      if(hot){
+        box(left-13,cy-bh/2,len+20,bh,gradient(left-13,0,left+len,0,col+'00',col+'27',col+'05'));
+        box(left-7,cy-bh*.32,3,bh*.64,col)
+      }
+      stamp(id==='free'?'link':'blade',left+(wide?23:19),cy-3,wide?2.36:1.88,enabled?'':'dim');
+      if(!A.touch)key(idx,left+len-26,cy,26,hot);
+      const fs=wide?min(28,ph*.061):23;
+      label(name,px,cy-bh*.23,fs,enabled?hot?'#fff':cream:'#887786','left','head',width);
+      const text=enabled?col:muted;
+      label(sub,px,cy+bh*(desc?.043:.16),wide?16:14,text,'left','text',width);
+      if(desc)label(desc,px,cy+bh*.27,wide?16:14,text,'left','text',width)
+    };
+    option('free','1','Разбить оковы',s.hp>1?'Отдашь сердце. Оберег выдержит два удара.':'Нужно хотя бы два сердца.','',.594,leaf,s.hp>1);
+    option('blood','2','Скормить клинку','Максимум 4 сердца. Тень пойдёт за тобой.','Каждый третий удар пустит волну крови.',.796,scarlet,true);
+    const back=button('leave','Уйти',left,top+ph-44,len,44);
+    const yy=top+ph-21;
+    if(!A.touch)key('Esc',left,yy,42,back);
+    type('Уйти',A.touch?left+len/2:left+54,yy,13,back?cream:'#c6a785',A.touch?'center':'left');
+    if(!wide)type(titles[i]+' / IV',left+len,yy,11,'#aa8c70','right')
+  }
+  function entry(id,name,x,y,w,active,h=50){
+    const hot=button(id,name,x-w/2,y-h/2,w,h);
+    if(active){
+      plate(x,y,w,h,hot,true);
+      stamp('blade',x-w/2+27,y-1,1.52)
+    }else{
+      if(hot)box(x-w/2,y-h/2,w,h,gradient(x-w/2,0,x+w/2,0,'#c7783900','#cb8c4429','#cb8c4400'));
+      stamp('book',x-w/2+28,y,1.6)
+    }
+    label(name,x+11,y,22,active||hot?cream:'#d7c3ac','center','head',w-66)
+  }
+  function progress(s,cx,cy,w){
+    const from=round(cx-w/2),y=round(cy);
+    const u=n=>from+round(n/s.map.width*w);
+    box(from,y,w,2,'#483343');box(from,y,u(s.hero.x)-from,2,'#b67e50');
+    for(const [j,m] of s.map.markers.entries()){
+      box(u(m.x)-2,y-3,5,8,j<s.mark?honey:'#87624c')
+    }
+    stamp('mark',u(s.hero.x),y,1.22)
   }
   function menu(s){
-    const win=s.mode==='won',wide=!portrait,w=Math.min(W-pad*2,wide?707:426);
-    const center=W/2,dy=H-A.safe.b-A.safe.t;
-    const height=wide?Math.min(dy-14,short?393:467):Math.min(dy-22,604);
-    const y=A.safe.t+(dy-height)/2,left=center-w/2;
-    box(0,0,W,H,'#080617b5');
-    path(bevel(left,y,w,height,14),'#0c0d1bf7','#b69a71',1.3);
-    const top=y+height*.115;
-    label(win?s.level===3?'Венец разбит':'Путь пройден':'Пауза',center,top,wide?36:33,bone,'center','head',w-44);
+    const win=s.mode==='won',wide=!portrait;
+    const dy=H-A.safe.b-A.safe.t,w=min(W-2*pad,wide?1110:440);
+    const h=min(dy-16,wide?638:826),x=(W-w)/2,y=A.safe.t+(dy-h)/2,cx=W/2;
+    const compact=wide&&h<514,footer=wide?(compact?114:154):175;
+    const title=win?'Путь пройден':'Пауза',action=win?'Дальше':'Продолжить';
+    pageShade();
+    const top=y+(compact?25:38);
+    const y0=y+(compact?66:wide?103:99);
+    const atlasH=min(h-(y0-y)-footer,wide?w*.315:w*.98);
+    const atlasW=min(w,atlasH*(wide?3.96:1.1));
+    const ay=y0+(y+h-footer-y0-atlasH)/2;
+    label(title,x+4,top,compact?39:wide?57:41,cream,'left','head',w*.55);
     if(!win){
-      const labelX=left+w-68,blood=A.blood?'Кровь вкл.':'Кровь выкл.';
-      const hot=button('gore',blood,labelX-52,top-21,104,42);
-      path(bevel(labelX-52,top-17,104,34,6),hot?'#5e2330':'#221621','#82525b');
-      label(blood,labelX,top,14,A.blood?'#ffb4a1':'#c6afab','center','text',92)
+      const blood=A.blood?'Кровь вкл.':'Кровь выкл.',xx=x+w-126;
+      const hot=button('gore',blood,xx-4,top-22,130,44);
+      stamp('drop',xx+10,top-1,1.75,A.blood?'':'dim');
+      type(blood,x+w-1,top,12,hot?cream:A.blood?scarlet:muted,'right',99)
     }
-    const line1=win?Crossing.names[s.level]+'    ·    '+Crossing.count(s)+' / '+s.map.shards.length+' осколков':
-      A.crossSaved===false?'Хранилище недоступно. Прогресс хранится до закрытия страницы.':(A.touch?'Рывок':'Shift')+' на золотой вспышке даёт встречный удар.';
-    label(line1,center,top+34,15,'#e2cbab','center','text',w-39);
-    const cols=wide?4:2,gap=10,sw=(w-36-(cols-1)*gap)/cols;
-    const sh=height*(wide?.305:.18),row=y+height*(wide?.28:.232);
-    for(let i=0;i<4;i++){
-      const x=left+18+i%cols*(sw+gap),v=row+floor(i/cols)*(sh+gap);
-      const hot=button('route'+i,Crossing.names[i],x,v,sw,sh);
-      g.save();g.imageSmoothingEnabled=false;
-      const ratio=sw/(sh-26),iw=Math.min(1252,310*ratio),sx=clamp(1252*[.305,.359,.52,.662][i]-.5*iw,1,1253-iw);
-      g.drawImage(art.distance,sx,[1,314,627,941][i],iw,310,x,v,sw,sh-26);
-      box(x,v+sh-26,sw,26,hot?'#552133':'#201c2b');
-      label(Crossing.names[i],x+sw/2,v+sh-13,14,bone,'center','text',sw-9);
-      if(s.book.maps[i]?.cleared){dot(x+15,v+14,12,ink);icon('crown',x+15,v+14,.58,gold)}
-      g.strokeStyle=hot?'#fff2ce':i===s.level?gold:'#554a54';g.lineWidth=i===s.level?2.5:1;g.strokeRect(x,v,sw,sh);g.restore()
+    const pY=top+(compact?29:wide?47:37);
+    type('Выбор главы',x+6,pY,compact||portrait?12:14,honey,'left',w*.5,2);
+    const ww=wide?167:133;
+    stamp('shard',x+w-ww,pY,1.52);
+    label(Crossing.count(s)+' из '+s.map.shards.length+' осколков',x+w-2,pY,wide?18:16,bone,'right','head',ww-16);
+    Itinerary.show(s,cx-atlasW/2,ay,atlasW,atlasH,!wide);
+    if(wide&&ay-y0>18)progress(s,cx,ay+atlasH+6,w*.34);
+    if(!wide&&ay-y0>37){
+      type(Crossing.names[s.level],cx,ay-20,13,cream,'center',w-10);
+      progress(s,cx,ay+atlasH+24,w*.79)
     }
-    const msg=win?(s.verdict==='free'?'Свидетель на свободе.':s.verdict?'Клинок забрал душу свидетеля.':'Свидетель остался в цепях.'):
-      (A.touch?'Коснись портрета':'Нажми F')+' у клетки в начале пути.';
-    label(msg,center,y+height*(wide?.658:.677),14,'#e5d8c8','center','text',w-42);
-    const a=win?s.level===3?'Пройти снова':'Дальше':'Продолжить',bw=wide?Math.min(280,(w-54)/2):w-50;
-    const cy=y+height*(wide?.827:.787),h=wide?51:49;
-    action(win?'crossNext':'crossResume',a,wide?center-bw/2-7:center,cy,bw,h,true);
-    action('classic','Кампания сверху',wide?center+bw/2+7:center,wide?cy:cy+h+10,bw,h)
+    const desc=win?(s.verdict==='free'?'Свидетель на свободе.':s.verdict?'Клинок забрал душу свидетеля.':'Свидетель остался в цепях.'):
+      A.crossSaved===false?'Сохранение недоступно. Прогресс останется до закрытия страницы.':
+        (A.touch?'Рывок':'Shift')+' на золотой вспышке даёт встречный удар.';
+    const bottom=y+h,info=bottom-footer+(compact?15:24);
+    label(desc,cx,info,wide?17:15,'#d7c6ad','center','text',w-6);
+    if(wide&&!A.touch&&w>=656)legend(bottom-(compact?14:19));
+    const cy=info+(compact?44:wide?56:53),bw=wide?251:min(w*.9,302);
+    entry(win?'crossNext':'crossResume',action,wide?cx-bw*.55:cx,cy,bw,true,compact?46:50);
+    entry('classic','Кампания сверху',wide?cx+bw*.55:cx,wide?cy:cy+60,bw,false)
+  }
+  function epilogue(s){
+    const wide=!portrait,cx=W/2,dy=H-A.safe.t-A.safe.b;
+    const w=min(W-pad*2,wide?969:430),h=min(dy-16,wide?605:775);
+    const y=A.safe.t+(dy-h)/2;
+    const [title,lines]=Crossing.ending(s);
+    pageShade();
+    type('После пожара',cx,y+h*.052,13,honey,'center',w-40,2);
+    label(title,cx,y+h*.14,wide?min(53,h*.095):39,cream,'center','head',w-26);
+    words(lines,cx,y+h*.23,wide?w*.79:w-14,wide?21:19,wide?24:21,wide?2:3,'center');
+    const fates=Crossing.verdicts(s),col=wide?4:2;
+    const gap=min(w/col,wide?h*.46:h*.265);
+    const pw=min(gap-10,h*(wide?.35:.162));
+    for(const [i,v] of fates.entries()){
+      const x=cx+(i%col-col/2+.5)*gap,top=y+h*(wide?.348:.33)+floor(i/col)*h*.239;
+      const c=v==='free'?leaf:v==='blood'?scarlet:muted;
+      g.save();g.globalAlpha=v?1:.6;speaker(i,x-pw/2,top,pw);g.restore();
+      const bottom=top+pw*.93;
+      label(Crossing.witnesses[i].name,x,bottom+5,wide?23:20,bone,'center','head',gap-10);
+      type(v==='free'?'На свободе':v?'В клинке':'В цепях',x,bottom+27,wide?12:11,c,'center',gap-12)
+    }
+    const bw=wide?244:w-42,cy=y+h*(wide?.91:.871);
+    entry('crossNext','Пройти снова',wide?cx-bw/2-9:cx,cy,bw,true);
+    entry('classic','Кампания сверху',wide?cx+bw/2+9:cx,wide?cy:cy+55,bw,false)
   }
   function render(s){
-    const w=clamp(Math.round(W/H*(A.touch&&!portrait?321:288)),256,626),h=Math.round(w*H/W);
+    const w=clamp(round(W/H*(A.touch&&!portrait?321:288)),256,626),h=round(w*H/W);
     const surface=Panorama.paint(s,w,h,s.clock,reduced,false,A.touch,A.blood);
     g.save();g.imageSmoothingEnabled=false;g.drawImage(surface,0,0,W,H);g.restore();
     if(A.page==='crossPause')menu(s);

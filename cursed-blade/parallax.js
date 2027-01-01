@@ -418,9 +418,9 @@ const Panorama=(()=>{
     scenery(s,true);
     if(z===2)for(let i=0;i<4;i++)flight((t*42+i*118+600)%(V+100)-30,100+sin(t*3+i)*8+i*12,t+i);
     for(let i=0;i<s.map.ground.length;i++){
-      const a=s.map.ground[i],x=a.x+(i?27:128),y=Y+a.y;
+      const a=s.map.ground[i],x=a.x+27,y=Y+a.y;
       if(x-x0<-200||x-x0>V+245)continue;
-      if(z===0&&(i===0||i%3===2)){
+      if(z===0&&i%3===2){
         const d=abs(x-s.hero.x);
         if(d>36&&!a.bird)flight(x-x0,y-1,t*3,1,true);
         else if(!still){
@@ -431,9 +431,9 @@ const Panorama=(()=>{
       }
     }
   }
-  function flame(x,y,blue=false){
+  function flame(x,y,blue=false,intensity=.7){
     const c=blue?'#ae214d':'#fe6827',h=7+round(2*sin(t*9+x));
-    glow(x,y-6,29,c,.7);
+    glow(x,y-6,29,c,intensity);
     for(let i=0;i<h;i++){
       const a=(h-i)*.37,b=round(sin(t*7+x+i*.33)*i*.32);
       rect(x+b-a,y-i,2*a+1,1,i<3?rim:i<6?(blue?'#fa7275':'#ffb844'):c)
@@ -568,7 +568,7 @@ const Panorama=(()=>{
     for(const a of s.map.ground){
       const x=a.x-x0,y=Y+a.y;
       if(x>V||x+a.w<0)continue;
-      const lit=a.i===0||a.i%4===2,marker=s.map.markers.findIndex(v=>v.i===a.i);
+      const lit=a.i===0&&z<3||a.i%4===2,marker=s.map.markers.findIndex(v=>v.i===a.i);
       if(lit&&z!==3||marker>=0&&marker<s.mark){
         const cx=x+(lit&&z!==3?30:47);
         const c=['#ff993c','#74e8c1','#ff3453','#fa7634'][z];
@@ -717,12 +717,217 @@ const Panorama=(()=>{
     }
     q.restore()
   }
+  // Story landmarks lie behind the collision plane and follow the street.
+  function lintel(x,y,h,stone){
+    const color=stone?p[3]:'#6c4550';
+    rect(x-24,y-h,42,h,ink);
+    for(let i=0;i<6;i++){
+      const u=x+i*5-15;
+      rect(u,y-h,4,h,i%2?p[1]:p[0]);
+      rect(u,y-h,1,h,i%2?p[2]:p[1])
+    }
+    for(const dy of [-h+4,-h+13,-20,-12,-6]){
+      rect(x-23,y+dy,43,5,ink);rect(x-21,y+dy,38,1,color);
+      rect(x-19,y+dy+2,38,2,p[1]);rect(x+13,y+dy+2,2,1,copper)
+    }
+    rect(x+15,y-h,3,h,p[0]);rect(x+14,y-h,1,h,color)
+  }
+  function infirmary(origin,ground){
+    const r=random(228);
+    q.save();q.translate(origin,ground);
+    lintel(7,0,124,false);
+    rect(-15,-105,24,76,'#201321');
+    for(let j=0;j<21;j++){
+      const dx=range(r,-12,7);rect(dx,-96+j*3,range(r,2,5),1,j%3?p[2]:'#512c32')
+    }
+    // The boarded door has three bent nail heads. Its sign swings on two stays.
+    for(const a of [-1,1]){
+      const x=a<0?-11:23;
+      line(x,-67,x-a*32,-30,ink,7);
+      line(x+1,-67,x-a*32+1,-30,'#4a2d32',5);
+      line(x,-66,x-a*32,-29,'#7e5141')
+    }
+    for(const [u,v] of [[22,-65],[18,-61],[20,-31]])rect(u,v,2,2,'#d7a677');
+    for(let i=-1;i<=1;i++)line(-8,-88+i,34,-102+i,ink,4);
+    for(let i=0;i<4;i++){
+      const u=22+i*6;
+      line(u,-94,u-12,-59,ink,3);line(u,-93,u-12,-59,p[2])
+    }
+    line(-20,-123,59,-89,ink,7);line(-20,-125,61,-90,p[3]);
+    for(let j=0;j<23;j++){
+      const u=j*4-24,v=-124+j*1.72;
+      line(u,v,u+1,v+6,ink,3);line(u+2,v,u+2,v+3,p[3]);rect(u+1,v,2,1,p[4])
+    }
+    rect(-9,-85,74,5,ink);rect(-9,-85,72,1,'#774647');rect(-3,-81,62,1,p[2]);
+    for(const k of [14,19,32,55,61])rect(k,-84,1,1,copper);
+    const sway=round(2*sin(t*1.96));
+    for(const k of [37,55])chain(k,-81,10,sway);
+    q.save();q.translate(46+sway,-62);
+    disk(0,0,13,ink,11);disk(0,0,11,'#885039',10);disk(0,0,10,'#311927',9);
+    for(let i=-7;i<8;i+=3)rect(-7,i,15,1,'#5e2e31');
+    for(const a of [-1,1]){
+      line(-6,-6*a,6,6*a,ink,2);line(-6,-6*a,6,6*a,'#d9a268')
+    }
+    disk(0,-2,5,ink,5);disk(0,-2,4,'#d9a268',4);
+    rect(-2,1,5,3,'#c27c4f');rect(-3,-3,2,2,ink);rect(1,-3,2,2,ink);rect(0,0,1,2,ink);
+    rect(-2,-6,5,1,rim);rect(-1,11,3,3,copper);rect(0,14,1,3,copper);
+    q.restore();
+    // A discarded wheelbarrow and shovel in the light of the old door.
+    disk(27,-8,8,ink);disk(27,-8,7,'#5e3840');disk(27,-8,6,ink);
+    for(let i=0;i<6;i++)line(27,-8,27+6*sin(1.047*i),-8+6*cos(1.047*i),'#8c6146');
+    rect(26,-9,3,3,p[3]);
+    line(37,-4,45,-29,ink,3);line(37,-4,45,-29,'#86524a');
+    line(43,-30,48,-28,ink,2);line(43,-30,48,-28,copper);
+    polygon([[33,-4],[32,-12],[42,-9],[38,-3],[34,-1]],p[2]);line(32,-12,42,-9,p[4]);
+    q.restore()
+  }
+  function votiveTree(x,y,free){
+    q.save();q.translate(x,y);
+    const r=random(449);
+    for(const [px,py,u,v,n] of [[-13,-85,19,-57,19],[15,-52,5,-11,15],[10,-20,-1,-1,22],
+      [4,-69,55,-107,10],[41,-90,74,-88,5],[2,-60,-25,-130,15]]){
+      line(px,py,u,v,ink,n);
+      for(let j=0;j<6;j++){
+        const a=range(r,0,n-1);
+        line(px+a,py,u+a,v,j%2?'#153433':'#0e2329')
+      }
+    }
+    for(let j=0;j<10;j++){
+      const u=range(r,15,65),v=range(r,0,8);
+      line(9,-20,u,-v,ink,5);line(10,-20,u,-v,'#2f5046',1)
+    }
+    for(let i=0;i<35;i++){
+      const x=i*2+9,y=-90-round(11*sin(i*.158))-range(r,0,9),n=range(r,6,48);
+      for(let j=0;j<n;j+=2){
+        const u=x+round(j*.06*sin(t*1.58-i*.17+j*.07));
+        rect(u,y+j,1,3,'#0c1a21');
+        if(j%8===0){rect(u-1,y+j,2,3,'#1c413f');rect(u-1,y+j,1,1,'#436153')}
+      }
+    }
+    for(const [j,l] of [[35,27],[54,41],[70,23]]){
+      const sway=round(3*sin(t*1.59+j*.07)),v=-89+l;
+      line(j,-89,j+sway,v,'#917253');rect(j-1+sway,v-2,3,2,'#be6c4a');
+      const u=j+sway;
+      for(let k=0;k<8;k++)rect(u-1+sin(k*.6+t*3),v+k,3,1,k===3?'#ce4240':'#b09a79');
+      glow(u,v+8,15,free?'#7bfff4':'#80c696',.4)
+    }
+    for(let i=0;i<19;i++){
+      const u=range(r,-12,44),v=-range(r,5,16);
+      line(u,0,u+4,v,p[2]);rect(u+4,v,2,2,'#739565')
+    }
+    q.restore()
+  }
+  function reliquary(x,y){
+    q.save();q.translate(x,y);
+    lintel(4,0,173,true);
+    // Hooded mourner with the scales of the court and an extinguished eye.
+    for(let j=0;j<3;j++){
+      const u=5-j*7;
+      rect(u,-119,3,115,p[2]);rect(u,-119,1,112,p[3])
+    }
+    polygon([[8,-18],[18,-75],[35,-86],[51,-68],[57,-16]],ink);
+    polygon([[14,-20],[21,-71],[36,-79],[48,-65],[53,-20]],p[2]);
+    for(const k of [19,26,32,39,45])line(k,-21,31,-67,k%2?p[1]:p[3],2);
+    disk(34,-87,18,'#855446');disk(34,-87,17,ink);disk(34,-87,15,'#47172e');
+    for(let i=0;i<12;i++){
+      const a=i*PI/6;
+      line(34,-87,34+14*cos(a),-87+14*sin(a),p[0]);
+      rect(34+17*cos(a),-87+17*sin(a),1,1,'#dba55c')
+    }
+    polygon([[21,-69],[23,-91],[32,-99],[43,-95],[48,-73],[35,-64]],p[1]);
+    polygon([[24,-75],[27,-89],[34,-93],[41,-87],[44,-78],[36,-70]],ink);
+    line(23,-91,32,-99,p[4]);line(32,-99,43,-95,p[3]);line(27,-87,42,-84,'#bd6760',2);
+    for(const k of [20,48]){
+      line(k,-70,35,-52,p[1],6);line(k,-70,35,-53,p[3]);
+      line(k,-71,34,-56,p[4])
+    }
+    line(34,-56,58,-70,p[2],4);line(34,-57,58,-71,p[4]);
+    rect(56,-76,3,9,'#806251');line(42,-74,72,-74,copper);
+    for(const u of [45,69]){
+      line(u,-74,u-4,-61,p[3]);line(u,-74,u+4,-61,p[3]);
+      rect(u-5,-61,11,2,'#a0735b');rect(u-3,-59,7,2,p[2])
+    }
+    for(let j=0;j<4;j++){
+      rect(9-j*2,-20+j*5,51+j*4,5,p[1]);rect(9-j*2,-20+j*5,51+j*4,1,p[3])
+    }
+    for(const [u,h] of [[18,14],[24,8],[42,7],[49,12],[53,9]]){
+      rect(u,-h-21,2,h,p[4]);rect(u,-h-21,1,h,p[5]);flame(u,-h-21,false,.22)
+    }
+    glow(42,-31,39,'#ffa14c',.35);
+    q.restore()
+  }
+  function standard(x,y){
+    q.save();q.translate(x,y);
+    lintel(3,-1,148,true);
+    for(const u of [0,20,47]){
+      rect(u,-113,2,97,ink);rect(u,-116,1,100,'#91413e');
+      polygon([[u-3,-109],[u+1,-125],[u+4,-109]],p[3]);rect(u,-122,1,9,copper)
+    }
+    rect(-11,-103,70,5,ink);rect(-9,-103,68,1,copper);
+    for(let j=0;j<38;j++){
+      const n=round(55-abs(19-j)*.76+sin(j*3.47)*3);
+      if(j%15===0)continue;
+      for(let k=0;k<n;k++){
+        if((k+j)%4&&k<n-2&&k%3)continue;
+        const wave=sin(j*.32+t*2+k*.056),u=9+j+round(k*.066*wave);
+        const col=j===1||j===36||k>n-5&&k<n-3?'#bc6b46':wave>.37?'#7a1529':wave>-.38?'#571123':'#3e1123';
+        rect(u,-98+k,2,3,col)
+      }
+    }
+    for(let j=0;j<=16;j++){
+      const n=round(3+8*abs(cos(j*PI/8))**3);
+      rect(21+j,-72-n,1,n,j%3?'#c37845':'#ffe19b');rect(21+j,-71,1,2,'#d28858')
+    }
+    for(const u of [28,39,45]){
+      line(u,-2,u-5,-28,ink,3);line(u,-2,u-5,-28,p[3]);
+      line(u,-14,u+6,-10,ink,3)
+    }
+    polygon([[17,-28],[57,-28],[49,-17],[26,-17]],p[0]);
+    rect(17,-29,41,3,ink);rect(17,-29,41,1,copper);rect(25,-18,24,1,'#89392d');
+    for(let j=-3;j<=3;j++){
+      q.save();q.translate(36+j*4,-30);q.scale(1.55,1.42+.5*sin(j+t*4));flame(0,0,false,.12);q.restore()
+    }
+    glow(37,-33,41,'#ec4624',.39);
+    q.restore()
+  }
+  function landmark(s){
+    // Unlike the tiled roofs this layer is in world space. Keep the entrances
+    // and their storytelling details grounded when the hero jumps.
+    if(x0<100){
+      const at=-x0;
+      if(z===0)infirmary(at,Y);
+      else if(z===1)votiveTree(at,Y,s.verdict==='free');
+      else if(z===2)reliquary(at,Y);
+      else standard(at,Y)
+    }
+    for(const j of [4,8]){
+      const a=s.map.ground[j],x=a.x-x0,y=Y+a.y;
+      if(x>V+12||x<-136)continue;
+      if(z===0){
+        // Sheets left out in the rain. A torn hem moves more than its line.
+        for(let i=0;i<118;i++){
+          const v=y-98+round(sin(i*PI/118)*15);
+          rect(x+i,v,2,1,p[2]);
+          const u=i%33;
+          if(u<5||u>26||i>=99)continue;
+          const len=26+(floor(i/33)%2)*8-(u%9===1?6:0);
+          const light=j===4&&i<33?'#65414c':'#2e2c43';
+          for(let k=0;k<len;k+=3)rect(x+i+round(sin(t*3+i*.09)*k*.13),v+k,2,3,u%7<2?p[1]:light)
+        }
+        for(const u of [x,x+117]){rect(u-1,y-101,4,91,p[0]);rect(u,y-97,1,88,p[2])}
+      }else if(z===1)votiveTree(x+51,y,s.verdict==='free');
+      else if(z===2)reliquary(x+58,y);
+      else standard(x+56,y)
+    }
+  }
   function environment(s){
+    landmark(s);
     const map=s.map;
     for(const a of map.ground){
       const x=a.x-x0,y=Y+a.y,w=a.w;
       if(x>V+16||x+w<-28)continue;
-      if(a.i===0||a.i%4===2){
+      if(a.i===0&&z<=1)lamp(x+29,y-41);
+      if(a.i%4===2){
         if(z===3)flag(x+11,y,'#96243b');
         else post(x+14,y)
       }
@@ -732,7 +937,7 @@ const Panorama=(()=>{
         for(let i=0;i<2;i++)wisp(x+43+w*i*.56,y-19-9*i,a.i*4+i,s.hero.x-x0);
         if(a.i%3===0)grave(x+w-30,y,-1)
       }
-      if(z===3||z===0&&a.i%3===1)grave(x+floor(w*.35),y,a.i%2?1:-1);
+      if(z===3&&a.i||z===0&&a.i%3===1)grave(x+floor(w*.35),y,a.i%2?1:-1);
       const n=map.markers.findIndex(m=>m.i===a.i);
       if(n>=0)post(x+31,y,s.mark>n,true);
       if(z===2){
@@ -1527,5 +1732,5 @@ const Panorama=(()=>{
     stalker(s);actor(s,h,true);finishing(s);
     return stage
   }
-  return {paint}
+  return {paint,place:(x,y)=>[(x-x0)/V,(Y+y)/H]}
 })();

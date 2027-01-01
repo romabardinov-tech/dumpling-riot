@@ -49,11 +49,7 @@ const Reel=(()=>{
     if(bar)line(6,-7,6,7,gold,2);g.restore()
   };
   function link(x,y){
-    chip('reel','Флипбуки',x,y,126,37,false,(a,b)=>{
-      g.save();g.translate(a-43,b);
-      path('M-9 -8 H10 V7 H-9Z M-5 -8 V7 M6 -8 V7 M-9 -3 H-5 M-9 2 H-5 M6 -3 H10 M6 2 H10',null,gold,1.25);
-      g.restore();label('Флипбуки',a+12,b,14,bone,'center')
-    })
+    mapChip('reel','Флипбуки',x,y,126,'film')
   }
   function show(){
     const k=A.selected,name=names[v.which],[title,n,,contact]=clips[name],current=index();
