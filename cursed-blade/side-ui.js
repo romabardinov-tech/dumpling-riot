@@ -264,6 +264,10 @@ const SideUI=(()=>{
     const ay=y0+(y+h-footer-y0-atlasH)/2;
     label(title,x+4,top,compact?39:wide?57:41,cream,'left','head',w*.55);
     if(!win){
+      const ow=wide?201:86,ox=x+w-141-ow;
+      const link=button('openRoam','Край Немоты · открытый мир',ox,top-22,ow,44);
+      stamp('map',ox+15,top,1.8);
+      type(wide?'Открытый мир':'Мир',ox+35,top,13,link?cream:honey,'left',ow-38);
       const blood=A.blood?'Кровь вкл.':'Кровь выкл.',xx=x+w-126;
       const hot=button('gore',blood,xx-4,top-22,130,44);
       stamp('drop',xx+10,top-1,1.75,A.blood?'':'dim');

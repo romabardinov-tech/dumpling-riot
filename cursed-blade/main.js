@@ -38,8 +38,34 @@ let ambience=null,loadingBed=false,playing=null;
 // Short swish and armor contact share a small audio sprite. If decoding is
 // unavailable the synthesized effects below continue working on their own.
 let steel=null,loadingSteel=false,links=null;
+let fireside=null,hunter=null,fireSound=null,requested=false;
+function prepareCamp(){
+  if(!ctx||A.page!=='roam'||!A.sound||requested)return;
+  requested=true;
+  const clip=path=>fetch(path).then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b));
+  clip('media/hunter.mp3').then(b=>hunter=b).catch(()=>{});
+  clip('media/camp.mp3').then(b=>{fireside=b;campSound()}).catch(()=>{})
+}
+function campSound(){
+  if(!ctx||!fireside)return;
+  const live=A.sound&&A.page==='roam'&&!document.hidden&&Hollows.atCamp(A.roam,8);
+  if(!live){
+    if(fireSound){
+      fireSound.gain.gain.setTargetAtTime(.0001,ctx.currentTime,.075);
+      fireSound.source.stop(ctx.currentTime+.4);fireSound=null
+    }
+    return
+  }
+  if(!fireSound){
+    const source=ctx.createBufferSource(),gain=ctx.createGain();
+    source.buffer=fireside;source.loop=true;source.connect(gain);gain.connect(ctx.destination);
+    gain.gain.value=0;source.start();fireSound={source,gain}
+  }
+  const h=A.roam.hero,a=A.roam.camp,d=Math.hypot(h.x/18-a.x-.5,h.y/18-a.y);
+  fireSound.gain.gain.setTargetAtTime(.42*Math.max(0,1-d/9),ctx.currentTime,.11)
+}
 function prepareSteel(){
-  if(!ctx||loadingSteel||steel||A.page!=='cross'||!A.sound)return;
+  if(!ctx||loadingSteel||steel||!['cross','roam'].includes(A.page)||!A.sound)return;
   loadingSteel=true;
   fetch('media/shackle.mp3').then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
     .then(b=>links=b).catch(()=>{});
@@ -58,8 +84,8 @@ function bladeSound(impact,cut){
 }
 function bed(){
   if(!ctx)return;
-  const live=A.sound&&!document.hidden&&(A.page==='run'&&A.s||A.page==='cross'&&A.cross);
-  const z=live?(A.page==='cross'?A.cross.level:A.s.zone):-1,now=ctx.currentTime;
+  const live=A.sound&&!document.hidden&&(A.page==='run'&&A.s||A.page==='cross'&&A.cross||A.page==='roam'&&A.roam);
+  const z=live?(A.page==='roam'?Hollows.skyType(A.roam.lastArea):A.page==='cross'?A.cross.level:A.s.zone):-1,now=ctx.currentTime;
   if(playing&&playing.z!==z){
     playing.gain.gain.setTargetAtTime(.0001,now,.095);
     playing.source.stop(now+.55);playing=null
@@ -79,7 +105,7 @@ function bed(){
   source.start(now,source.loopStart);playing={source,gain,z}
 }
 function volume(){
-  prepareSteel();bed();
+  prepareSteel();prepareCamp();campSound();bed();
   music.volume=A.page==='cross'&&A.cross?.mode==='hearing'?.12:A.page==='run'?(A.s?.side ? .14 : .29):.29;
   if(!A.sound||document.hidden){music.pause();return}
   if(music.paused){try{const v=music.play();v?.catch(()=>{})}catch{}}
@@ -109,7 +135,14 @@ function sound(id){
     filter.frequency.exponentialRampToValueAtTime(190,ctx.currentTime+time);
     node.connect(filter);filter.connect(v);v.connect(bus);node.start()
   }
+  const actor=A.page==='roam'?A.roam?.hero:A.cross?.hero;
   switch(id){
+    case 'hunter':{
+      if(hunter){const source=ctx.createBufferSource();source.buffer=hunter;source.connect(bus);source.start()}
+      tone(96,40,1.31,.53,'triangle');noise(.67,1330,.29);break
+    }
+    case 'dig':noise(.17,1720,.49);tone(215,67,.12,.43,'triangle');break;
+    case 'place':noise(.11,935,.26);tone(145,76,.14,.53);break;
     case 'unchain':case 'hear':case 'counter':case 'ward':{
       if(links){
         const src=ctx.createBufferSource(),gain=ctx.createGain();
@@ -125,8 +158,8 @@ function sound(id){
     case 'consume':tone(212,36,1.33,.79,'triangle');tone(87,44,1.28,.6);noise(.81,550,.5);break;
     case 'wave':tone(330,50,.44,.47,'triangle');noise(.4,1800,.41);break;
     case 'step':{
-      const side=A.page==='cross';
-      const k=side?A.cross.level:A.s.zone,loud=(side?A.cross.hero.dash:A.s.dash) ? .19 : .088;
+      const side=A.page==='cross'||A.page==='roam';
+      const k=A.page==='roam'?Hollows.skyType(A.roam.lastArea):side?A.cross.level:A.s.zone,loud=(side?actor.dash:A.s.dash) ? .19 : .088;
       noise(k===0?.12:.082,[1950,3600,1240,1680][k],loud);
       tone(141,k===2?95:72,.083,.045,'triangle');break
     }
@@ -141,10 +174,10 @@ function sound(id){
     case 'ignite':tone(800,774,.53,.18);tone(1332,1332,.4,.05,'sine',.04);break;
     case 'treasure':tone(660,661,1.3,.27);tone(1318,1317,1.4,.15,'sine',.071);noise(.41,4100,.15);break;
     case 'reveal':tone(146,143,1.5,.4);tone(318,313,1.32,.2);tone(547,545,.86,.08);break;
-    case 'slice':if(!bladeSound(false,A.cross.hero.cut))noise(.19,2860,.51);break;
+    case 'slice':if(!bladeSound(false,actor.cut))noise(.19,2860,.51);break;
     case 'steel':{
-      const strong=A.cross.hero.cut===2;
-      if(!bladeSound(true,A.cross.hero.cut))noise(.16,2570,.68);
+      const strong=actor.cut===2;
+      if(!bladeSound(true,actor.cut))noise(.16,2570,.68);
       tone(strong?133:174,48,strong?.29:.17,strong?.84:.54,'triangle');
       noise(.115,635,strong?.66:.43);break
     }
@@ -175,11 +208,12 @@ function resize(){
   dirty='';A.stick=null
 }
 function clear(){
+  pointer=null;digTap=null;if(A.roam)A.roam.aim=null;
   taps.clear();fingers.clear();held.clear();A.stick=null;attacks.clear();A.hot='';A.cursor='';A.press='';A.crossHeld=null;awaiting=false
 }
 function page(next){
   clear();A.page=next;dirty='';acc=0;last=0;volume();
-  status.textContent=({cross:Crossing.names[A.cross?.level],crossPause:'Пауза. Выбор уровня',home:'Главное меню',reel:'Флипбуки',atlas:'Вся карта',local:'Текущая локация',run:A.s?.visit?'Прогулка. '+Blade.zones[A.s.zone].name:A.s?Blade.objective(A.s):'',pause:'Пауза',cast:'Носители',help:'Правила',map:'Карта',result:'Итог',confirm:'Новый забег'})[next]||''
+  status.textContent=({roam:'Край Немоты',worldMap:'Карта мира',roamPause:'Пауза',workshop:'Мастерская',cross:Crossing.names[A.cross?.level],crossPause:'Пауза. Выбор уровня',home:'Главное меню',reel:'Флипбуки',atlas:'Вся карта',local:'Текущая локация',run:A.s?.visit?'Прогулка. '+Blade.zones[A.s.zone].name:A.s?Blade.objective(A.s):'',pause:'Пауза',cast:'Носители',help:'Правила',map:'Карта',result:'Итог',confirm:'Новый забег'})[next]||''
 }
 function launch(fresh){
   A.s=!fresh&&A.slot?Blade.restore(Blade.save(A.slot)):Blade.create((Date.now()^Math.floor(Math.random()*2147483647))>>>0);
@@ -222,7 +256,103 @@ function crossEvents(s){
   }
   s.events.length=0
 }
+const worldKey='cursed-blade.v1.hollows';
+const worldKeys={...crossKeys,ArrowDown:'sink',KeyS:'sink',KeyQ:'ring',KeyH:'heal'};
+const inWorld=()=>['roam','roamPause','worldMap','workshop'].includes(A.page);
+let pointer=null,digTap=null,autoSave=0;
+function worldSave(){
+  if(!A.roam)return;
+  autoSave=5;
+  A.roamSaved=write(worldKey,Hollows.save(A.roam))
+}
+function explore(){
+  if(!A.roam){
+    const data=read(worldKey);
+    A.roam=Hollows.read(data,Math.floor(Math.random()*4294967296));
+    if(!data)worldSave()
+  }
+  page('roam')
+}
+function worldEvents(s){
+  for(const id of s.events){
+    if(id==='edit')autoSave=Math.min(autoSave,.45);
+    else if(id==='save')worldSave();
+    else if(id==='area')bed();
+    else sound(id)
+  }
+  if(s.textT>0&&status.textContent!==s.notes)status.textContent=s.notes;
+  s.events.length=0
+}
+function worldAction(id,e){
+  const s=A.roam;
+  if(id==='chapters'){worldSave();crossStart(A.cross?.level);return}
+  if(id==='roam'||id==='resumeWorld'||id===A.page){page('roam');return}
+  if(['worldMap','workshop','roamPause'].includes(id)){
+    s.travel=s.checkpoint;s.focus=null;s.workText='';s.redraw=true;worldSave();page(id);return
+  }
+  if(A.page==='worldMap'){
+    const list=Hollows.routes(s);
+    if(id==='prevBell'||id==='nextBell'){
+      const step=id==='prevBell'?-1:1;
+      s.travel=list[(list.indexOf(s.travel)+step+list.length)%list.length];
+      s.focus=Hollows.markAt(s,s.travel)
+    }
+    if(id==='center')s.focus=null;
+    if(id==='globe'||id==='survey')RoamUI.mapClick(s,id,e?.clientX/uiScale,e?.clientY/uiScale);
+    if(id==='clearMark')s.waypoint=null;
+    if(id==='survey'||id==='clearMark')worldSave();
+    if(id==='travel'&&Hollows.safeBell(s,s.travel)){worldEvents(s);page('roam')}
+    return
+  }
+  if(A.page==='workshop'&&/^forge[0-4]$/.test(id)){
+    const i=+id.slice(-1),r=Hollows.recipes[i],made=Hollows.craft(s,i);
+    const reason=i===4&&(s.hero.stand<0?'Сначала встань на землю':Hollows.campSite(s));
+    s.workText=made?'Готово · '+r[0]:s.upgrades[i]?'Улучшение уже действует':reason||'Нужно больше материалов';
+    worldEvents(s);if(i===4&&made)page('roam');return
+  }
+  if(A.page!=='roam')return;
+  if(/^kit[0-4]$/.test(id)){
+    s.tool=+id.slice(-1);Hollows.tell(s,Hollows.tools[s.tool],1.3);return
+  }
+  if(id==='heal'&&(!s.herbs||s.hp>=Hollows.hpMax(s)))Hollows.tell(s,s.herbs?'Все сердца целы':'Нужна сердечная трава');
+  taps.add(id)
+}
+function worldAim(){
+  const s=A.roam,c=s.cam;
+  if(!c||!pointer)return null;
+  return {x:Math.floor((Math.round(c.x)+c.width*pointer.x/W)/Hollows.T),
+    y:Math.floor((Math.round(c.y)+c.height*pointer.y/H)/Hollows.T),tool:pointer.brick?1:s.tool}
+}
+function worldTick(){
+  const s=A.roam,active=new Set(fingers.values());
+  for(const key of held)active.add(worldKeys[key]);
+  const down=id=>active.has(id)||taps.has(id);
+  A.crossHeld=active;
+  s.aim=worldAim();
+  const dig=digTap||(pointer?.down?s.aim:null);
+  Hollows.tick(s,{x:Number(down('goR'))-Number(down('goL')),jump:taps.has('leap'),hold:active.has('leap'),
+    down:down('sink'),dash:taps.has('rush'),attack:down('chop'),shift:taps.has('ring'),heal:taps.has('heal'),dig});
+  if(!s.lock){taps.clear();digTap=null}
+  worldEvents(s);
+  if(s.camp&&s.tip%9===0)campSound();
+  if(s.first&&(autoSave-=Hollows.dt)<=0)worldSave()
+}
+function worldKeydown(k){
+  if(k==='KeyB'||k==='KeyM'){
+    worldAction(k==='KeyB'?'workshop':'worldMap');return
+  }
+  if(A.page!=='roam'){
+    if(k==='Enter')worldAction('roam');
+    if(/^Digit[1-5]$/.test(k))worldAction('forge'+(+k.slice(-1)-1));
+    if(k==='ArrowLeft'||k==='ArrowRight')worldAction(k==='ArrowLeft'?'prevBell':'nextBell');
+    return
+  }
+  if(/^Digit[1-5]$/.test(k)){worldAction('kit'+(+k.slice(-1)-1));return}
+  if(k==='KeyH')worldAction('heal');
+  else if(worldKeys[k]&&k!=='KeyE'){held.add(k);taps.add(worldKeys[k])}
+}
 function back(){
+  if(inWorld()){worldAction(A.page==='roam'?'roamPause':'roam');return}
   if(A.page==='cross'&&A.cross.mode==='hearing'){actionInput('leave');return}
   if(A.page==='cross'){if(A.cross.mode==='won')page('home');else crossPause();return}
   if(A.page==='crossPause'){page('cross');return}
@@ -242,7 +372,7 @@ function axis(){
     y:(A.stick?.dy||0)+(held.has('KeyS')||held.has('ArrowDown')?1:0)-(held.has('KeyW')||held.has('ArrowUp')?1:0)
   }
 }
-function actionInput(id){
+function actionInput(id,e){
   const s=A.s;
   if(id==='sound'){
     A.sound=!A.sound;write(audioKey,A.sound?'on':'off');if(A.sound)unlock();else volume();return
@@ -250,6 +380,8 @@ function actionInput(id){
   if(id==='gore'){
     A.blood=!A.blood;write('cursed-blade.v1.blood',A.blood?'on':'off');return
   }
+  if(id==='openRoam'){crossSave();explore();return}
+  if(inWorld()){worldAction(id,e);return}
   if(A.page==='cross'&&id==='hear'){
     if(Crossing.hear(A.cross)){
       clear();volume();sound('hear');
@@ -334,12 +466,12 @@ function buttons(){
       if(e.button!==0)return;
       e.preventDefault();onTouch(e);unlock();
       A.press=item.id;
-      if(A.page==='cross'&&crossPads.has(item.id)){
+      if(A.page==='cross'&&crossPads.has(item.id)||A.page==='roam'&&(crossPads.has(item.id)||item.id==='sink')){
         fingers.set(e.pointerId,item.id);
         try{b.setPointerCapture(e.pointerId)}catch{}
       }else if(item.id==='attack')attacks.add(e.pointerId);
       else if(!['take','dash','skill'].includes(item.id))sound('click');
-      actionInput(item.id)
+      actionInput(item.id,e)
     };
     b.onclick=e=>{if(e.detail===0){unlock();actionInput(item.id)}};
     layer.appendChild(b)
@@ -349,6 +481,11 @@ function onTouch(e){
   if(e.pointerType==='touch'||e.pointerType==='pen'){lastTouch=performance.now();if(!A.touch){A.touch=true;dirty=''}}
 }
 function joystick(e){
+  if(A.page==='roam'&&(!pointer?.down||pointer.id===e.pointerId)){
+    if(pointer?.down||e.pointerType==='mouse'&&e.target===canvas){
+      pointer={...pointer,x:e.clientX/uiScale,y:e.clientY/uiScale};
+    }else pointer=null
+  }
   const press=fingers.get(e.pointerId);
   if(press==='goL'||press==='goR'){
     const left=A.buttons.find(b=>b.id==='goL');
@@ -368,6 +505,13 @@ function joystick(e){
   stick.dx=d<5?0:dx/n;stick.dy=d<5?0:dy/n
 }
 canvas.addEventListener('pointerdown',e=>{
+  if(A.page==='roam'&&(e.button===0||e.button===2)){
+    e.preventDefault();unlock();onTouch(e);
+    pointer={x:e.clientX/uiScale,y:e.clientY/uiScale,brick:e.button===2,id:e.pointerId,down:true};
+    digTap=worldAim();
+    try{canvas.setPointerCapture(e.pointerId)}catch{}
+    return
+  }
   if(A.page==='cross'&&A.cross.mode==='play'&&e.button===0){
     e.preventDefault();unlock();onTouch(e);
     if(e.pointerType==='mouse'){fingers.set(e.pointerId,'chop');taps.add('chop')}
@@ -387,6 +531,7 @@ canvas.addEventListener('pointerdown',e=>{
 });
 window.addEventListener('pointermove',joystick);
 function up(e){
+  if(pointer?.id===e.pointerId)pointer=null;
   if(A.stick?.id===e.pointerId)A.stick=null;
   fingers.delete(e.pointerId);attacks.delete(e.pointerId);A.press=''
 }
@@ -396,17 +541,18 @@ window.addEventListener('contextmenu',e=>e.preventDefault());
 window.addEventListener('keydown',e=>{
   if(e.altKey||e.ctrlKey||e.metaKey)return;
   const k=e.code;
-  if(e.target instanceof HTMLButtonElement&&['Space','Enter'].includes(k)&&A.page!=='run'&&!(A.page==='cross'&&A.cross.mode==='play'))return;
+  if(e.target instanceof HTMLButtonElement&&['Space','Enter'].includes(k)&&A.page!=='run'&&A.page!=='roam'&&!(A.page==='cross'&&A.cross.mode==='play'))return;
   if(['Space','Enter','ArrowLeft','ArrowUp','ArrowDown','ArrowRight','Escape'].includes(k))e.preventDefault();
   if(e.repeat)return;
   unlock();
   if(k==='Escape'||k==='KeyP'){back();return}
+  if(inWorld()){worldKeydown(k);return}
   if(A.page==='cross'||A.page==='crossPause'){
     if(A.page==='crossPause'||A.cross.mode==='won'||A.cross.mode==='hearing'){
       const valid=id=>A.buttons.some(b=>b.id===id);
       if(k.startsWith('Arrow')){
         const options=(A.cross.mode==='hearing'?['free','blood','leave']:
-          ['crossResume','crossNext','route0','route1','route2','route3','gore','classic']).filter(valid);
+          ['crossResume','crossNext','route0','route1','route2','route3','openRoam','gore','classic']).filter(valid);
         if(!options.length)return;
         const pos=options.indexOf(A.cursor),sign=k==='ArrowUp'||k==='ArrowLeft'?-1:1;
         A.cursor=options[pos<0?(sign<0?options.length-1:0):(pos+sign+options.length)%options.length];
@@ -447,6 +593,7 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',e=>held.delete(e.code));
 function suspend(){
+  if(A.page==='roam'&&A.roam?.first)worldAction('roamPause');
   clear();if(A.page==='run')pause();
   if(A.page==='cross'&&A.cross.started)crossPause();
   music.pause();
@@ -486,6 +633,10 @@ function frame(now){
   if(!document.hidden){
     if(!reduced)clock+=dt;
     if(A.page==='reel')Reel.update(dt);
+    if(A.page==='roam'){
+      acc+=dt;
+      while(acc>=Hollows.dt){acc-=Hollows.dt;worldTick()}
+    }
     if(A.page==='cross'){
       acc+=dt;
       while(acc>=Crossing.dt){acc-=Crossing.dt;crossTick()}
@@ -498,7 +649,7 @@ function frame(now){
       for(const e of A.effects)e.age+=dt;
       A.effects=A.effects.filter(e=>e.age<e.life)
     }
-    if(A.page==='cross'||A.page==='run'||A.page==='reel'||dirty===''||now-stamp>=1000/30){
+    if(A.page==='roam'||A.page==='cross'||A.page==='run'||A.page==='reel'||dirty===''||now-stamp>=1000/30){
       render();buttons();stamp=now
     }
   }
@@ -515,6 +666,7 @@ async function boot(){
   const search=new URLSearchParams(location.search);
   if(search.has('maps'))tour(clamp((Number(search.get('maps'))|0)-1,0,3));
   else if(search.has('flipbook')){Reel.open('home');page('reel')}
+  else if(!search.has('classic')&&!search.has('side'))explore();
   else if(!search.has('classic')){
     const next=A.book.maps[A.book.level]?.won?(A.book.level+1)%4:A.book.level;
     crossStart(search.has('side')?clamp((Number(search.get('side'))|0)-1,0,3):next)

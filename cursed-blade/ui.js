@@ -505,6 +505,7 @@ function results(s){
 function render(){
   A.buttons=[];g.lineJoin='round';g.lineCap='round';
   switch(A.page){
+    case 'roam':case 'roamPause':case 'worldMap':case 'workshop':RoamUI.render(A.roam);break;
     case 'cross':case 'crossPause':SideUI.render(A.cross);break;
     case 'home':home();break;
     case 'cast':castPage();break;

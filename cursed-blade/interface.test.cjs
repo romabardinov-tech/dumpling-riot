@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const read=name=>fs.readFileSync(path.join(__dirname,name),'utf8');
 
-async function app(touch){
+async function app(touch,open=false){
   class Button{constructor(){this.style={};this.dataset={}}}
   const keys=[],events={},on=(name,cb)=>events[name]=cb,noop=()=>{};
   const gfx=new Proxy({
@@ -18,7 +18,7 @@ async function app(touch){
   const page={getElementById:id=>elements[id],addEventListener:on,createElement:n=>n==='canvas'?canvas():new Button()};
   let next,now=0;
   const realm=vm.createContext({
-    performance,document:page,location:{search:''},navigator:{maxTouchPoints:touch?1:0},URLSearchParams,
+    performance,document:page,location:{search:open?'':'?side=1'},navigator:{maxTouchPoints:touch?1:0},URLSearchParams,
     localStorage:{getItem:k=>k.endsWith('audio')?'off':null,setItem:noop},matchMedia:()=>({matches:false}),
     window:{devicePixelRatio:1,addEventListener:on},requestAnimationFrame:cb=>next=cb,getComputedStyle:x=>x,
     Audio:class{pause(){}},Image:class{set src(s){this.onload()}},HTMLButtonElement:Button
@@ -28,7 +28,7 @@ async function app(touch){
   await new Promise(resolve=>setImmediate(resolve));
   const frame=()=>next(now+=19);
   frame();
-  assert.equal(run('A.page'),'cross');
+  assert.equal(run('A.page'),open?'roam':'cross');
   const resize=(w,h,top=0,bottom=0,side=0)=>{
     Object.assign(elements.safe,{paddingTop:top,paddingBottom:bottom,paddingLeft:side,paddingRight:side});
     Object.assign(elements.battle,{clientWidth:w,clientHeight:h});
@@ -45,10 +45,11 @@ test('Touch areas stay in the safe viewport and do not overlap on phone, tablet 
     [568,320],[667,375],[812,375,0,21,44],[852,393,0,21,59],[932,430,0,21,59],
     [768,1024,24,21],[1024,768,24,21],[820,900],[980,850],[1280,720],[1920,1080]];
   const errors=[];
+  run('A.roam=Hollows.create(81)');
   for(const [w,h,t,b,side] of screens){
     resize(w,h,t,b,side);
     const {W,H,safe}=run('({W,H,safe:A.safe})');
-    for(const [level,page,mode] of [[0,'cross','play'],[2,'cross','play'],[1,'cross','hearing'],[2,'crossPause','play'],[1,'cross','won'],[3,'cross','won']]){
+    for(const [level,page,mode] of [[0,'cross','play'],[2,'cross','play'],[1,'cross','hearing'],[2,'crossPause','play'],[1,'cross','won'],[3,'cross','won'],[0,'roam','play'],[0,'roamPause','play'],[0,'workshop','play'],[0,'worldMap','play']]){
       const buttons=run("A.page='"+page+"';A.cross=Crossing.create("+level+");A.cross.mode='"+mode+"';render();A.buttons");
       const base=w+'x'+h+' '+page+' '+mode+' ';
       for(const [i,a] of buttons.entries()){
@@ -91,4 +92,22 @@ test('Keyboard selection respects a locked choice and the route order',async()=>
   assert.equal(run('A.cross.level'),1);
   key('KeyF');key('ArrowDown');key('Enter');
   assert.equal(run('A.cross.verdict'),'free')
+});
+
+test('The default world accepts taps, camp, rest, map travel and safe returns from the campaign',async()=>{
+  const {run,btn,key,frame,events,resize}=await app(true,true);
+  resize(393,852,59,34);
+  const click=id=>{
+    assert.ok(btn(id),id);btn(id).onpointerdown({button:0,pointerType:'touch',pointerId:6,preventDefault(){}});
+    events.pointerup({pointerId:6});frame()
+  };
+  click('workshop');click('forge4');assert.ok(run('A.roam.camp'));assert.equal(run('A.page'),'roam');
+  click('workshop');click('forge4');assert.ok(run('A.roam.waypoint'));
+  click('worldMap');click('prevBell');click('travel');assert.equal(run('A.roam.checkpoint'),0);
+  key('KeyM');click('nextBell');click('travel');assert.equal(run('A.roam.checkpoint'),-1);
+  click('ring');assert.ok(run('A.roam.echo'));
+  key('Escape');click('chapters');click('crossPause');click('openRoam');
+  assert.equal(run('A.page'),'roam');assert.equal(run('A.roam.camp.x'),1024);
+  key('Digit3');assert.equal(run('A.roam.tool'),2);
+  key('KeyB');assert.equal(run('A.page'),'workshop');key('KeyB');assert.equal(run('A.page'),'roam')
 });

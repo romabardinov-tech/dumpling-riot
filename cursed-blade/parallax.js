@@ -1189,7 +1189,7 @@ const Panorama=(()=>{
     const progress=player?h.step:a.stride,wind=!player&&a.wind>0;
     const strike=player?h.attack>0:!!a.swipe;
     const tick=player?Crossing.attackFrame(h):-1;
-    const clearance=air?s.map.all.reduce((v,p)=>h.x>p.x-3&&h.x<p.x+p.w+3&&p.y>=h.y?
+    const clearance=air&&s.map?s.map.all.reduce((v,p)=>h.x>p.x-3&&h.x<p.x+p.w+3&&p.y>=h.y?
       min(v,p.y-h.y):v,46):0;
     const motion=player&&strike?keyAt(h.cut,tick,clearance):null;
     const u=strike&&!player?1-a.swipe/.24:0;
@@ -1357,8 +1357,11 @@ const Panorama=(()=>{
     if(elite&&!run&&!wind&&!strike)angle=-1.24;
     if(fall)angle=elite?-.12:.12;
     if(player&&!motion)angle=min(angle,Math.asin(clamp((clearance-chest-7.5)/swordLength,0,1)));
-    const handX=motion?round(motion.x):round(tilt+(wind?1:forward?15:strike?10:run?8-elbow:8));
-    const handY=motion?round(motion.y):round(chest+(wind?-6:strike?-1+4*sin(u*PI):6));
+    const work=player&&!motion&&!forward&&!flinch&&s.pick;
+    const swing=work?clamp(1-work.t/.22,0,1):0;
+    const lift=sin(PI*swing);
+    const handX=work?round(tilt+10-lift*5):motion?round(motion.x):round(tilt+(wind?1:forward?15:strike?10:run?8-elbow:8));
+    const handY=work?round(chest+4-lift*9):motion?round(motion.y):round(chest+(wind?-6:strike?-1+4*sin(u*PI):6));
     // Solve the sword arm in local space from shoulder to wrist. A bent
     // elbow leads the recovery. The arm is near extension on impact.
     const ax=tilt-2,ay=chest+1,dx=handX-ax,dy=handY-ay;
@@ -1379,7 +1382,22 @@ const Panorama=(()=>{
     }
     if(player){
       const dx=motion?motion.dx:cos(angle),dy=motion?motion.dy:sin(angle);
-      sword(handX,handY,dx,dy,swordLength,tick,h.cut===2)
+      if(work){
+        const rad=Math.atan2(work.y-h.y+18,Math.max(3,abs(work.x-h.x)))+.4-1.95*lift;
+        const v=cos(rad),u=sin(rad);
+        const pt=(i,j)=>[handX+i*v-j*u,handY+i*u+j*v];
+        const seg=(i,j,k,l,c,w)=>line(...pt(i,j),...pt(k,l),c,w);
+        seg(-6,-1,18,-1,ink,4);seg(-6,0,18,0,'#aa6641',2);seg(-3,0,17,0,'#e1a361',1);
+        if(!work.tool){
+          for(let j=-10;j<=10;j++){
+            const i=18-round(.05*j*j);
+            seg(i-3,j,i,j,ink,3);seg(i-2,j,i,j,'#647892',2);seg(i,j,i+1,j,j<1?rim:'#a4c2c7',1)
+          }
+        }else{
+          polygon([pt(13,-6),pt(19,-6),pt(19,7),pt(13,7)],'#5d637a');
+          seg(19,-5,19,6,'#b3c2c6',2);seg(13,-6,19,-6,rim,1)
+        }
+      }else sword(handX,handY,dx,dy,swordLength,tick,h.cut===2)
     }else{
       const ux=cos(angle),uy=sin(angle);
       const blade=(dx,dy)=>[handX+ux*dx-uy*dy,handY+uy*dx+ux*dy];
@@ -1732,5 +1750,16 @@ const Panorama=(()=>{
     stalker(s);actor(s,h,true);finishing(s);
     return stage
   }
-  return {paint,place:(x,y)=>[(x-x0)/V,(Y+y)/H]}
+  // Sandbox coordinates use the same native pixels and flipbook poses.
+  function expedition(s,width,height,cam,reduced,blood,draw){
+    bloody=blood;z=Hollows.skyType(s.lastArea);p=palettes[z];V=width;H=height;
+    if(!stage)stage=surface(V,H);
+    if(stage.width!==V||stage.height!==H){stage.width=V;stage.height=H}
+    q=stage.getContext('2d');q.imageSmoothingEnabled=false;
+    t=reduced?0:s.clock;still=reduced;x0=round(cam.x);Y=-round(cam.y);
+    draw({q,p,V,H,t,x0,y0:-Y,rect,line,disk,polygon,glow,star,vertical,arch,chain,flame,lamp,
+      flag,flight,grave,hero:()=>actor(s,s.hero,true)});
+    return stage
+  }
+  return {paint,expedition,place:(x,y)=>[(x-x0)/V,(Y+y)/H]}
 })();
